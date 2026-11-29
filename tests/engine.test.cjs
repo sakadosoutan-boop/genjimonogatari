@@ -184,3 +184,53 @@ test('結末：学習記録（コピー用の文）に読解率・読み・ふ�
   assert.match(t, /ふり返り/);
   assert.ok(w.document.querySelector('.gj-end [data-gj="copy"]') && w.document.querySelector('.gj-end [data-gj="print"]'));
 });
+
+test('自動歩行：描画が遅くても進み、途中の本文で止まってから自動で再開する', async () => {
+  const w = boot();
+  const G = w.GENJI, d = w.document, stage = d.createElement('div'), canvas = d.createElement('canvas');
+  const surface = { clearRect() {}, drawImage() {}, fillRect() {}, strokeRect() {}, setLineDash() {},
+    beginPath() {}, lineTo() {}, moveTo() {}, stroke() {}, arc() {}, fill() {} };
+  w.HTMLCanvasElement.prototype.getContext = () => surface;
+  const S = { ui: stage, cv: canvas, w: 390, h: 844, cam: { t: { set() {} } },
+    camera: { position: { set(x) { this.x = x; } }, lookAt() {} } };
+  const route = { len: 103.4, at: (x) => ({ x, z: 0, dx: 1, dz: 0 }), dir: () => [1, 0] };
+  G.S3K = { bx: () => ({ rotation: {} }), mat() {} };
+  G.S3S = { KEN: 2.2, PLAN: { halls: [], route: [[0, 0], [10, 0]] } };
+  w.THREE = {};
+  w.eval(fs.readFileSync(path.join(root, 'src/js/stage3d-activities.js'), 'utf8'));
+  const ctx = { S, load: () => ({ path: route, SC: 2, wd: 3, dynRoot: { remove() {} } }), resize() {},
+    div(cls, parent, tag = 'div') { const el = d.createElement(tag); el.className = cls; parent.appendChild(el); return el; },
+    say(cb, line) { return line ? cb.say(line) : Promise.resolve(); } };
+  const act = {};
+  const seen = [];
+  let next, ended = false;
+  G.S3A.wataru(ctx, act, { events: [{ at: .1, kind: 'door', x: '戸' }, { at: .15, x: '次の本文' }] }, {
+    say(line) { seen.push(line.x); return new Promise((resolve) => { next = resolve; }); }
+  }, () => { ended = true; });
+  await Promise.resolve();
+  const cap = () => stage.querySelector('.gj3-map-cap').textContent;
+  assert.match(cap(), /あと 47 間/);
+  stage.querySelector('[data-a3="auto"]').click();
+  const frame = () => act.frame(.05, 0, 1);
+  frame(); frame();
+  assert.deepEqual(seen, ['戸']);
+  const checkpoint = S.camera.position.x, caption = cap();
+  for (let i = 0; i < 5; i++) frame();
+  assert.equal(S.camera.position.x, checkpoint, '本文の表示中は経過時間ぶん進まない');
+  assert.equal(cap(), caption);
+  assert.match(stage.querySelector('.gj3-hint').textContent, /次へ/);
+  next();
+  await Promise.resolve();
+  frame();
+  assert.ok(S.camera.position.x > checkpoint && S.camera.position.x < .15 * route.len, '戸の手前で止まる');
+  for (let i = 0; i < 5 && seen.length < 2; i++) frame();
+  assert.deepEqual(seen, ['戸', '次の本文']);
+  next();
+  await Promise.resolve();
+  for (let i = 0; i < 20 && cap() !== '着いた'; i++) frame();
+  await Promise.resolve();
+  assert.equal(cap(), '着いた');
+  assert.equal(ended, true);
+  act.cleanup();
+  w.close();
+});
