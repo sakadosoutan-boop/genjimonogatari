@@ -7,7 +7,7 @@
   var G = root.GENJI = root.GENJI || {};
   var KEIGO = { sonkei: '尊敬', kenjo: '謙譲', teinei: '丁寧' };
   var CATS = [['keigo', '敬語'], ['jodoshi', '助動詞'], ['joshi', '助詞'], ['kogo', '重要古語'], ['shikitari', 'しきたり'], ['waka', '和歌']];
-  var LAYERS = [['yaku', '現代語訳'], ['chu', '語注'], ['hinshi', '品詞分解'], ['keigo', '敬語']];
+  var LAYERS = [['yaku', '現代語訳', '訳'], ['chu', '語注', '語注'], ['hinshi', '品詞分解', '品詞'], ['keigo', '敬語', '敬語']];
   // 品詞の色分け（判定の順が大事：「補助動詞」「助動詞」は「動詞」より先に見る）
   var POS = [['jodoshi', /助動詞/, '助動詞'], ['joshi', /助詞/, '助詞'], ['doshi', /動詞/, '動詞'], ['keiyo', /形容/, '形容詞・形容動詞'], ['meishi', /名詞/, '名詞・代名詞'], ['fuku', /副詞|連体詞|接続詞|感動詞/, '副詞など']];
   function posOf(h) { for (var i = 0; i < POS.length; i++) if (POS[i][1].test(h || '')) return POS[i][0]; return 'other'; }
@@ -101,16 +101,25 @@
     for (i = hin[1]; i < us.length; i++) k += unitHTML(us[i], cls[i]);
     return k;
   }
+  function hasOf(g) { return { yaku: !!g.yaku, chu: !!(g.chu && g.chu.length), hinshi: !!(g.hinshi && g.hinshi.length), keigo: !!(g.keigo && g.keigo.length) }; }
+  /** 重ねる層のボタン。tab＝物語の窓の上のふちに並べる小さな札（短い名・押せる所は 44px）。 */
+  function layersHTML(ch, g, tab) {
+    var L = St.layers, vt = vertical() && !L.hinshi, has = hasOf(g);
+    var cls = tab ? 'gj-wtab gj-layer' : 'gj-chip gj-layer', at = ' data-ch="' + esc(ch.id) + '" data-g="' + esc(g.id) + '"';
+    var k = tab ? '<span class="gj-wtabs-k" aria-hidden="true">重ねる</span>' : '<div class="gj-layers" role="group" aria-label="重ねて読む層"><span class="gj-layers-k" aria-hidden="true">重ねる</span>';
+    k += LAYERS.map(function (l) {
+      var on = L[l[0]] && has[l[0]];
+      return '<button type="button" class="' + cls + ' l-' + l[0] + '" data-st="layer" data-l="' + l[0] + '"' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + l[1] + 'を重ねる"' + (has[l[0]] ? '' : ' disabled title="この段にはありません"') + '><i aria-hidden="true"></i><span>' + (tab ? l[2] : l[1]) + '</span></button>';
+    }).join('') + '<button type="button" class="' + cls + (tab ? '' : ' sub') + '" data-st="vert"' + at + ' aria-pressed="' + (vt ? 'true' : 'false') + '" aria-label="縦書きにする"' + (L.hinshi && has.hinshi ? ' title="品詞分解は横書きで見せます"' : '') + '><i aria-hidden="true"></i><span>縦書き</span></button>';
+    return k + (tab ? '' : '</div>');
+  }
   function genHTML(ch, g, opts) {
     opts = opts || {};
     var L = St.layers, vt = vertical() && !L.hinshi;   // 品詞の札は横書きで見せる
-    var has = { yaku: !!g.yaku, chu: !!(g.chu && g.chu.length), hinshi: !!(g.hinshi && g.hinshi.length), keigo: !!(g.keigo && g.keigo.length) };
-    var k = '<div class="gj-gen' + (opts.compact ? ' compact' : '') + '" data-ch="' + esc(ch.id) + '" data-g="' + esc(g.id) + '"' + (opts.compact ? ' data-compact="1"' : '') + '>';
+    var has = hasOf(g);
+    var k = '<div class="gj-gen' + (opts.compact ? ' compact' : '') + '" data-ch="' + esc(ch.id) + '" data-g="' + esc(g.id) + '"' + (opts.compact ? ' data-compact="1"' : '') + (opts.noLayers ? ' data-nolayers="1"' : '') + '>';
     k += '<div class="gj-gen-h"><span class="gj-tag gen">原文</span><b>' + rich(g.title) + '</b>' + (g.scope ? '<span class="gj-scope">' + esc(g.scope) + '</span>' : '') + '</div>';
-    k += '<div class="gj-layers" role="group" aria-label="重ねて読む層"><span class="gj-layers-k" aria-hidden="true">重ねる</span>' + LAYERS.map(function (l) {
-      var on = L[l[0]] && has[l[0]];
-      return '<button type="button" class="gj-chip gj-layer l-' + l[0] + '" data-st="layer" data-l="' + l[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (has[l[0]] ? '' : ' disabled title="この段にはありません"') + '><i aria-hidden="true"></i>' + l[1] + '</button>';
-    }).join('') + '<button type="button" class="gj-chip sub gj-layer" data-st="vert" aria-pressed="' + (vt ? 'true' : 'false') + '"' + (L.hinshi && has.hinshi ? ' title="品詞分解は横書きで見せます"' : '') + '><i aria-hidden="true"></i>縦書き</button></div>';
+    if (!opts.noLayers) k += layersHTML(ch, g, false);
     // 重ねた層の凡例と、押すと出る説明の場所
     var leg = '';
     if (L.hinshi && has.hinshi) leg += '<span class="gj-leg-h">' + POS.map(function (p) { return '<i class="p-' + p[0] + '">' + p[2] + '</i>'; }).join('') + '</span>';
@@ -226,12 +235,20 @@
 
   /* ---------- ボタン ---------- */
   function rerenderGen(el) {
-    var box = el.closest('.gj-gen'); if (!box) return;
+    // 層のボタンは段の中（原文帳）か、物語の窓の上のふちの札（data-ch・data-g で段を指す）
+    var inTab = !el.closest('.gj-gen'), box = inTab ? document.querySelector('.gj-panel .gj-gen[data-g="' + el.getAttribute('data-g') + '"]') : el.closest('.gj-gen');
+    if (!box) return;
     var ch = G.chapters[box.getAttribute('data-ch')], g = ch && findGen(ch, box.getAttribute('data-g'));
     if (!g) return;
-    var tmp = document.createElement('div');
-    tmp.innerHTML = genHTML(ch, g, { compact: box.hasAttribute('data-compact') });
+    var tmp = document.createElement('div'), focus = el.getAttribute('data-st') + ':' + (el.getAttribute('data-l') || '');
+    tmp.innerHTML = genHTML(ch, g, { compact: box.hasAttribute('data-compact'), noLayers: box.hasAttribute('data-nolayers') });
     box.parentNode.replaceChild(tmp.firstChild, box);
+    if (inTab && G.UI && G.UI.tabs) {
+      G.UI.tabs(layersHTML(ch, g, true));
+      // 押した札にフォーカスを戻す（キーボードで続けて切りかえられるように）
+      var b = Array.prototype.filter.call(document.querySelectorAll('.gj-wtabs [data-st]'), function (x) { return x.getAttribute('data-st') + ':' + (x.getAttribute('data-l') || '') === focus; })[0];
+      if (b && b.focus) try { b.focus({ preventScroll: true }); } catch (e) {}
+    }
   }
   /** 語注・敬語の印を押したとき：その語の説明を本文の下に出す。 */
   function showTip(el) {
@@ -271,6 +288,6 @@
   G.Study = {
     state: St, units: units, unitsHTML: unitsHTML, findRange: findRange,
     sealHTML: sealHTML, plate: plate, arrowHTML: arrowHTML, keigoName: KEIGO,
-    genHTML: genHTML, findGen: findGen, openBook: openBook, openZukan: openZukan, openChars: openChars, castOf: castOf, handle: handle
+    genHTML: genHTML, layersHTML: layersHTML, findGen: findGen, openBook: openBook, openZukan: openZukan, openChars: openChars, castOf: castOf, handle: handle
   };
 })(typeof window !== 'undefined' ? window : globalThis);

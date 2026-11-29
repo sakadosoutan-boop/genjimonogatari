@@ -25,9 +25,19 @@
   --gj-safe-l: env(safe-area-inset-left, 0px);
   --gj-safe-r: env(safe-area-inset-right, 0px);
   --gj-top-h: 52px;          /* 上の帯の高さ */
-  --gj-reserve: 210px;       /* 絵巻の舞台の下に空けておく、文字の窓の場所 */
+  /* 文字の窓の高さ（固定。文の長さで伸び縮みしない）。原文の段は別の高さ。上のふちの札（ボタン）は押せる所 44px */
+  --gj-win-h: clamp(128px, 18vh, 172px);
+  --gj-win-gen: clamp(240px, 48vh, 420px);
+  --gj-tab-h: 44px;
+  --gj-float-h: 0px;         /* 窓の上に浮かべた選択肢の高さ（ui.js が入れる） */
+  --gj-reserve: calc(var(--gj-win-h) + var(--gj-tab-h) + 20px + var(--gj-float-h));   /* 絵巻の舞台の下に空けておく、文字の窓（と浮かべた選択肢）の場所 */
 }
-html.gj-big { --gj-fs: 22px; }
+@media (max-width: 719px) {
+  :root { --gj-win-h: clamp(164px, 24vh, 214px); --gj-win-gen: calc(40vh - 4px); }
+  @supports (height: 1dvh) { :root { --gj-win-h: clamp(164px, 24dvh, 214px); --gj-win-gen: calc(40dvh - 4px); } }
+}
+html.gj-big { --gj-fs: 22px; --gj-win-h: clamp(176px, 27vh, 250px); --gj-win-gen: clamp(280px, 54vh, 520px); }
+@media (max-width: 719px) { html.gj-big { --gj-win-h: clamp(200px, 33vh, 280px); --gj-win-gen: calc(40vh - 4px); } }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2430; color: var(--gj-sumi); }
 body { font-family: var(--gj-mincho); font-size: var(--gj-fs); line-height: 1.8; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }

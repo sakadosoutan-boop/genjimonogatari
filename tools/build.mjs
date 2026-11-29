@@ -18,6 +18,13 @@ if (wantsHD && fs.existsSync(path.join(root, HD))) {
   const at = html.lastIndexOf('</body>');
   html = html.slice(0, at) + '<script type="text/plain" id="gj3-hd-data">\n' + read(HD).replace(/<\/script/gi, '<\\/script') + '\n</script>\n' + html.slice(at);
 }
+// 表紙の絵（寝殿造の庭、WebP 約 200KB）も、すぐには実行しない形で埋め込む（Base64）。
+// ui.js が表紙を描くとき、この中身を data URI にして使う（無ければ src/img/cover.webp、それも無ければ料紙の地）。
+const COVER = 'src/img/cover.webp';
+if (fs.existsSync(path.join(root, COVER))) {
+  const at = html.lastIndexOf('</body>');
+  html = html.slice(0, at) + '<script type="text/plain" id="gj-cover-data">\n' + fs.readFileSync(path.join(root, COVER)).toString('base64') + '\n</script>\n' + html.slice(at);
+}
 // 表紙 BGM のデータ（MP3 を Base64 化したテキスト、約 3MB）も、すぐには実行しない形で末尾に埋め込む。
 // bgm.js が表紙で音を入れるときにだけ読み込む（読み込み中も表紙はすぐ出る）。
 const BGM = 'src/audio/title-bgm.b64';

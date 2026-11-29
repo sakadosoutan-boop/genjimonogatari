@@ -25,8 +25,13 @@
 | `src/js/games.js` `study.js` `ui.js` `engine.js` | 遊び（並べ・結び）、原文帳・図鑑、画面、物語の進行と保存 |
 | `src/styles/*.css` | `base.css` `ui.css` `study.css`（エンジン側） / `stage3d.css`（3D 側） |
 | `tools/verify-data.cjs` | 帖データの静的検証（`npm run verify`） |
+| `src/img/cover.webp` | 表紙の絵（寝殿造の庭・桜・御簾・月。人物なし。約 200KB）。無ければ料紙の地のまま。`dist` では `<script type="text/plain" id="gj-cover-data">` に Base64 で埋め込む（出どころは `docs/assets/manifest.csv`） |
 
 クラス名は、エンジン側 `gj-`、3D 側 `gj3-`。DOM は `#gj-stage`（舞台。全画面）と `#gj-ui`（その上の文字と操作）。
+
+文字の窓（`.gj-panel`）は大きさを固定する（高さは `base.css` の `--gj-win-h`、原文の段は `--gj-win-gen`。文の長さで伸び縮みしない）。長い文は窓の中で「次へ」が「続き」になって一頁ずつ送る（`UI.page()`）。
+窓の中は本文と主な操作（次へ）だけ。名札は窓の上のふちの左、ヒント・原文の層・文字を隠す などの小さな札のボタンは上のふちの右（`.gj-wtabs`。押せる所は 44px）。
+問いの選択肢と、広い画面の問う原文（縦書きの帯）は窓の上に浮かべる（`.gj-float`）。選択肢は答えたら消える。絵巻の舞台は、浮かべた選択肢の高さ（`--gj-float-h`）だけ上に縮める。
 
 ## 本文の記法
 

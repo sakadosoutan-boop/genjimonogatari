@@ -117,18 +117,21 @@ async function story(browser, name, viewport, view) {
   await play(p, () => window.GENJI.Engine._mode() === 'ask');
   await check('問い');
   if (!phone) {
-    const wm = await p.$eval('.gj-stem', (e) => getComputedStyle(e).writingMode);
+    const wm = await p.$eval('.gj-float .gj-stem', (e) => getComputedStyle(e).writingMode);
     assert.equal(wm, 'vertical-rl', name + ': 広い画面では問う原文が縦書き');
+    assert.ok(await p.isVisible('.gj-float .gj-stem-float') && !(await p.isVisible('.gj-panel-body .gj-stem')), name + ': 問う原文は窓の外（上）に浮かべ、窓を大きくしない');
     await p.keyboard.press('2');   // 画面の二番目の選択肢
     assert.notEqual(await p.evaluate(() => window.GENJI.Engine._state().phase), null, name + ': 数字キーで選べる');
     await p.evaluate(() => { const E = window.GENJI.Engine, s = E._state(); if (E._mode() !== 'ask') E._go(s.node); else { s.phase = null; E._go(s.node); } });
     await p.waitForFunction(() => window.GENJI.Engine._mode() === 'ask');
   }
+  assert.ok(await p.isVisible('.gj-float .gj-opt'), name + ': 選択肢は窓の上に浮かべる');
   await p.click('.gj-opt[data-i="2"]');
   assert.ok(await p.isVisible('.gj-fb.retry'), name + ': 授業モードの読み直し');
   assert.ok(await p.isVisible('.gj-hint'), name + ': ヒントが出る');
   await p.click('.gj-opt[data-i="0"]');
   assert.ok(await p.isVisible('.gj-fb.ok'), name + ': 解説が出る');
+  assert.equal(await p.isVisible('.gj-float .gj-opt'), false, name + ': 答えたら選択肢は消える');
   await check('解説');
   // 敬語：矢印の帯
   await play(p, () => window.GENJI.Engine._state().node === 'q-keigo' && window.GENJI.Engine._mode() === 'feedback');
@@ -160,14 +163,85 @@ async function story(browser, name, viewport, view) {
   console.log('✔ ' + name + '（舞台：' + stageKind + '、本物の帖 ' + real.length + '）');
 }
 
+/** 話し手の頭の画面上の位置（3D は頭の座標を投影、絵巻は光っている人形の上の方）。舞台にいなければ null。 */
+const HEAD = () => {
+  const G = window.GENJI, E = G.Engine, n = E._cur(), ch = G.chapters[E._state().ch], id = n.w === 'you' ? ch.pov : n.w;
+  if (G.stage === G.Stage3D) {
+    const S = G.Stage3D._state, f = S.figs[id] && S.figs[id][0];
+    if (!f) return null;
+    const v = f.headWorld(new window.THREE.Vector3()); v.project(S.camera);
+    const r = S.cv.getBoundingClientRect();
+    return { id, x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+  }
+  const d = document.querySelector('.gj-s2-doll.gj-on'); if (!d) return null;
+  const r = d.getBoundingClientRect();
+  return { id, x: r.left + r.width / 2, y: r.top + r.height * 0.22 };
+};
+/** 窓とその上に重なるもの（名札・札・浮かべた選択肢）のいちばん上。 */
+const COVER_TOP = () => Math.min(...[...document.querySelectorAll('.gj-panel, .gj-wname, .gj-wtab, .gj-float-opts')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().top));
+/** タブレット横：文字の窓は文の長さで伸び縮みせず小さめ。話し手の顔は窓・選択肢に隠れない。 */
+async function layout(browser, name, viewport, view) {
+  const { p, errors } = await open(browser, viewport, view);
+  const at = async (key) => {
+    // 着いたかを確かめてから一手進める、を一度の evaluate で行う（3D の場面の切り替えが間に終わって、目当ての節を押し過ごさないように）
+    const stepUnless = new Function('k', 'const E = window.GENJI.Engine; if (E._state() && E._state().node === k && /^(say|ask)$/.test(E._mode())) return true; (' + STEP.toString() + ')(); return false;');
+    for (let i = 0; i < 600; i++) {
+      if (await p.evaluate(stepUnless, key)) return;
+      await p.waitForTimeout(40);
+    }
+    throw new Error(name + ': ' + key + ' に着かない（' + await p.evaluate(() => { const E = window.GENJI.Engine, b = document.querySelector('.gj-panel-body'); return E._mode() + ' ' + (E._state() || {}).node + ' scroll ' + Math.round(b.scrollTop) + '/' + (b.scrollHeight - b.clientHeight) + ' next=' + ((document.querySelector('.gj-panel .gj-next') || {}).textContent || '-'); }) + '）');
+  };
+  const settle = async () => {
+    // 3D：寄りのカメラを目標まで進めてから測る（ソフトウェア描画では一コマが遅いので、補間を待たない）
+    await p.evaluate(() => { const G = window.GENJI, S = G.Stage3D && G.Stage3D._state; if (G.stage === G.Stage3D && S.cam) { S.cam.t.copy(S.goal.t); S.cam.az = S.goal.az; S.cam.el = S.goal.el; S.cam.dist = S.goal.dist; } });
+    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+  };
+  await p.evaluate(() => window.GENJI.Engine.start('kiritsubo', 'k1'));
+  const hs = [];
+  let seen = 0;
+  // k1#9 弘徽殿の短い台詞、k1#10 長めの原文、k1#12 読解（解説が長い）、k1#17 女房の台詞、k1-meshi 視点人物（更衣）への問い
+  for (const key of ['k1#9', 'k1#10', 'k1#12', 'k1#17', 'k1-meshi']) {
+    await at(key); await settle();
+    const r = await rect(p, '.gj-panel'), mode = await p.evaluate(() => window.GENJI.Engine._mode());
+    hs.push(Math.round(r.h));
+    assert.ok(r.h <= viewport.height * 0.25 && r.h >= 100, name + ': ' + key + ' 窓は小さめ（' + Math.round(r.h) + 'px）');
+    if (mode === 'ask') assert.ok(await p.isVisible('.gj-float .gj-opt'), name + ': 選択肢は窓の上');
+    const head = await p.evaluate(HEAD), top = await p.evaluate(COVER_TOP);
+    if (head) {
+      seen++;
+      assert.ok(head.y > 0 && head.y < top - 8 && head.x > 0 && head.x < viewport.width, name + ': ' + key + ' ' + head.id + ' の顔が窓・選択肢に隠れない（顔 ' + Math.round(head.y) + 'px／窓 ' + Math.round(top) + 'px）');
+    }
+    if (key === 'k1#12') {
+      // 答えると選択肢は消え、窓の大きさのまま解説が出る。窓に収まらない分は「続き」で窓の中を送る（次の節へは進まない）
+      await p.evaluate(() => { const n = window.GENJI.Engine._cur(); document.querySelector('.gj-opt[data-i="' + n.o.findIndex((o) => o.ok) + '"]').click(); });
+      assert.equal(await p.isVisible('.gj-float .gj-opt'), false, name + ': 答えたら選択肢は消える');
+      assert.ok(Math.abs((await rect(p, '.gj-panel')).h - hs[0]) <= 1, name + ': 解説でも窓の高さは同じ');
+      if (await p.evaluate(() => { const b = document.querySelector('.gj-panel-body'); return b.scrollHeight - b.clientHeight - b.scrollTop > 6; })) {
+        assert.equal((await p.textContent('.gj-panel .gj-next')).trim(), '続き', name + ': 続きがあるときは「続き」');
+        await p.click('.gj-panel .gj-next'); await p.waitForTimeout(600);
+        assert.ok(await p.evaluate(() => document.querySelector('.gj-panel-body').scrollTop > 0) && await p.evaluate(() => window.GENJI.Engine._mode() === 'feedback'), name + ': 「続き」で窓の中を送る');
+      }
+    }
+  }
+  assert.ok(Math.max(...hs) - Math.min(...hs) <= 1, name + ': 窓の高さは文の長さで変わらない（' + hs.join('・') + '）');
+  assert.ok(seen >= 3, name + ': 話し手の顔を確かめられた');
+  assert.deepEqual(errors, [], name + ': エラーなし');
+  await p.close();
+  console.log('✔ ' + name + '（窓 ' + hs[0] + 'px）');
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
     await story(browser, 'PC 1280×800・絵巻', { width: 1280, height: 800 }, '2d');
     await story(browser, 'スマホ縦 390×844・絵巻', { width: 390, height: 844 }, '2d');
+    await story(browser, 'タブレット横 1180×820・絵巻', { width: 1180, height: 820 }, '2d');
+    await layout(browser, 'タブレット横 1180×820・絵巻・窓と人物', { width: 1180, height: 820 }, '2d');
+    await layout(browser, 'タブレット横 1024×768・絵巻・窓と人物', { width: 1024, height: 768 }, '2d');
     if (!process.env.SKIP_3D) {
       await story(browser, 'PC 1280×800・3D（無ければ絵巻に落ちる）', { width: 1280, height: 800 }, '3d');
       await story(browser, 'スマホ縦 390×844・3D（無ければ絵巻に落ちる）', { width: 390, height: 844 }, '3d');
+      await layout(browser, 'タブレット横 1180×820・3D・窓と人物', { width: 1180, height: 820 }, '3d');
     }
     console.log('✔ browser-smoke OK');
   } finally { await browser.close(); }

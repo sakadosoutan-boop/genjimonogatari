@@ -402,6 +402,8 @@
     if (!st) return;
     if (mode === 'card') { UI.card(null); var to = cardNext; cardNext = null; return go(to); }
     if (mode === 'say' || mode === 'react' || mode === 'actsay') { if (UI.finishTyping()) return; }
+    // 窓の大きさは固定。続きがあれば、まず窓の中を一頁送る
+    if (/^(say|react|actsay|gen|feedback)$/.test(mode) && UI.page && UI.page()) return;
     if (mode === 'say' || mode === 'gen') return go(nextOf(st.node));
     if (mode === 'react') return go(st.phase.after);
     if (mode === 'feedback') {
