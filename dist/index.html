@@ -7791,37 +7791,63 @@ html.gj-big .gj-tool { font-size: 15px; }
     var P = set.path, s0 = narrow ? P.len * 0.40 : 0, s1 = narrow ? P.len * 0.74 : P.len, span = s1 - s0;
     var s = s0, yaw = 0, pitch = 0, bob = 0, blockT = 0, hold = false, auto = false, busy = true, ended = false;
     var events = (cfg.events || []).slice().sort(function (a, b) { return a.at - b.at; }), ei = 0, doors = [];
-    var speed = span / (narrow ? 22 : 30);
+    var speed = span / (narrow ? 22 : 30), autoSpeed = span / (narrow ? 14 : 18);
+    var destination = narrow ? '奥の戸口まで' : '清涼殿まで';
     S.fovOver = S.w / S.h < 0.8 ? 62 : 50; ctx.resize();
 
     /* 小さな地図：いまどこか、あとどれだけか */
     var ui = S.ui, map = ctx.div('gj3-map gj3-plate', ui), mc = ctx.div('', map, 'canvas'), cap = ctx.div('gj3-map-cap', map);
     mc.width = 264; mc.height = 196;
-    var g2 = mc.getContext('2d'), PL = SETS.PLAN, bx0 = -30, bx1 = 30, bz0 = -30, bz1 = 14, sc = Math.min(mc.width / (bx1 - bx0), mc.height / (bz1 - bz0));
+    var background = mc.ownerDocument.createElement('canvas');
+    background.width = mc.width; background.height = mc.height;
+    var plan = background.getContext('2d'), g2 = mc.getContext('2d'), PL = SETS.PLAN;
+    var bx0 = -30, bx1 = 30, bz0 = -30, bz1 = 14, sc = Math.min(mc.width / (bx1 - bx0), mc.height / (bz1 - bz0));
     function mx(x) { return (x - bx0) * sc; } function mz(z) { return (z - bz0) * sc; }
+    PL.halls.forEach(function (h) {
+      var me = /kiritsubo|shigei/.test(h.id) || /桐壺/.test(h.name), target = /清涼殿/.test(h.name), ko = /弘徽殿/.test(h.name);
+      plan.fillStyle = me ? '#c9a9d6' : target ? '#e9c46a' : ko ? '#d9534f' : '#d8cdb0'; plan.strokeStyle = '#5c3f2a'; plan.lineWidth = 1;
+      plan.fillRect(mx(h.x - h.w / 2), mz(h.z - h.d / 2), h.w * sc, h.d * sc); plan.strokeRect(mx(h.x - h.w / 2), mz(h.z - h.d / 2), h.w * sc, h.d * sc);
+    });
+    plan.strokeStyle = 'rgba(181,67,46,.45)'; plan.lineWidth = 3; plan.setLineDash([5, 4]); plan.beginPath();
+    PL.route.forEach(function (q, i) { if (i) plan.lineTo(mx(q[0]), mz(q[1])); else plan.moveTo(mx(q[0]), mz(q[1])); });
+    plan.stroke();
+    var mapAt = null, lastDistance = null;
     function drawMap() {
-      g2.clearRect(0, 0, mc.width, mc.height);
-      PL.halls.forEach(function (h) {
-        var me = /kiritsubo|shigei/.test(h.id) || /桐壺/.test(h.name), go = /清涼殿/.test(h.name), ko = /弘徽殿/.test(h.name);
-        g2.fillStyle = me ? '#c9a9d6' : go ? '#e9c46a' : ko ? '#d9534f' : '#d8cdb0'; g2.strokeStyle = '#5c3f2a'; g2.lineWidth = 1;
-        g2.fillRect(mx(h.x - h.w / 2), mz(h.z - h.d / 2), h.w * sc, h.d * sc); g2.strokeRect(mx(h.x - h.w / 2), mz(h.z - h.d / 2), h.w * sc, h.d * sc);
-      });
-      g2.strokeStyle = 'rgba(181,67,46,.45)'; g2.lineWidth = 3; g2.setLineDash([5, 4]); g2.beginPath();
-      PL.route.forEach(function (q, i) { if (i) g2.lineTo(mx(q[0]), mz(q[1])); else g2.moveTo(mx(q[0]), mz(q[1])); }); g2.stroke(); g2.setLineDash([]);
-      var q = P.at(s); g2.fillStyle = '#b5432e'; g2.beginPath(); g2.arc(mx(q.x / set.SC), mz(q.z / set.SC), 6, 0, PI * 2); g2.fill();
-      g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.stroke();
-      var left = Math.max(0, Math.round((s1 - s) / (SETS.KEN || 3)));
-      cap.innerHTML = ended ? '<b>着いた</b>' : (narrow ? '奥の戸口まで ' : '清涼殿まで ') + 'あと <b>' + left + '</b> 間';
+      if (s !== mapAt) {
+        mapAt = s;
+        g2.clearRect(0, 0, mc.width, mc.height);
+        g2.drawImage(background, 0, 0);
+        var q = P.at(s); g2.fillStyle = '#b5432e'; g2.beginPath(); g2.arc(mx(q.x / set.SC), mz(q.z / set.SC), 6, 0, PI * 2); g2.fill();
+        g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.stroke();
+      }
+      var distance = ended ? 0 : Math.max(1, Math.round((s1 - s) / SETS.KEN));
+      if (lastDistance !== distance) {
+        lastDistance = distance;
+        cap.innerHTML = ended ? '<b>着いた</b>' : destination + ' あと <b>' + distance + '</b> 間';
+      }
     }
     var go = button(ctx, 'gj3-go', '進む<small>押し続ける</small>', ui);
+    go.disabled = true;
     var au = button(ctx, 'gj3-auto gj3-plate', '自動で歩く', ui); au.setAttribute('data-a3', 'auto');
-    var hint = ctx.div('gj3-hint gj3-plate', ui); hint.textContent = '「進む」を押し続けて歩く。画面をなぞると見回せる';
+    au.setAttribute('aria-pressed', 'false');
+    var hint = ctx.div('gj3-hint gj3-plate', ui);
+    function hintText() {
+      hint.textContent = auto ? (busy ? '「次へ」で自動歩行を再開' : '本文が出るところで立ち止まります') :
+        '「進む」を押し続けて歩く。画面をなぞると見回せる';
+    }
+    hintText();
     var shade = ctx.div('gj3-shade', ui);
     function setHold(v) { hold = v; go.classList.toggle('gj3-on', v); if (v) hint.style.opacity = 0; }
     go.addEventListener('pointerdown', function (e) { e.preventDefault(); setHold(true); try { go.setPointerCapture(e.pointerId); } catch (x) {} });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { go.addEventListener(n, function () { setHold(false); }); });
     go.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    au.addEventListener('click', function () { auto = !auto; au.classList.toggle('gj3-on', auto); au.textContent = auto ? '止まる' : '自動で歩く'; hint.style.opacity = 0; });
+    au.addEventListener('click', function () {
+      auto = !auto;
+      au.classList.toggle('gj3-on', auto);
+      au.setAttribute('aria-pressed', String(auto));
+      au.textContent = auto ? '止まる' : '自動で歩く';
+      hint.style.opacity = 1; hintText();
+    });
     var offDrag = dragLook(S, function (dx, dy) { yaw = clamp(yaw - dx * 2.6, -1.9, 1.9); pitch = clamp(pitch - dy * 1.4, -0.5, 0.45); });
     var offKeys = keys({ ArrowUp: function (d, e) { setHold(d); e.preventDefault(); }, w: setHold, ' ': function (d, e) { if (!busy) { setHold(d); e.preventDefault(); } },
       ArrowLeft: function (d) { if (d) yaw = clamp(yaw + 0.25, -1.9, 1.9); }, ArrowRight: function (d) { if (d) yaw = clamp(yaw - 0.25, -1.9, 1.9); } });
@@ -7832,32 +7858,43 @@ html.gj-big .gj-tool { font-size: 15px; }
       var q = P.at(at), m = K.bx(set.dynRoot, set.wd + 0.2, h, th, K.mat(col), q.x, y, q.z);
       m.rotation.y = Math.atan2(q.dx, q.dz); return m;
     }
-    function clearDoors() { doors.forEach(function (m) { set.dynRoot.remove(m); }); doors = []; shade.classList.remove('gj3-on'); }
+    function clearDoors() { doors.forEach(function (door) { set.dynRoot.remove(door.mesh); }); doors = []; shade.classList.remove('gj3-on'); }
     function stage(ev) {
       var k = ev.kind, PH = SETS.PH || 2.6;
       if (k !== 'door' && k !== 'block' && doors.length) { clearDoors(); yaw = 0; }   // 次の出来事で戸は開く
-      if (k === 'door') doors.push(across(s + 4.2, PH, 0.14, '#4a2f1c', PH / 2));
-      else if (k === 'block') { doors.push(across(s - 4.5, PH, 0.14, '#4a2f1c', PH / 2)); shade.classList.add('gj3-on'); yaw = PI * 0.92; }
+      if (k === 'door') doors.push({ at: s + 4.2, mesh: across(s + 4.2, PH, 0.14, '#4a2f1c', PH / 2) });
+      else if (k === 'block') { doors.push({ at: s - 4.5, mesh: across(s - 4.5, PH, 0.14, '#4a2f1c', PH / 2) }); shade.classList.add('gj3-on'); yaw = PI * 0.92; }
       else if (k === 'dirt') { for (var i = 0; i < 7; i++) { var q = P.at(s + 1.6 + i * 0.55), d = K.bx(set.dynRoot, 0.5 + (i % 3) * 0.3, 0.012, 0.4 + (i % 2) * 0.3, K.mat('#3b2a1c'), q.x + q.dz * ((i % 3) - 1) * 0.7, 0.012, q.z - q.dx * ((i % 3) - 1) * 0.7); d.rotation.y = i; } pitch = -0.42; }
       else if (k === 'whisper') { yaw = (ei % 2 ? 1 : -1) * 1.1; ctx.fx('dim'); }
       else if (doors.length) { clearDoors(); yaw = 0; }
     }
     function fire(ev) {
       busy = true; setHold(false); go.disabled = true;
+      if (auto) { hint.style.opacity = 1; hintText(); }
       stage(ev);
       if (ev.fx && cb.meter) try { cb.meter(ev.fx); } catch (x) {}
       ctx.say(cb, { w: ev.w, x: ev.x }).then(function () {
         if (act.dead) return;
         if (ev.kind === 'whisper' || ev.kind === 'dirt') { yaw = 0; pitch = 0; }
-        busy = false; go.disabled = false;
+        busy = false; go.disabled = false; hintText();
       });
     }
-    act.frame = function (dt) {
-      var moving = !busy && !ended && (hold || auto), blocked = false;
-      doors.forEach(function (m) { var q = P.at(s + 1.2); if (Math.abs(m.position.x - q.x) + Math.abs(m.position.z - q.z) < 1.4) blocked = true; });
-      /* 戸に行く手をふさがれても、しばらくすると何事もなかったように開く（進めなくならないように） */
-      if (blocked && !busy) { blockT += dt; if (blockT > 3.5) { clearDoors(); blockT = 0; } } else blockT = 0;
-      if (moving && !blocked) { s = Math.min(s1, s + speed * dt); bob += dt * 7; }
+    act.frame = function (dt, t, elapsed) {
+      var nextEvent = events[ei], limit = nextEvent ? s0 + span * nextEvent.at : s1;
+      var moving = !busy && !ended && (hold || auto), doorStop = s1;
+      doors.forEach(function (door) { if (door.at >= s) doorStop = Math.min(doorStop, door.at - 1.2); });
+      // 自動歩行だけ実時間で進め、描画が重い端末でも歩行だけが遅くならないようにする。
+      var walkDt = auto ? Math.min(elapsed, 1) : dt;
+      if (doorStop <= s && doorStop < limit && !busy) {
+        blockT += Math.min(elapsed, 1);
+        if (blockT >= 1.25) { clearDoors(); blockT = 0; }
+      } else {
+        blockT = 0;
+        if (moving) {
+          s = Math.min(limit, doorStop, s + (auto ? autoSpeed : speed) * walkDt);
+          bob += dt * 7;
+        }
+      }
       if (!hold && !busy) { yaw += (0 - yaw) * (1 - Math.exp(-dt * 0.6)); }
       var q = P.at(s), d = P.dir(s, 1.4), a = Math.atan2(d[0], d[1]) + yaw, cam = S.camera, eye = 1.36 + Math.sin(bob) * 0.025;
       cam.position.set(q.x, eye, q.z);
@@ -7865,15 +7902,14 @@ html.gj-big .gj-tool { font-size: 15px; }
       S.cam.t.set(q.x, 1, q.z); S.cam.dist = 8;
       drawMap();
       if (busy || ended) return;
-      var f = (s - s0) / span;
-      if (ei < events.length && f >= events[ei].at) { fire(events[ei++]); return; }
+      if (nextEvent && s >= limit) { ei++; fire(nextEvent); return; }
       if (s >= s1 - 0.001 && ei >= events.length) {
-        ended = true; busy = true; go.disabled = true; clearDoors(); drawMap();
+        ended = true; busy = true; go.disabled = au.disabled = true; hint.style.opacity = 0; clearDoors(); drawMap();
         ctx.say(cb, cfg.outro).then(function () { finish({ ok: true, kind: 'wataru' }); });
       }
     };
     drawMap();
-    ctx.say(cb, cfg.intro).then(function () { if (!act.dead) busy = false; });
+    ctx.say(cb, cfg.intro).then(function () { if (!act.dead) { busy = false; go.disabled = false; hintText(); } });
   };
 
   /* ================= 垣間見 ================= */
@@ -8065,7 +8101,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     S.onRes = function () { resize(); };
     root.addEventListener('resize', S.onRes);
     if (root.ResizeObserver) { S.ro = new root.ResizeObserver(S.onRes); S.ro.observe(el); }
-    S.onVis = function () { S.hidden = doc.hidden; };
+    S.onVis = function () { S.hidden = doc.hidden; S.last = 0; };
     doc.addEventListener('visibilitychange', S.onVis);
     if (root.IntersectionObserver) { S.io = new root.IntersectionObserver(function (es) { S.off = !es[0].isIntersecting; }); S.io.observe(S.wrap); }
     S.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); S.lost = true; });
@@ -8494,10 +8530,11 @@ html.gj-big .gj-tool { font-size: 15px; }
     if (!S.running) return;
     S.raf = root.requestAnimationFrame(frame);
     if (S.hidden || S.off || S.lost || !S.scene || !S.wrap.offsetParent && root.getComputedStyle(S.wrap).position !== 'fixed' && !S.wrap.offsetWidth) { S.last = 0; return; }
-    var dt = S.last ? Math.min(0.05, (now - S.last) / 1000) : 0.016; S.last = now;
-    draw(dt);
+    var elapsed = S.last ? (now - S.last) / 1000 : 0.016;
+    S.last = now;
+    draw(Math.min(0.05, elapsed), elapsed);
   }
-  function draw(dt) {
+  function draw(dt, elapsed) {
     var t0 = root.performance ? performance.now() : 0, k, set = S.set;
     S.t += dt; var t = S.t;
     if (S.windT > 0) S.windT -= dt;
@@ -8507,7 +8544,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     (set.sway || []).forEach(function (s) { s.o.rotation[s.ax] = Math.sin(t * (0.8 + S.wind * 2.2) + s.ph) * s.amp * wa + (s.ax === 'x' ? S.wind * s.amp * 4 : S.wind * s.amp * 3); });
     (set.drift || []).forEach(function (d) { d.o.position.x = d.x + Math.sin(t * d.sp * 0.5 + d.x) * 2.5; d.o.material.opacity = 0.8; });
     (set.lamps || []).forEach(function (l) { var fl = 0.9 + Math.sin(t * 11 + l.x) * 0.06 + Math.sin(t * 23) * 0.04; l.s.scale.set(0.7 * fl, 0.7 * fl, 1); if (l.light) l.light.intensity = S.L.lamp * fl; });
-    if (S.act && S.act.frame) S.act.frame(dt, t); else applyCam(dt);
+    if (S.act && S.act.frame) S.act.frame(dt, t, elapsed === undefined ? dt : elapsed); else applyCam(dt);
     if (S.shake > 0) { S.shake -= dt; var a = S.shake * 0.16 * (set.figScale || 1); S.camera.position.x += Math.sin(t * 61) * a; S.camera.position.y += Math.cos(t * 53) * a * 0.7; }
     /* 話し手の光の輪 */
     var sp = S.speaker && S.figs[S.speaker] && S.figs[S.speaker][0], rm = S.ring.material;

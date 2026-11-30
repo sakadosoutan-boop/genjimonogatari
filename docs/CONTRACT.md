@@ -159,7 +159,7 @@ activity(kind, cfg, cb)         // 3D の遊びを始める。→ { stop() }
 
 ## 3D の遊びの差し込み口（実装メモ）
 
-- 3D の遊びは `GENJI.S3A[kind] = function (ctx, act, cfg, cb, finish)`（`stage3d-activities.js`）。`act.frame(dt, t)` を置くと、その間のカメラは遊び側が動かす。`act.cleanup` で後始末。終わりは `finish(result)`。
+- 3D の遊びは `GENJI.S3A[kind] = function (ctx, act, cfg, cb, finish)`（`stage3d-activities.js`）。`act.frame(dt, t, elapsed)` を置くと、その間のカメラは遊び側が動かす。`act.cleanup` で後始末。終わりは `finish(result)`。
 - 遊びの補助ボタン（自動で歩く・手がかり）には `data-a3="auto"` をつける（タッチやキーボードが使いにくい生徒のための道でもあり、自動テストもこれを押す）。
 - `wataru` は `cfg.stage` が `kokyu` なら桐壺から清涼殿まで全行程、`watadono` なら途中の廊ひとつ分を歩く。
 - `kaimami` は小柴垣から一歩さがった所（垣の外）から望む。手前の柴は前ぼけ（`gj3-kaki`）として画面に掛け、部屋は垣の向こうに遠く見せる。
