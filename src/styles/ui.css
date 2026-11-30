@@ -489,6 +489,9 @@
 /* 横長の画面（タブレット横・PC）：左に題と絵、右に札の台。一画面に収める */
 @media (min-width: 900px) and (orientation: landscape) {
   .gj-s-title { display: flex; }
+  /* 札の台が自分の地を持つので、下の霞は浅くして池と反橋を見せる */
+  .gj-cover::after { background: linear-gradient(180deg, rgba(36, 22, 46, .34), rgba(36, 22, 46, 0) 18%, rgba(246, 239, 223, 0) 48%, rgba(246, 239, 223, .34) 76%, rgba(246, 239, 223, .66)),
+    radial-gradient(ellipse 130% 95% at 50% 42%, transparent 58%, rgba(36, 22, 46, .3)); }
   .gj-screen.gj-s-title > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 448px); align-items: center; gap: 28px; width: 100%; max-width: 1240px; min-height: 100%; margin: auto; }
   .gj-s-title .gj-title-head { min-height: 0; padding: 40px 12px; }
   .gj-s-title .gj-title h1 { font-size: clamp(56px, 6.6vw, 84px); }
@@ -499,7 +502,7 @@
   .gj-title-sheet .gj-h { margin: 18px 0 8px; }
 }
 @media (max-width: 719px) {
-  .gj-cover img { object-position: 42% 50%; }
+  .gj-cover img { object-position: 30% 50%; }   /* 縦長では月と桜を題の後ろに */
   .gj-s-title .gj-title-head { min-height: clamp(220px, 36vh, 320px); }
   .gj-title-sheet { padding: 2px 12px 14px; border-radius: 12px; }
 }

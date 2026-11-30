@@ -25,7 +25,7 @@
 | `src/js/games.js` `study.js` `ui.js` `engine.js` | 遊び（並べ・結び）、原文帳・図鑑、画面、物語の進行と保存 |
 | `src/styles/*.css` | `base.css` `ui.css` `study.css`（エンジン側） / `stage3d.css`（3D 側） |
 | `tools/verify-data.cjs` | 帖データの静的検証（`npm run verify`） |
-| `src/img/cover.webp` | 表紙の絵（寝殿造の庭・桜・御簾・月。人物なし。約 200KB）。無ければ料紙の地のまま。`dist` では `<script type="text/plain" id="gj-cover-data">` に Base64 で埋め込む（出どころは `docs/assets/manifest.csv`） |
+| `src/img/cover.webp` | 表紙の絵（寝殿造の庭・桜・御簾・月。人物なし。約 230KB）。`node tools/render-cover.cjs` で作る（3D の道具箱で寝殿と南庭を描き、金雲・砂子・料紙を手続きで重ねる。手で直さない）。無ければ料紙の地のまま。`dist` では `<script type="text/plain" id="gj-cover-data">` に Base64 で埋め込む（出どころは `docs/assets/manifest.csv`） |
 
 クラス名は、エンジン側 `gj-`、3D 側 `gj3-`。DOM は `#gj-stage`（舞台。全画面）と `#gj-ui`（その上の文字と操作）。
 

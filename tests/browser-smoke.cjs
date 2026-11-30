@@ -67,6 +67,9 @@ async function story(browser, name, viewport, view) {
   const phone = viewport.width < 600;
   assert.ok(await p.isVisible('.gj-title h1'), name + ': 表紙が出る');
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, name + ': 表紙が横にはみ出さない');
+  // 表紙の絵（src/img/cover.webp、dist では埋め込み）が読み込まれて敷かれる
+  await p.waitForFunction(() => { const b = document.querySelector('.gj-cover'); return b && (b.classList.contains('on') || b.classList.contains('none')); });
+  assert.ok(await p.evaluate(() => { const i = document.querySelector('.gj-cover.on img'); return !!i && i.naturalWidth >= 1600; }), name + ': 表紙の絵が出る');
   const stageKind = await p.evaluate(() => window.GENJI.Engine.stageName());
   const check = async (label) => {
     // 文字の窓は画面内。スマホでは下 4 割以内。ボタンは 44px 以上
