@@ -77,7 +77,7 @@
     S.onRes = function () { resize(); };
     root.addEventListener('resize', S.onRes);
     if (root.ResizeObserver) { S.ro = new root.ResizeObserver(S.onRes); S.ro.observe(el); }
-    S.onVis = function () { S.hidden = doc.hidden; };
+    S.onVis = function () { S.hidden = doc.hidden; S.last = 0; };
     doc.addEventListener('visibilitychange', S.onVis);
     if (root.IntersectionObserver) { S.io = new root.IntersectionObserver(function (es) { S.off = !es[0].isIntersecting; }); S.io.observe(S.wrap); }
     S.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); S.lost = true; });
@@ -506,10 +506,11 @@
     if (!S.running) return;
     S.raf = root.requestAnimationFrame(frame);
     if (S.hidden || S.off || S.lost || !S.scene || !S.wrap.offsetParent && root.getComputedStyle(S.wrap).position !== 'fixed' && !S.wrap.offsetWidth) { S.last = 0; return; }
-    var dt = S.last ? Math.min(0.05, (now - S.last) / 1000) : 0.016; S.last = now;
-    draw(dt);
+    var elapsed = S.last ? (now - S.last) / 1000 : 0.016;
+    S.last = now;
+    draw(Math.min(0.05, elapsed), elapsed);
   }
-  function draw(dt) {
+  function draw(dt, elapsed) {
     var t0 = root.performance ? performance.now() : 0, k, set = S.set;
     S.t += dt; var t = S.t;
     if (S.windT > 0) S.windT -= dt;
@@ -519,7 +520,7 @@
     (set.sway || []).forEach(function (s) { s.o.rotation[s.ax] = Math.sin(t * (0.8 + S.wind * 2.2) + s.ph) * s.amp * wa + (s.ax === 'x' ? S.wind * s.amp * 4 : S.wind * s.amp * 3); });
     (set.drift || []).forEach(function (d) { d.o.position.x = d.x + Math.sin(t * d.sp * 0.5 + d.x) * 2.5; d.o.material.opacity = 0.8; });
     (set.lamps || []).forEach(function (l) { var fl = 0.9 + Math.sin(t * 11 + l.x) * 0.06 + Math.sin(t * 23) * 0.04; l.s.scale.set(0.7 * fl, 0.7 * fl, 1); if (l.light) l.light.intensity = S.L.lamp * fl; });
-    if (S.act && S.act.frame) S.act.frame(dt, t); else applyCam(dt);
+    if (S.act && S.act.frame) S.act.frame(dt, t, elapsed === undefined ? dt : elapsed); else applyCam(dt);
     if (S.shake > 0) { S.shake -= dt; var a = S.shake * 0.16 * (set.figScale || 1); S.camera.position.x += Math.sin(t * 61) * a; S.camera.position.y += Math.cos(t * 53) * a * 0.7; }
     /* 話し手の光の輪 */
     var sp = S.speaker && S.figs[S.speaker] && S.figs[S.speaker][0], rm = S.ring.material;
