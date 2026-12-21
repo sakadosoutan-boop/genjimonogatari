@@ -460,10 +460,10 @@
 .gj-cover.none::after { display: none; }
 .gj-s-title .gj-title-head { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: clamp(230px, 40vh, 400px); padding: 30px 12px 22px; background: none; }
 /* 題の後ろの霞：料紙の色をぼかして敷き、縁は絵へ溶かす */
-.gj-s-title .gj-title-head::before { content: ""; position: absolute; z-index: -1; left: -6%; right: -6%; top: 4%; bottom: 0; background: rgba(251, 247, 236, .8);
+.gj-s-title .gj-title-head::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 4%; bottom: 0; background: rgba(251, 247, 236, .8);
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 52%, rgba(0, 0, 0, .55) 74%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 52%, rgba(0, 0, 0, .55) 74%, transparent 100%); }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .gj-s-title .gj-title-head::before { background: rgba(251, 247, 236, .66); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .gj-s-title .gj-title-head::before { background: rgba(251, 247, 236, .86); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 }
 .gj-cover.none ~ .gj-title-head::before { display: none; }
 .gj-s-title .gj-title-head .gj-kumo { top: 10px; }
@@ -503,8 +503,50 @@
 }
 @media (max-width: 719px) {
   .gj-cover img { object-position: 30% 50%; }   /* 縦長では月と桜を題の後ろに */
-  .gj-s-title .gj-title-head { min-height: clamp(220px, 36vh, 320px); }
+  .gj-s-title .gj-title-head { min-height: clamp(206px, 28svh, 262px); }
   .gj-title-sheet { padding: 2px 12px 14px; border-radius: 12px; }
+}
+/* 絵印のための余白は、札の幅に合わせて確保する */
+.gj-chap-art { position: absolute; right: 4%; top: 50%; width: 19%; max-width: 94px; transform: translateY(-50%); pointer-events: none; }
+.gj-chap:has(.gj-chap-art) { padding-right: 24%; }
+.gj-title-sheet .gj-chap { column-gap: 12px; background: linear-gradient(110deg, #fffcf5 42%, #ede3f3); }
+.gj-title-sheet .gj-chap[data-ch="wakamurasaki"] { background: linear-gradient(110deg, #fffcf5 42%, #e6eedc); }
+.gj-title-sheet .gj-chap[data-ch="wakamurasaki"]::before { background: #647954; }
+.gj-title-sheet .gj-chap-t { align-self: stretch; text-align: center; padding-block: 6px; }
+.gj-title-sheet .gj-chap-p { color: #465d39; }
+.gj-title-sheet .gj-seg[aria-pressed="true"] { background: #573966; color: #fffbef; }
+.gj-title-sheet .gj-seg[aria-pressed="true"] small { color: #fff5e4; }
+.gj-title-sheet .gj-seg[aria-pressed="true"] .gj-seg-d { border-color: #efcf89; }
+.gj-title-sheet .gj-seg small { padding-left: 0; font-size: max(12px, .72em); }
+.gj-title-sheet .gj-title-note { color: #534651; text-wrap: pretty; }
+.gj-s-title .gj-title h1 rt { color: #80531b; font-size: max(11px, .18em); }
+.gj-s-title .gj-title-lead { text-wrap: balance; }
+.gj-s-title .gj-kasane { height: 3px; width: 9em; }
+.gj-chapter-head:has(.gj-chap-art) { background: linear-gradient(90deg, transparent, #fffbf1b8, transparent); border-bottom: 3px double #bb965d; }
+.gj-chapter-head .gj-chap-art { right: 7%; width: 17%; }
+.gj-chapter .gj-act-m small { font-size: max(12px, .96em); }
+@media (max-width: 719px) {
+  .gj-s-title .gj-title-head { padding: 24px 0 14px; }
+  .gj-s-title .gj-title-kicker { letter-spacing: .16em; }
+  .gj-s-title .gj-title-lead { font-size: max(14px, .82em); }
+  .gj-title-sheet .gj-h { margin: 16px 0 8px; }
+  .gj-title-sheet .gj-chapters { grid-template-columns: 1fr; gap: 9px; }
+  .gj-title-sheet .gj-chap { min-height: 108px; padding-block: 10px; }
+  .gj-title-sheet .gj-chap-t { min-height: 84px; }
+  .gj-title-sheet .gj-seg { padding: 8px; }
+  .gj-title-sheet .gj-seg b { letter-spacing: .02em; gap: 5px; }
+  .gj-title-sheet .gj-seg small { text-wrap: balance; }
+}
+@media (max-width: 369px) {
+  .gj-title-sheet .gj-title-foot .gj-btn { padding-inline: 4px; }
+  .gj-title-sheet .gj-chap { column-gap: 8px; padding-left: 9px; padding-right: 20%; }
+  .gj-chap-art { width: 16%; right: 3%; }
+  .gj-title-sheet .gj-seg b { font-size: .9em; }
+}
+@media (max-width: 420px) {
+  .gj-big .gj-title-sheet .gj-mode { grid-template-columns: 1fr; }
+  .gj-big .gj-title-sheet .gj-chap-art { display: none; }
+  .gj-big .gj-title-sheet .gj-chap { padding-right: 10px; }
 }
 .gj-chapter-head { position: relative; text-align: center; padding: 22px 0 12px; border-bottom: 1px solid var(--gj-line); }
 .gj-chapter-head .gj-chap-no { justify-content: center; }
@@ -646,4 +688,85 @@ html.gj-big .gj-tool { font-size: 15px; }
   .gj-screen { padding: 0; }
   .gj-end-x, .gj-end-stats > div, .gj-picks li { background: #fff !important; }
   .gj-h { break-after: avoid; }
+}
+
+/* 読書の帯。メーターと道具をまとめ、濃い地で明るい舞台でも読めるようにする。 */
+.gj-top {
+  background: linear-gradient(110deg, rgba(36, 24, 51, .97), rgba(54, 40, 68, .92) 60%, rgba(32, 24, 49, .96));
+  box-shadow: inset 0 -1px #c2a269, 0 3px 10px rgba(31, 16, 36, .2);
+}
+.gj-top .gj-burger { color: #f3dca9; }
+.gj-top-t b { color: #fff7de; }
+.gj-top-t span { opacity: 1; color: #eee5f1; }
+.gj-top-t span em { color: #f5d698; }
+.gj-top .gj-meters, .gj-top .gj-tools { gap: 0; }
+.gj-top .gj-meter {
+  border-color: transparent;
+  border-radius: 0;
+  background-color: rgba(14, 8, 22, .32);
+}
+.gj-top .gj-meter + .gj-meter { border-left-color: rgba(238, 216, 176, .2); }
+.gj-top .gj-tool:not(:hover):not([aria-pressed="true"]) {
+  background: transparent;
+  border-color: transparent;
+}
+.gj-top .gj-meter:hover { background-color: rgba(166, 127, 188, .3); }
+@media (min-width: 720px) {
+  .gj-top { padding-inline: max(14px, var(--gj-safe-l)) max(14px, var(--gj-safe-r)); gap: 10px; }
+  .gj-top-t span { font-size: 12.5px; }
+  .gj-top .gj-meter { min-width: 70px; font-size: 12px; }
+  .gj-top .gj-tool { font-size: 14px; }
+}
+@media (max-width: 439px) {
+  /* 履歴はメニューにもある。狭い幅では段名とメーターの名を優先。 */
+  .gj-top .gj-tools .mid { display: none; }
+  .gj-top .gj-meter { min-width: 46px; padding-inline: 3px; }
+  .gj-top .gj-meter span { display: block; font-size: 10px; }
+  .gj-top-t span em { margin-right: .2em; }
+}
+
+/* 本文と原文帳。料紙に細い金の二重縁、右下に青海波を薄く重ねる。 */
+.gj-panel:is(.gj-p-say, .gj-p-gen) {
+  border-color: #b39657;
+  border-radius: 5px;
+  background-color: rgba(255, 250, 235, .94);
+  box-shadow: inset 0 0 0 3px rgba(255, 250, 232, .92), inset 0 0 0 4px rgba(175, 133, 54, .36), 0 6px 20px rgba(27, 14, 37, .35);
+}
+.gj-panel:is(.gj-p-say, .gj-p-gen)::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  --wave: radial-gradient(circle at 50% 100%, transparent 3px, #b18b4a 4px, transparent 5px, transparent 7px, #b18b4a 8px, transparent 9px, transparent 11px, #b18b4a 12px, transparent 13px);
+  background: var(--wave) 0 0 / 28px 14px, var(--wave) 14px 7px / 28px 14px;
+  mask-image: radial-gradient(ellipse 310px 115px at right bottom, #000, transparent);
+  opacity: .16;
+}
+.gj-p-say .gj-wname {
+  border-radius: 5px 5px 0 0;
+  background: #fff8e7;
+  box-shadow: inset 0 2px #d9b978;
+}
+.gj-p-say .gj-wname .gj-who > b { color: #422d52; }
+.gj-p-say .gj-who > b::after { bottom: 0; }
+.gj-p-say .gj-text rt { color: #534759; }
+.gj-p-say .gj-say.gen:not(.b-waka) .gj-text { border-left-color: #953950; }
+.gj-p-gen .gj-gen.compact .gj-gen-text { background-color: #fffcf3; border-color: #cfbc99; }
+.gj-p-gen .gj-gen-yaku p { background: #f4edf4; border-left-color: #835c92; color: #382b42; }
+:is(.gj-p-say, .gj-p-gen) .gj-wtab::before { border-radius: 4px 4px 0 0; }
+:is(.gj-p-say, .gj-p-gen) .gj-wtab:not(:hover):not([aria-pressed="true"]):not(.on)::before { background-color: rgba(255, 250, 236, .94); }
+:is(.gj-p-say, .gj-p-gen) .gj-next.gold {
+  border-radius: 4px;
+  background: linear-gradient(120deg, #633f79, #402a56);
+  box-shadow: inset 0 0 0 2px #503163, inset 0 0 0 3px #c5a66d, 0 2px 5px #35203c38;
+}
+:is(.gj-p-say, .gj-p-gen) .gj-next-a { color: #ffe4a4; }
+.gj-p-say .gj-waka { max-width: 100%; }
+.gj-p-say .gj-waka-l { white-space: normal; }
+@media (max-width: 719px) {
+  .gj-p-say .gj-who { gap: 4px; }
+  .gj-p-say .gj-wname .gj-who > b { letter-spacing: .04em; }
+  .gj-p-say .gj-text { letter-spacing: .025em; }
+  .gj-p-say .gj-cue { margin-left: 2px; }
+  .gj-p-say .gj-wact { padding-bottom: 9px; }
 }

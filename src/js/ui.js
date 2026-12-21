@@ -211,6 +211,24 @@
   }
   /** 表紙の絵（寝殿造の庭）。一枚にまとめた版（dist）は埋め込んだデータ、ふだんは src/img/cover.webp。無ければ料紙の地のまま。 */
   var coverURI = null;
+  // 帖の絵印。表紙の題簽と目次で同じ意匠を使う。
+  function chapterArt(id) {
+    var art;
+    if (id === 'kiritsubo') {
+      var bloom = '<path fill="#9874ac" d="M0 0Q-13-5-9-16Q-4-19 0-11Q4-20 9-16Q13-5 0 0"/><path fill="#654583" d="M0 0Q-6-8 0-15Q6-8 0 0"/>';
+      art = '<path fill="none" stroke="#8b7947" stroke-width="2" d="M49 87V23M49 63Q27 49 24 33M49 63Q71 49 74 33"/>' +
+        '<g transform="translate(49 25)">' + bloom + '</g><g transform="translate(25 39) rotate(-32)">' + bloom + '</g><g transform="translate(73 39) rotate(32)">' + bloom + '</g>' +
+        '<path fill="#80906b" d="M49 66Q34 44 4 60Q12 89 49 66Q86 89 94 60Q64 44 49 66"/><path fill="#566e54" d="M49 59Q19 70 49 95Q79 70 49 59"/>' +
+        '<path stroke="#e9d498" fill="none" d="M49 89V66L10 61M49 66L88 61"/>';
+    } else if (id === 'wakamurasaki') {
+      art = '<circle cx="59" cy="41" r="32" fill="#edce89"/><path fill="none" stroke="#776042" stroke-width="3" d="M5 89Q36 68 96 65M28 78L13 56"/>' +
+        '<path fill="#788661" d="M22 69Q1 69 4 47Q21 51 22 69M22 69Q11 49 28 41Q38 55 22 69M65 70Q85 69 90 88Q69 89 65 70"/>' +
+        '<path fill="#483337" d="M60 48L97 34L71 59Z"/><path fill="#fffaed" d="M27 39Q20 67 49 68Q64 66 74 49L44 36Z"/>' +
+        '<path fill="#a55c39" d="M23 37Q34 12 51 35L77 49Q62 66 42 54L45 36Z"/><path fill="#4b3636" d="M26 34L13 39L27 41L32 50L37 42L42 43L44 36Z"/>' +
+        '<circle cx="32" cy="35" r="2.8" fill="#fff"/><circle cx="32" cy="35" r="1.7"/><path stroke="#f2d7ad" stroke-width="2" fill="none" d="M49 41L66 48M47 46L61 53"/>';
+    } else return '';
+    return '<svg class="gj-chap-art" aria-hidden="true" viewBox="0 0 100 100">' + art + '</svg>';
+  }
   function coverSrc() {
     if (coverURI) return coverURI;
     var d = document.getElementById('gj-cover-data');
@@ -227,15 +245,15 @@
   function title(m) {
     var k = '<div class="gj-title"><div class="gj-cover" aria-hidden="true"><img alt="" src="' + coverSrc() + '" decoding="async"></div>' +
       '<div class="gj-title-head">' + kumo() + '<p class="gj-title-kicker">古典探究　読みながら、舞台に立つ</p><h1><ruby>源氏物語<rt>げんじものがたり</rt></ruby></h1>' +
-      '<p class="gj-title-lead">帖を選んで、物語の中へ。要所で原文に立ち止まり、<wbr>主語と敬語を手がかりに読み解きます。</p><div class="gj-kasane" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><div class="gj-title-sheet">';
+      '<p class="gj-title-lead">登場人物の目で、物語の中へ。<br>主語と敬語から原文を読み解きます。</p><div class="gj-kasane" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><div class="gj-title-sheet">';
     if (m.last) k += '<button type="button" class="gj-resume" data-gj="continue" data-ch="' + esc(m.last.id) + '"><span class="gj-resume-k">しおり</span><span class="gj-resume-b"><b>続きから　' + esc(m.last.title) + '</b><small>' + esc(m.last.where || '') + '</small></span><i class="gj-next-a" aria-hidden="true"></i></button>';
-    k += '<h2 class="gj-h">学習モード<small>' + (m.classroom ? '授業で使うときはこちら。全段を自由に開けます' : '一人で物語を通すときに') + '</small></h2>' + modeSwitch(m.classroom);
+    k += '<h2 class="gj-h">学習モード</h2>' + modeSwitch(m.classroom);
     k += '<h2 class="gj-h">帖を選ぶ<small>' + m.chapters.length + ' 帖</small></h2>';
     if (!m.chapters.length) k += '<p class="gj-empty">帖のデータがまだ読み込まれていません。</p>';
     k += '<div class="gj-chapters">' + m.chapters.map(function (c) {
       var done = c.total && c.cleared >= c.total;
       return '<button type="button" class="gj-chap' + (done ? ' done' : '') + '" data-gj="chapter" data-ch="' + esc(c.id) + '" style="--c:' + esc(c.color || '#7d4f9e') + '">' +
-        '<span class="gj-chap-t">' + esc(c.title) + '</span>' +
+        chapterArt(c.id) + '<span class="gj-chap-t">' + esc(c.title) + '</span>' +
         '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖' + (c.hasSave ? '<i class="gj-chip-s">途中</i>' : '') + (done ? '<i class="gj-chip-s done">読了</i>' : '') + '</span>' +
         '<span class="gj-chap-b"><b>' + esc(c.sub || '') + '</b><small>' + esc(c.povNote || '') + '</small>' +
         '<span class="gj-chap-p">' + (c.total ? bar(c.cleared, c.total) + '<em>段 ' + c.cleared + '／' + c.total + '</em>' : '') + (c.rate != null ? '<em>読解 ' + c.rate + '％</em>' : '') + (c.endings ? '<em>結末 ' + c.endings + '</em>' : '') + '</span></span></button>';
@@ -248,7 +266,7 @@
   function chapter(m) {
     var c = m.ch, nAct = 0;
     var k = '<div class="gj-chapter"><button type="button" class="gj-mini" data-gj="title">← 表紙へ</button>' +
-      '<div class="gj-chapter-head">' + kumo() + '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖</span><h1>' + esc(c.title) + '</h1><p class="gj-chapter-sub">' + esc(c.sub || '') + '</p></div>' +
+      '<div class="gj-chapter-head">' + (chapterArt(c.id) || kumo()) + '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖</span><h1>' + esc(c.title) + '</h1><p class="gj-chapter-sub">' + esc(c.sub || '') + '</p></div>' +
       '<p class="gj-pov">' + (G.Study ? G.Study.sealHTML(c.pov) : '') + esc(c.povNote || '') + '</p>' +
       '<p class="gj-intro">' + rich(c.intro || '') + '</p><div class="gj-chapter-go">' +
       (m.hasSave ? '<button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(c.id) + '">続きから<small>' + esc(m.where || '') + '</small></button>' : '') +

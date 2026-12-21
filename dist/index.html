@@ -618,10 +618,10 @@ html.gj-noruby rt { display: none; }
 .gj-cover.none::after { display: none; }
 .gj-s-title .gj-title-head { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: clamp(230px, 40vh, 400px); padding: 30px 12px 22px; background: none; }
 /* 題の後ろの霞：料紙の色をぼかして敷き、縁は絵へ溶かす */
-.gj-s-title .gj-title-head::before { content: ""; position: absolute; z-index: -1; left: -6%; right: -6%; top: 4%; bottom: 0; background: rgba(251, 247, 236, .8);
+.gj-s-title .gj-title-head::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 4%; bottom: 0; background: rgba(251, 247, 236, .8);
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 52%, rgba(0, 0, 0, .55) 74%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 52%, rgba(0, 0, 0, .55) 74%, transparent 100%); }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .gj-s-title .gj-title-head::before { background: rgba(251, 247, 236, .66); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .gj-s-title .gj-title-head::before { background: rgba(251, 247, 236, .86); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 }
 .gj-cover.none ~ .gj-title-head::before { display: none; }
 .gj-s-title .gj-title-head .gj-kumo { top: 10px; }
@@ -661,8 +661,50 @@ html.gj-noruby rt { display: none; }
 }
 @media (max-width: 719px) {
   .gj-cover img { object-position: 30% 50%; }   /* 縦長では月と桜を題の後ろに */
-  .gj-s-title .gj-title-head { min-height: clamp(220px, 36vh, 320px); }
+  .gj-s-title .gj-title-head { min-height: clamp(206px, 28svh, 262px); }
   .gj-title-sheet { padding: 2px 12px 14px; border-radius: 12px; }
+}
+/* 絵印のための余白は、札の幅に合わせて確保する */
+.gj-chap-art { position: absolute; right: 4%; top: 50%; width: 19%; max-width: 94px; transform: translateY(-50%); pointer-events: none; }
+.gj-chap:has(.gj-chap-art) { padding-right: 24%; }
+.gj-title-sheet .gj-chap { column-gap: 12px; background: linear-gradient(110deg, #fffcf5 42%, #ede3f3); }
+.gj-title-sheet .gj-chap[data-ch="wakamurasaki"] { background: linear-gradient(110deg, #fffcf5 42%, #e6eedc); }
+.gj-title-sheet .gj-chap[data-ch="wakamurasaki"]::before { background: #647954; }
+.gj-title-sheet .gj-chap-t { align-self: stretch; text-align: center; padding-block: 6px; }
+.gj-title-sheet .gj-chap-p { color: #465d39; }
+.gj-title-sheet .gj-seg[aria-pressed="true"] { background: #573966; color: #fffbef; }
+.gj-title-sheet .gj-seg[aria-pressed="true"] small { color: #fff5e4; }
+.gj-title-sheet .gj-seg[aria-pressed="true"] .gj-seg-d { border-color: #efcf89; }
+.gj-title-sheet .gj-seg small { padding-left: 0; font-size: max(12px, .72em); }
+.gj-title-sheet .gj-title-note { color: #534651; text-wrap: pretty; }
+.gj-s-title .gj-title h1 rt { color: #80531b; font-size: max(11px, .18em); }
+.gj-s-title .gj-title-lead { text-wrap: balance; }
+.gj-s-title .gj-kasane { height: 3px; width: 9em; }
+.gj-chapter-head:has(.gj-chap-art) { background: linear-gradient(90deg, transparent, #fffbf1b8, transparent); border-bottom: 3px double #bb965d; }
+.gj-chapter-head .gj-chap-art { right: 7%; width: 17%; }
+.gj-chapter .gj-act-m small { font-size: max(12px, .96em); }
+@media (max-width: 719px) {
+  .gj-s-title .gj-title-head { padding: 24px 0 14px; }
+  .gj-s-title .gj-title-kicker { letter-spacing: .16em; }
+  .gj-s-title .gj-title-lead { font-size: max(14px, .82em); }
+  .gj-title-sheet .gj-h { margin: 16px 0 8px; }
+  .gj-title-sheet .gj-chapters { grid-template-columns: 1fr; gap: 9px; }
+  .gj-title-sheet .gj-chap { min-height: 108px; padding-block: 10px; }
+  .gj-title-sheet .gj-chap-t { min-height: 84px; }
+  .gj-title-sheet .gj-seg { padding: 8px; }
+  .gj-title-sheet .gj-seg b { letter-spacing: .02em; gap: 5px; }
+  .gj-title-sheet .gj-seg small { text-wrap: balance; }
+}
+@media (max-width: 369px) {
+  .gj-title-sheet .gj-title-foot .gj-btn { padding-inline: 4px; }
+  .gj-title-sheet .gj-chap { column-gap: 8px; padding-left: 9px; padding-right: 20%; }
+  .gj-chap-art { width: 16%; right: 3%; }
+  .gj-title-sheet .gj-seg b { font-size: .9em; }
+}
+@media (max-width: 420px) {
+  .gj-big .gj-title-sheet .gj-mode { grid-template-columns: 1fr; }
+  .gj-big .gj-title-sheet .gj-chap-art { display: none; }
+  .gj-big .gj-title-sheet .gj-chap { padding-right: 10px; }
 }
 .gj-chapter-head { position: relative; text-align: center; padding: 22px 0 12px; border-bottom: 1px solid var(--gj-line); }
 .gj-chapter-head .gj-chap-no { justify-content: center; }
@@ -806,20 +848,103 @@ html.gj-big .gj-tool { font-size: 15px; }
   .gj-h { break-after: avoid; }
 }
 
+/* 読書の帯。メーターと道具をまとめ、濃い地で明るい舞台でも読めるようにする。 */
+.gj-top {
+  background: linear-gradient(110deg, rgba(36, 24, 51, .97), rgba(54, 40, 68, .92) 60%, rgba(32, 24, 49, .96));
+  box-shadow: inset 0 -1px #c2a269, 0 3px 10px rgba(31, 16, 36, .2);
+}
+.gj-top .gj-burger { color: #f3dca9; }
+.gj-top-t b { color: #fff7de; }
+.gj-top-t span { opacity: 1; color: #eee5f1; }
+.gj-top-t span em { color: #f5d698; }
+.gj-top .gj-meters, .gj-top .gj-tools { gap: 0; }
+.gj-top .gj-meter {
+  border-color: transparent;
+  border-radius: 0;
+  background-color: rgba(14, 8, 22, .32);
+}
+.gj-top .gj-meter + .gj-meter { border-left-color: rgba(238, 216, 176, .2); }
+.gj-top .gj-tool:not(:hover):not([aria-pressed="true"]) {
+  background: transparent;
+  border-color: transparent;
+}
+.gj-top .gj-meter:hover { background-color: rgba(166, 127, 188, .3); }
+@media (min-width: 720px) {
+  .gj-top { padding-inline: max(14px, var(--gj-safe-l)) max(14px, var(--gj-safe-r)); gap: 10px; }
+  .gj-top-t span { font-size: 12.5px; }
+  .gj-top .gj-meter { min-width: 70px; font-size: 12px; }
+  .gj-top .gj-tool { font-size: 14px; }
+}
+@media (max-width: 439px) {
+  /* 履歴はメニューにもある。狭い幅では段名とメーターの名を優先。 */
+  .gj-top .gj-tools .mid { display: none; }
+  .gj-top .gj-meter { min-width: 46px; padding-inline: 3px; }
+  .gj-top .gj-meter span { display: block; font-size: 10px; }
+  .gj-top-t span em { margin-right: .2em; }
+}
+
+/* 本文と原文帳。料紙に細い金の二重縁、右下に青海波を薄く重ねる。 */
+.gj-panel:is(.gj-p-say, .gj-p-gen) {
+  border-color: #b39657;
+  border-radius: 5px;
+  background-color: rgba(255, 250, 235, .94);
+  box-shadow: inset 0 0 0 3px rgba(255, 250, 232, .92), inset 0 0 0 4px rgba(175, 133, 54, .36), 0 6px 20px rgba(27, 14, 37, .35);
+}
+.gj-panel:is(.gj-p-say, .gj-p-gen)::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  pointer-events: none;
+  --wave: radial-gradient(circle at 50% 100%, transparent 3px, #b18b4a 4px, transparent 5px, transparent 7px, #b18b4a 8px, transparent 9px, transparent 11px, #b18b4a 12px, transparent 13px);
+  background: var(--wave) 0 0 / 28px 14px, var(--wave) 14px 7px / 28px 14px;
+  mask-image: radial-gradient(ellipse 310px 115px at right bottom, #000, transparent);
+  opacity: .16;
+}
+.gj-p-say .gj-wname {
+  border-radius: 5px 5px 0 0;
+  background: #fff8e7;
+  box-shadow: inset 0 2px #d9b978;
+}
+.gj-p-say .gj-wname .gj-who > b { color: #422d52; }
+.gj-p-say .gj-who > b::after { bottom: 0; }
+.gj-p-say .gj-text rt { color: #534759; }
+.gj-p-say .gj-say.gen:not(.b-waka) .gj-text { border-left-color: #953950; }
+.gj-p-gen .gj-gen.compact .gj-gen-text { background-color: #fffcf3; border-color: #cfbc99; }
+.gj-p-gen .gj-gen-yaku p { background: #f4edf4; border-left-color: #835c92; color: #382b42; }
+:is(.gj-p-say, .gj-p-gen) .gj-wtab::before { border-radius: 4px 4px 0 0; }
+:is(.gj-p-say, .gj-p-gen) .gj-wtab:not(:hover):not([aria-pressed="true"]):not(.on)::before { background-color: rgba(255, 250, 236, .94); }
+:is(.gj-p-say, .gj-p-gen) .gj-next.gold {
+  border-radius: 4px;
+  background: linear-gradient(120deg, #633f79, #402a56);
+  box-shadow: inset 0 0 0 2px #503163, inset 0 0 0 3px #c5a66d, 0 2px 5px #35203c38;
+}
+:is(.gj-p-say, .gj-p-gen) .gj-next-a { color: #ffe4a4; }
+.gj-p-say .gj-waka { max-width: 100%; }
+.gj-p-say .gj-waka-l { white-space: normal; }
+@media (max-width: 719px) {
+  .gj-p-say .gj-who { gap: 4px; }
+  .gj-p-say .gj-wname .gj-who > b { letter-spacing: .04em; }
+  .gj-p-say .gj-text { letter-spacing: .025em; }
+  .gj-p-say .gj-cue { margin-left: 2px; }
+  .gj-p-say .gj-wact { padding-bottom: 9px; }
+}
+
 </style>
 <style>
 /* 学びの部品：原文の段（重ね読み）・原文帳・図鑑・人物一覧・並べ替え・結び。 */
 
 /* ---------- 原文の段 ---------- */
 .gj-gen-h { margin-bottom: 6px; }
-.gj-gen-h b { letter-spacing: .1em; }
+.gj-gen-h b { letter-spacing: .08em; color: var(--gj-murasaki); }
 .gj-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 8px; }
 .gj-layers-k { font-size: 11px; letter-spacing: .3em; color: var(--gj-usuzumi); margin-right: 2px; }
 .gj-layer { display: inline-flex; align-items: center; gap: 6px; padding: 2px 14px 2px 10px; }
+.gj-layers .gj-layer[aria-pressed="true"]:hover { background: #482b61; }
 .gj-layer i { width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid currentColor; opacity: .55; position: relative; }
 .gj-layer[aria-pressed="true"] i { opacity: 1; background: #fff8e6; border-color: #fff8e6; }
 .gj-layer[aria-pressed="true"] i::after { content: ""; position: absolute; left: 3.5px; top: .5px; width: 4px; height: 8px; border: solid var(--gj-murasaki); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.gj-gen-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, .5); border: 1px dashed var(--gj-line2); font-size: 12px; color: var(--gj-usuzumi); }
+.gj-gen-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 0 8px; padding: 6px 10px; border-radius: 6px; background: rgba(255, 255, 255, .5); border: 1px solid var(--gj-line); font-size: 12px; color: var(--gj-usuzumi); }
+.gj-gen-leg small { font-size: 1em; }
 .gj-gen-leg .gj-legend { margin: 0; }
 .gj-leg-h { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .gj-leg-h i { font-style: normal; padding: 0 6px; border-radius: 3px; border-bottom: 3px solid var(--p); color: var(--gj-sumi); background: rgba(255, 255, 255, .7); line-height: 1.7; }
@@ -829,14 +954,14 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj-tip .gj-arrow { font-size: .92em; }
 [data-st="tip"] { cursor: pointer; }
 .gj-hot { outline: 2px solid var(--gj-kin); outline-offset: 1px; border-radius: 2px; background-color: rgba(226, 201, 138, .4); }
-.gj-gen-text { padding: 12px 14px; font-size: 1.12em; line-height: 2.3; letter-spacing: .06em; color: var(--gj-sumi); background: rgba(255, 255, 255, .55); border: 1px solid var(--gj-line); border-radius: 4px;
-  background-image: repeating-linear-gradient(0deg, transparent 0 calc(2.3em - 1px), rgba(93, 58, 122, .1) calc(2.3em - 1px) 2.3em); background-position: 0 12px; }
+.gj-gen-text { padding: 12px 14px; font-size: 1.12em; line-height: 2.3; letter-spacing: .06em; color: var(--gj-sumi); background: #fffdf6; border: 1px solid #d9c59d; border-radius: 4px; box-shadow: inset 0 0 0 3px #fbf4e5;
+  background-image: repeating-linear-gradient(180deg, transparent 0 calc(2.3em - 1px), rgba(93, 58, 122, .1) calc(2.3em - 1px) 2.3em); background-position: 0 12px; }
 .gj-gen-text.gj-vt { writing-mode: vertical-rl; height: 15em; max-height: 46vh; width: 100%; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
   background-image: repeating-linear-gradient(270deg, transparent 0 calc(2.3em - 1px), rgba(93, 58, 122, .1) calc(2.3em - 1px) 2.3em); background-position: -14px 0; }
 .gj-gen.compact .gj-gen-text.gj-vt { height: 11em; max-height: 26vh; }
-.gj-gen-text.hin { line-height: 1.6; background-image: none; }
+.gj-gen-text.hin { line-height: 1.85; background-image: none; }
 /* 重ねた層：語注は波線、敬語は種類ごとの色 */
-.gj-u-chu { text-decoration: underline wavy var(--gj-kin); text-underline-offset: 5px; }
+.gj-u-chu { text-decoration: underline wavy #916813; text-underline-offset: 5px; }
 .gj-u-k { border-radius: 2px; padding: 1px 0; font-style: normal; }
 .gj-u-k.k-sonkei { background: rgba(106, 61, 143, .18); box-shadow: 0 2px 0 var(--gj-k-sonkei); }
 .gj-u-k.k-kenjo { background: rgba(47, 93, 140, .16); box-shadow: 0 2px 0 var(--gj-k-kenjo); }
@@ -848,18 +973,19 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj-toks { display: inline; }
 /* 品詞の色：名詞＝墨、動詞＝紫、形容詞＝金茶、助動詞＝蘇芳、助詞＝萌黄、副詞など＝縹 */
 .p-meishi { --p: #7a6e76; } .p-doshi { --p: #6a3d8f; } .p-keiyo { --p: #b0802a; } .p-jodoshi { --p: #a23a4a; } .p-joshi { --p: #5d7a4a; } .p-fuku { --p: #2f6f8c; } .p-other { --p: #b9b0bb; }
-.gj-tok { display: inline-flex; flex-direction: column; align-items: center; margin: 3px 1px 6px; padding: 2px 5px 1px; vertical-align: top; border-bottom: 3px solid var(--p, var(--gj-line)); border-radius: 3px 3px 0 0; background: rgba(255, 255, 255, .55); line-height: 1.4; }
+.gj-tok { display: inline-flex; flex-direction: column; align-items: center; margin: 3px 1px 6px; padding: 2px 5px 1px; vertical-align: top; border-bottom: 3px solid var(--p, var(--gj-line)); border-radius: 3px 3px 0 0; background: #fff; box-shadow: inset 0 0 0 1px var(--gj-line); line-height: 1.4; }
 .gj-tok b { font-weight: 400; font-size: 1em; white-space: nowrap; }
-.gj-tok i { font-style: normal; font-size: .52em; color: var(--gj-usuzumi); letter-spacing: 0; max-width: 7em; text-align: center; line-height: 1.35; }
-@supports (color: color-mix(in srgb, red 50%, blue)) { .gj-tok i { color: color-mix(in srgb, var(--p, #6b5f66) 75%, #000); } }
+.gj-tok i { font-style: normal; font-family: system-ui, sans-serif; font-size: max(12px, .6em); color: var(--gj-usuzumi); letter-spacing: 0; max-width: 7em; text-align: center; line-height: 1.35; }
+@supports (color: color-mix(in srgb, red 50%, blue)) { .gj-tok i { color: color-mix(in srgb, var(--p, #6b5f66) 70%, #000); } }
 .gj-tok u { display: block; text-decoration: none; font-weight: 700; }
 .gj-tok.k-sonkei { background: rgba(106, 61, 143, .14); box-shadow: inset 0 0 0 1px rgba(106, 61, 143, .35); } .gj-tok.k-sonkei u { color: var(--gj-k-sonkei); }
 .gj-tok.k-kenjo { background: rgba(47, 93, 140, .12); box-shadow: inset 0 0 0 1px rgba(47, 93, 140, .35); } .gj-tok.k-kenjo u { color: var(--gj-k-kenjo); }
 .gj-tok.k-teinei { background: rgba(74, 122, 50, .14); box-shadow: inset 0 0 0 1px rgba(74, 122, 50, .35); } .gj-tok.k-teinei u { color: var(--gj-k-teinei); }
-.gj-gen h5 { margin: 12px 0 2px; font-size: .74em; letter-spacing: .25em; color: var(--gj-suou); }
-.gj-gen-yaku p { margin: 0; padding: 8px 14px; border-left: 3px solid var(--gj-fuji); background: rgba(243, 233, 241, .6); font-size: .95em; line-height: 1.95; }
-.gj-gen-chu { margin: 10px 0 0; display: grid; gap: 4px; font-size: .9em; }
-.gj-gen-chu > div { display: grid; grid-template-columns: minmax(5em, auto) 1fr; gap: 10px; padding: 3px 0; border-bottom: 1px dotted var(--gj-line); }
+.gj-gen h5 { margin: 14px 0 4px; font-size: max(14px, .82em); letter-spacing: .16em; color: var(--gj-suou); }
+.gj-gen-yaku p { margin: 0; padding: 8px 14px; border-left: 3px solid var(--gj-fuji); background: #f7eff5; font-size: .95em; line-height: 1.95; }
+.gj-gen-chu { margin: 14px 0 0; padding: 2px 12px; background: #fff8e8; border-left: 3px solid var(--gj-kin); font-size: .9em; }
+.gj-gen-chu > div { display: grid; grid-template-columns: min(32%, 10em) 1fr; gap: 12px; padding: 6px 0; }
+.gj-gen-chu > div + div { border-top: 1px dotted #ceba90; }
 .gj-gen-chu dt { font-weight: 700; color: #7a5a14; }
 .gj-gen-chu dd { margin: 0; }
 .gj-kg { margin-top: 6px; padding: 6px 0; border-bottom: 1px dotted var(--gj-line); }
@@ -880,6 +1006,17 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj-book-tab:disabled { opacity: .45; }
 .gj-book-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--gj-line); }
 .gj-book-nav span { font-size: .8em; color: var(--gj-usuzumi); letter-spacing: .1em; }
+
+/* 狭い画面では重ね読みの五つの札を二段に揃え、長い語注は語の下に置く。 */
+@media (max-width: 540px) {
+  .gj-layers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .gj-layers-k { text-align: center; font-size: 12px; }
+  .gj-layers .gj-layer { justify-content: center; font-size: 13px; padding: 2px; gap: 4px; border-radius: 6px; }
+  .gj-layers .gj-layer i { flex: none; }
+  .gj-gen-chu > div { grid-template-columns: 1fr; gap: 0; }
+  .gj-gen-text:not(.gj-vt) { padding-inline: 10px; letter-spacing: .04em; }
+  .gj-book-nav .gj-btn { padding-inline: 8px; font-size: 14px; }
+}
 
 /* ---------- 図鑑 ---------- */
 .gj-zk-q { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 0 4px 0 12px; border: 1px solid var(--gj-line2); border-radius: 24px; background: #fff; }
@@ -8700,18 +8837,36 @@ html.gj-big .gj-tool { font-size: 15px; }
     // 庭と簀子、吹抜屋台の床（斜めの平行四辺形）、柱と長押
     k += '<rect x="0" y="0" width="160" height="100" fill="' + (o.ground || '#c9c79a') + '"/>';
     k += '<polygon points="34,14 160,14 160,100 118,100 142,16" fill="' + (o.garden || '#a9b98a') + '" opacity=".7"/>';
-    k += '<polygon points="30,16 142,16 120,98 2,98" fill="' + (o.floor || '#c8a877') + '"/>';
-    k += '<polygon points="46,24 122,24 116,46 38,46" fill="' + (o.tatami || '#b7bf8a') + '" stroke="#5d6a3c" stroke-width=".4"/>';
-    for (var i = 0; i < 6; i++) k += '<line x1="' + (30 - i * 5.6) + '" y1="' + (16 + i * 16.4) + '" x2="' + (142 - i * 4.4) + '" y2="' + (16 + i * 16.4) + '" stroke="rgba(70,45,20,.22)" stroke-width=".3"/>';
+    // 板の継ぎ目は畳の下へ。板目と差し込む光は各室の地色に重ねる。
+    var floor = '30,16 142,16 120,98 2,98', mat = '46,24 122,24 116,46 38,46';
+    k += '<polygon points="' + floor + '" fill="' + (o.floor || '#c8a877') + '"/>' +
+      '<polygon points="' + floor + '" fill="url(#gj-s2-grain)"/>';
+    for (var i = 0; i < 6; i++) {
+      var seam = 'M' + (30 - i * 5.6) + ' ' + (16 + i * 16.4) + ' H' + (142 - i * 4.4);
+      k += '<path d="' + seam + '" stroke="#553419" stroke-opacity=".38" stroke-width=".32"/>' +
+        '<path d="' + seam + '" transform="translate(0 .3)" stroke="#fff0be" stroke-opacity=".45" stroke-width=".24"/>';
+    }
+    k += '<polygon points="' + floor + '" fill="url(#gj-s2-light)"/>' +
+      '<polygon points="' + mat + '" transform="translate(-.45 .8)" fill="#402431" opacity=".32"/>' +
+      '<polygon points="' + mat + '" fill="' + (o.tatami || '#b7bf8a') + '" stroke="#566039" stroke-width=".35"/>' +
+      '<polygon points="' + mat + '" fill="url(#gj-s2-weave)" opacity=".48"/>' +
+      '<path d="M46 24H122L121.6 25.5H45.45ZM38.18 45.5H116.14L116.55 44H38.73Z" fill="url(#gj-s2-heri)"/>' +
+      '<path d="M45.5 25.6H121.5M38.8 43.9H116.55" stroke="#f4df9d" stroke-width=".22"/>';
     k += '<polygon points="142,16 148,16 126,98 120,98" fill="' + (o.sunoko || '#d9c092') + '" stroke="rgba(70,45,20,.4)" stroke-width=".3"/>';
     k += '<polygon points="30,16 142,16 142,12 30,12" fill="#5a3a22"/>';
     [[30, 16], [86, 16], [142, 16]].forEach(function (p) { k += '<rect x="' + (p[0] - 1) + '" y="4" width="2" height="13" fill="#4a2e1a"/>'; });
     // 御簾（左奥）
-    k += '<g opacity=".92"><rect x="14" y="20" width="26" height="24" fill="#c9b56a"/>';
-    for (i = 0; i < 9; i++) k += '<line x1="14" y1="' + (22 + i * 2.6) + '" x2="40" y2="' + (22 + i * 2.6) + '" stroke="#8a7430" stroke-width=".35"/>';
-    k += '<rect x="14" y="20" width="26" height="2.4" fill="' + (o.misu || '#7d2f3a') + '"/><rect x="26" y="20" width="1.6" height="24" fill="' + (o.misu || '#7d2f3a') + '"/></g>';
-    // 几帳
-    k += '<g><rect x="118" y="30" width="15" height="13" fill="' + (o.kicho || '#e9dff0') + '" stroke="#7a5a8a" stroke-width=".3"/><line x1="116" y1="30" x2="135" y2="30" stroke="#2a1c12" stroke-width=".8"/><line x1="125.5" y1="30" x2="125.5" y2="46" stroke="#2a1c12" stroke-width=".7"/></g>';
+    var braid = o.misu || '#7d2f3a';
+    k += '<path d="M14 44H40L35 48H9Z M118 43H133L128 46H113Z" fill="#422936" opacity=".2"/>' +
+      '<rect x="14" y="20" width="26" height="24" fill="#d7bc70"/>' +
+      '<rect x="14" y="20" width="26" height="24" fill="url(#gj-s2-reed)"/>' +
+      '<path d="M14 20H40V22.4H14Z M14 22H15.5V44H14Z M26 22H27.6V44H26Z M38.5 22H40V44H38.5Z M14 43H40V44H14Z" fill="' + braid + '"/>' +
+      '<path d="M14 22.2H40 M14 43.2H40 M26.8 22V43 M39.2 22V43 M14.8 22V43" stroke="#efd08a" stroke-width=".25"/>';
+    // 几帳の布の襞と裾
+    k += '<rect x="118" y="30" width="15" height="13" fill="' + (o.kicho || '#e9dff0') + '" stroke="#7a5a8a" stroke-width=".3"/>' +
+      '<rect x="118" y="30" width="15" height="13" fill="url(#gj-s2-fold)"/>' +
+      '<path d="M118 41.6H133 M118 42.3H133" stroke="#a77840" stroke-width=".25"/>' +
+      '<path d="M116 30H135 M125.5 30V46" stroke="#2a1c12" stroke-width=".75"/>';
     return k;
   }
   function tree(x, y, bloom) {
@@ -8819,6 +8974,12 @@ html.gj-big .gj-tool { font-size: 15px; }
     S.svg.innerHTML = '<defs>' + Object.keys(KEIGO).map(function (k) {
       return '<marker id="gj-s2-ah-' + k + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="' + KEIGO[k][1] + '"/></marker>';
     }).join('') +
+      '<linearGradient id="gj-s2-light" x1="0" y1="0" x2=".64" y2=".82"><stop stop-color="#361a2c" stop-opacity=".42"/><stop offset=".55" stop-color="#7d4932" stop-opacity=".06"/><stop offset="1" stop-color="#ffe6a3" stop-opacity=".55"/></linearGradient>' +
+      '<pattern id="gj-s2-grain" width="52" height="16.4" patternUnits="userSpaceOnUse"><path d="M0 3C18 3 25 1 52 3 M9 6Q27 4.8 43 6 M0 10C22 10 24 13 52 10 M0 12Q14 14 30 13 M21 15Q28 14.3 45 14.7" fill="none" stroke="#72391d" stroke-width=".22" opacity=".2"/></pattern>' +
+      '<pattern id="gj-s2-weave" width="2" height=".9" patternUnits="userSpaceOnUse"><path d="M0 .25H2" stroke="#fff7ae" stroke-width=".26" opacity=".48"/><path d="M0 .7H2" stroke="#536036" stroke-width=".18" opacity=".45"/></pattern>' +
+      '<pattern id="gj-s2-heri" width="3" height="1.5" y="24" patternUnits="userSpaceOnUse"><rect width="3" height="1.5" fill="#3f4350"/><path d="M0 .75L1.5 .1 3 .75 1.5 1.4Z" fill="none" stroke="#dcc187" stroke-width=".2"/></pattern>' +
+      '<pattern id="gj-s2-reed" width="4" height="1" patternUnits="userSpaceOnUse"><path d="M0 .8H4 M2 0V1" stroke="#84602f" stroke-width=".24"/><path d="M0 .2H4" stroke="#fae8ab" stroke-width=".25"/></pattern>' +
+      '<pattern id="gj-s2-fold" width="3" height="13" x="118" y="30" patternUnits="userSpaceOnUse"><path d="M0 0V13H1Z" fill="#543153" opacity=".23"/><path d="M3 0V13H1Z" fill="#fff" opacity=".35"/></pattern>' +
       '<linearGradient id="gj-s2-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a1830" stop-opacity=".22"/></linearGradient>' +
       '<linearGradient id="gj-s2-kin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e2a8"/><stop offset=".6" stop-color="#e2c98a"/><stop offset="1" stop-color="#c9a85a"/></linearGradient>' +
       '<linearGradient id="gj-s2-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--s2-sky0, #efe6cf)"/><stop offset="1" style="stop-color:var(--s2-sky1, #f5efdc)"/></linearGradient>' +
@@ -9772,6 +9933,24 @@ html.gj-big .gj-tool { font-size: 15px; }
   }
   /** 表紙の絵（寝殿造の庭）。一枚にまとめた版（dist）は埋め込んだデータ、ふだんは src/img/cover.webp。無ければ料紙の地のまま。 */
   var coverURI = null;
+  // 帖の絵印。表紙の題簽と目次で同じ意匠を使う。
+  function chapterArt(id) {
+    var art;
+    if (id === 'kiritsubo') {
+      var bloom = '<path fill="#9874ac" d="M0 0Q-13-5-9-16Q-4-19 0-11Q4-20 9-16Q13-5 0 0"/><path fill="#654583" d="M0 0Q-6-8 0-15Q6-8 0 0"/>';
+      art = '<path fill="none" stroke="#8b7947" stroke-width="2" d="M49 87V23M49 63Q27 49 24 33M49 63Q71 49 74 33"/>' +
+        '<g transform="translate(49 25)">' + bloom + '</g><g transform="translate(25 39) rotate(-32)">' + bloom + '</g><g transform="translate(73 39) rotate(32)">' + bloom + '</g>' +
+        '<path fill="#80906b" d="M49 66Q34 44 4 60Q12 89 49 66Q86 89 94 60Q64 44 49 66"/><path fill="#566e54" d="M49 59Q19 70 49 95Q79 70 49 59"/>' +
+        '<path stroke="#e9d498" fill="none" d="M49 89V66L10 61M49 66L88 61"/>';
+    } else if (id === 'wakamurasaki') {
+      art = '<circle cx="59" cy="41" r="32" fill="#edce89"/><path fill="none" stroke="#776042" stroke-width="3" d="M5 89Q36 68 96 65M28 78L13 56"/>' +
+        '<path fill="#788661" d="M22 69Q1 69 4 47Q21 51 22 69M22 69Q11 49 28 41Q38 55 22 69M65 70Q85 69 90 88Q69 89 65 70"/>' +
+        '<path fill="#483337" d="M60 48L97 34L71 59Z"/><path fill="#fffaed" d="M27 39Q20 67 49 68Q64 66 74 49L44 36Z"/>' +
+        '<path fill="#a55c39" d="M23 37Q34 12 51 35L77 49Q62 66 42 54L45 36Z"/><path fill="#4b3636" d="M26 34L13 39L27 41L32 50L37 42L42 43L44 36Z"/>' +
+        '<circle cx="32" cy="35" r="2.8" fill="#fff"/><circle cx="32" cy="35" r="1.7"/><path stroke="#f2d7ad" stroke-width="2" fill="none" d="M49 41L66 48M47 46L61 53"/>';
+    } else return '';
+    return '<svg class="gj-chap-art" aria-hidden="true" viewBox="0 0 100 100">' + art + '</svg>';
+  }
   function coverSrc() {
     if (coverURI) return coverURI;
     var d = document.getElementById('gj-cover-data');
@@ -9788,15 +9967,15 @@ html.gj-big .gj-tool { font-size: 15px; }
   function title(m) {
     var k = '<div class="gj-title"><div class="gj-cover" aria-hidden="true"><img alt="" src="' + coverSrc() + '" decoding="async"></div>' +
       '<div class="gj-title-head">' + kumo() + '<p class="gj-title-kicker">古典探究　読みながら、舞台に立つ</p><h1><ruby>源氏物語<rt>げんじものがたり</rt></ruby></h1>' +
-      '<p class="gj-title-lead">帖を選んで、物語の中へ。要所で原文に立ち止まり、<wbr>主語と敬語を手がかりに読み解きます。</p><div class="gj-kasane" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><div class="gj-title-sheet">';
+      '<p class="gj-title-lead">登場人物の目で、物語の中へ。<br>主語と敬語から原文を読み解きます。</p><div class="gj-kasane" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div><div class="gj-title-sheet">';
     if (m.last) k += '<button type="button" class="gj-resume" data-gj="continue" data-ch="' + esc(m.last.id) + '"><span class="gj-resume-k">しおり</span><span class="gj-resume-b"><b>続きから　' + esc(m.last.title) + '</b><small>' + esc(m.last.where || '') + '</small></span><i class="gj-next-a" aria-hidden="true"></i></button>';
-    k += '<h2 class="gj-h">学習モード<small>' + (m.classroom ? '授業で使うときはこちら。全段を自由に開けます' : '一人で物語を通すときに') + '</small></h2>' + modeSwitch(m.classroom);
+    k += '<h2 class="gj-h">学習モード</h2>' + modeSwitch(m.classroom);
     k += '<h2 class="gj-h">帖を選ぶ<small>' + m.chapters.length + ' 帖</small></h2>';
     if (!m.chapters.length) k += '<p class="gj-empty">帖のデータがまだ読み込まれていません。</p>';
     k += '<div class="gj-chapters">' + m.chapters.map(function (c) {
       var done = c.total && c.cleared >= c.total;
       return '<button type="button" class="gj-chap' + (done ? ' done' : '') + '" data-gj="chapter" data-ch="' + esc(c.id) + '" style="--c:' + esc(c.color || '#7d4f9e') + '">' +
-        '<span class="gj-chap-t">' + esc(c.title) + '</span>' +
+        chapterArt(c.id) + '<span class="gj-chap-t">' + esc(c.title) + '</span>' +
         '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖' + (c.hasSave ? '<i class="gj-chip-s">途中</i>' : '') + (done ? '<i class="gj-chip-s done">読了</i>' : '') + '</span>' +
         '<span class="gj-chap-b"><b>' + esc(c.sub || '') + '</b><small>' + esc(c.povNote || '') + '</small>' +
         '<span class="gj-chap-p">' + (c.total ? bar(c.cleared, c.total) + '<em>段 ' + c.cleared + '／' + c.total + '</em>' : '') + (c.rate != null ? '<em>読解 ' + c.rate + '％</em>' : '') + (c.endings ? '<em>結末 ' + c.endings + '</em>' : '') + '</span></span></button>';
@@ -9809,7 +9988,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   function chapter(m) {
     var c = m.ch, nAct = 0;
     var k = '<div class="gj-chapter"><button type="button" class="gj-mini" data-gj="title">← 表紙へ</button>' +
-      '<div class="gj-chapter-head">' + kumo() + '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖</span><h1>' + esc(c.title) + '</h1><p class="gj-chapter-sub">' + esc(c.sub || '') + '</p></div>' +
+      '<div class="gj-chapter-head">' + (chapterArt(c.id) || kumo()) + '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖</span><h1>' + esc(c.title) + '</h1><p class="gj-chapter-sub">' + esc(c.sub || '') + '</p></div>' +
       '<p class="gj-pov">' + (G.Study ? G.Study.sealHTML(c.pov) : '') + esc(c.povNote || '') + '</p>' +
       '<p class="gj-intro">' + rich(c.intro || '') + '</p><div class="gj-chapter-go">' +
       (m.hasSave ? '<button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(c.id) + '">続きから<small>' + esc(m.where || '') + '</small></button>' : '') +

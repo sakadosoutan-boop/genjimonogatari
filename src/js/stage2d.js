@@ -122,18 +122,36 @@
     // 庭と簀子、吹抜屋台の床（斜めの平行四辺形）、柱と長押
     k += '<rect x="0" y="0" width="160" height="100" fill="' + (o.ground || '#c9c79a') + '"/>';
     k += '<polygon points="34,14 160,14 160,100 118,100 142,16" fill="' + (o.garden || '#a9b98a') + '" opacity=".7"/>';
-    k += '<polygon points="30,16 142,16 120,98 2,98" fill="' + (o.floor || '#c8a877') + '"/>';
-    k += '<polygon points="46,24 122,24 116,46 38,46" fill="' + (o.tatami || '#b7bf8a') + '" stroke="#5d6a3c" stroke-width=".4"/>';
-    for (var i = 0; i < 6; i++) k += '<line x1="' + (30 - i * 5.6) + '" y1="' + (16 + i * 16.4) + '" x2="' + (142 - i * 4.4) + '" y2="' + (16 + i * 16.4) + '" stroke="rgba(70,45,20,.22)" stroke-width=".3"/>';
+    // 板の継ぎ目は畳の下へ。板目と差し込む光は各室の地色に重ねる。
+    var floor = '30,16 142,16 120,98 2,98', mat = '46,24 122,24 116,46 38,46';
+    k += '<polygon points="' + floor + '" fill="' + (o.floor || '#c8a877') + '"/>' +
+      '<polygon points="' + floor + '" fill="url(#gj-s2-grain)"/>';
+    for (var i = 0; i < 6; i++) {
+      var seam = 'M' + (30 - i * 5.6) + ' ' + (16 + i * 16.4) + ' H' + (142 - i * 4.4);
+      k += '<path d="' + seam + '" stroke="#553419" stroke-opacity=".38" stroke-width=".32"/>' +
+        '<path d="' + seam + '" transform="translate(0 .3)" stroke="#fff0be" stroke-opacity=".45" stroke-width=".24"/>';
+    }
+    k += '<polygon points="' + floor + '" fill="url(#gj-s2-light)"/>' +
+      '<polygon points="' + mat + '" transform="translate(-.45 .8)" fill="#402431" opacity=".32"/>' +
+      '<polygon points="' + mat + '" fill="' + (o.tatami || '#b7bf8a') + '" stroke="#566039" stroke-width=".35"/>' +
+      '<polygon points="' + mat + '" fill="url(#gj-s2-weave)" opacity=".48"/>' +
+      '<path d="M46 24H122L121.6 25.5H45.45ZM38.18 45.5H116.14L116.55 44H38.73Z" fill="url(#gj-s2-heri)"/>' +
+      '<path d="M45.5 25.6H121.5M38.8 43.9H116.55" stroke="#f4df9d" stroke-width=".22"/>';
     k += '<polygon points="142,16 148,16 126,98 120,98" fill="' + (o.sunoko || '#d9c092') + '" stroke="rgba(70,45,20,.4)" stroke-width=".3"/>';
     k += '<polygon points="30,16 142,16 142,12 30,12" fill="#5a3a22"/>';
     [[30, 16], [86, 16], [142, 16]].forEach(function (p) { k += '<rect x="' + (p[0] - 1) + '" y="4" width="2" height="13" fill="#4a2e1a"/>'; });
     // 御簾（左奥）
-    k += '<g opacity=".92"><rect x="14" y="20" width="26" height="24" fill="#c9b56a"/>';
-    for (i = 0; i < 9; i++) k += '<line x1="14" y1="' + (22 + i * 2.6) + '" x2="40" y2="' + (22 + i * 2.6) + '" stroke="#8a7430" stroke-width=".35"/>';
-    k += '<rect x="14" y="20" width="26" height="2.4" fill="' + (o.misu || '#7d2f3a') + '"/><rect x="26" y="20" width="1.6" height="24" fill="' + (o.misu || '#7d2f3a') + '"/></g>';
-    // 几帳
-    k += '<g><rect x="118" y="30" width="15" height="13" fill="' + (o.kicho || '#e9dff0') + '" stroke="#7a5a8a" stroke-width=".3"/><line x1="116" y1="30" x2="135" y2="30" stroke="#2a1c12" stroke-width=".8"/><line x1="125.5" y1="30" x2="125.5" y2="46" stroke="#2a1c12" stroke-width=".7"/></g>';
+    var braid = o.misu || '#7d2f3a';
+    k += '<path d="M14 44H40L35 48H9Z M118 43H133L128 46H113Z" fill="#422936" opacity=".2"/>' +
+      '<rect x="14" y="20" width="26" height="24" fill="#d7bc70"/>' +
+      '<rect x="14" y="20" width="26" height="24" fill="url(#gj-s2-reed)"/>' +
+      '<path d="M14 20H40V22.4H14Z M14 22H15.5V44H14Z M26 22H27.6V44H26Z M38.5 22H40V44H38.5Z M14 43H40V44H14Z" fill="' + braid + '"/>' +
+      '<path d="M14 22.2H40 M14 43.2H40 M26.8 22V43 M39.2 22V43 M14.8 22V43" stroke="#efd08a" stroke-width=".25"/>';
+    // 几帳の布の襞と裾
+    k += '<rect x="118" y="30" width="15" height="13" fill="' + (o.kicho || '#e9dff0') + '" stroke="#7a5a8a" stroke-width=".3"/>' +
+      '<rect x="118" y="30" width="15" height="13" fill="url(#gj-s2-fold)"/>' +
+      '<path d="M118 41.6H133 M118 42.3H133" stroke="#a77840" stroke-width=".25"/>' +
+      '<path d="M116 30H135 M125.5 30V46" stroke="#2a1c12" stroke-width=".75"/>';
     return k;
   }
   function tree(x, y, bloom) {
@@ -241,6 +259,12 @@
     S.svg.innerHTML = '<defs>' + Object.keys(KEIGO).map(function (k) {
       return '<marker id="gj-s2-ah-' + k + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="' + KEIGO[k][1] + '"/></marker>';
     }).join('') +
+      '<linearGradient id="gj-s2-light" x1="0" y1="0" x2=".64" y2=".82"><stop stop-color="#361a2c" stop-opacity=".42"/><stop offset=".55" stop-color="#7d4932" stop-opacity=".06"/><stop offset="1" stop-color="#ffe6a3" stop-opacity=".55"/></linearGradient>' +
+      '<pattern id="gj-s2-grain" width="52" height="16.4" patternUnits="userSpaceOnUse"><path d="M0 3C18 3 25 1 52 3 M9 6Q27 4.8 43 6 M0 10C22 10 24 13 52 10 M0 12Q14 14 30 13 M21 15Q28 14.3 45 14.7" fill="none" stroke="#72391d" stroke-width=".22" opacity=".2"/></pattern>' +
+      '<pattern id="gj-s2-weave" width="2" height=".9" patternUnits="userSpaceOnUse"><path d="M0 .25H2" stroke="#fff7ae" stroke-width=".26" opacity=".48"/><path d="M0 .7H2" stroke="#536036" stroke-width=".18" opacity=".45"/></pattern>' +
+      '<pattern id="gj-s2-heri" width="3" height="1.5" y="24" patternUnits="userSpaceOnUse"><rect width="3" height="1.5" fill="#3f4350"/><path d="M0 .75L1.5 .1 3 .75 1.5 1.4Z" fill="none" stroke="#dcc187" stroke-width=".2"/></pattern>' +
+      '<pattern id="gj-s2-reed" width="4" height="1" patternUnits="userSpaceOnUse"><path d="M0 .8H4 M2 0V1" stroke="#84602f" stroke-width=".24"/><path d="M0 .2H4" stroke="#fae8ab" stroke-width=".25"/></pattern>' +
+      '<pattern id="gj-s2-fold" width="3" height="13" x="118" y="30" patternUnits="userSpaceOnUse"><path d="M0 0V13H1Z" fill="#543153" opacity=".23"/><path d="M3 0V13H1Z" fill="#fff" opacity=".35"/></pattern>' +
       '<linearGradient id="gj-s2-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a1830" stop-opacity=".22"/></linearGradient>' +
       '<linearGradient id="gj-s2-kin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3e2a8"/><stop offset=".6" stop-color="#e2c98a"/><stop offset="1" stop-color="#c9a85a"/></linearGradient>' +
       '<linearGradient id="gj-s2-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--s2-sky0, #efe6cf)"/><stop offset="1" style="stop-color:var(--s2-sky1, #f5efdc)"/></linearGradient>' +

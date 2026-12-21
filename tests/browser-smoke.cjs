@@ -81,6 +81,7 @@ async function story(browser, name, viewport, view) {
     assert.deepEqual(small, [], name + ': ' + label + ' タップ領域は 44px 以上');
   };
 
+  assert.ok(await p.$eval('.gj-s-title', el => el.scrollWidth <= el.clientWidth), name + ': 表紙の横はみ出しなし');
   // 本物の帖：表紙 → 帖 → はじめから → 数ノード
   for (const id of real) {
     await p.click('.gj-chap[data-ch="' + id + '"]');
