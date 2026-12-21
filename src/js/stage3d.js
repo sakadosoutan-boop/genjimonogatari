@@ -284,13 +284,19 @@
     }
     return best;
   }
+  // 同じ節の focus → speak の間だけ人物指定を優先する。早送りで次の節に持ち越さない。
+  function focusNode(at, face) {
+    focus(at, face);
+    S.explicitFig = S.focusFig;
+    Promise.resolve().then(function () { S.explicitFig = null; });
+  }
   function speak(id) {
     var prev = S.speaker; S.wantSpeaker = id || null;
     S.speaker = id && S.figs[id] ? id : null;
     for (var k in S.figs) S.figs[k].forEach(function (f, i) { f.speak(k === S.speaker && i === 0); });
     /* 話し手の顔が読めるよう、その人に寄る。節が寄り（at）を指定した直後や遊びの最中は動かさない */
     /* （節が場所へ寄せた直後でも、話し手には寄る。別の人物へ寄せた直後だけは節の指定を優先） */
-    if (S.speaker && S.speaker !== prev && !S.act && S.set && S.focusFig !== S.speaker && !(S.focusFig && Date.now() - (S.focusT || 0) < 150)) focus(S.speaker, true);
+    if (S.speaker && S.speaker !== prev && !S.act && S.set && S.focusFig !== S.speaker && !S.explicitFig) focus(S.speaker, true);
   }
   var _v = T ? new T.Vector3() : null, _v2 = T ? new T.Vector3() : null, _v3 = T ? new T.Vector3() : null;
   function headOf(id, v) { var l = S.figs[id]; if (!l) return null; l[0].root.updateMatrixWorld(true); return l[0].headWorld(v || new T.Vector3()); }
@@ -319,13 +325,13 @@
   function focus(at, face) {
     if (!S.set || S.act) return;
     var c = S.set.cam, fs = S.set.figScale || 1, fd = S.set.focusDist || 5.2;
-    S.focusFig = null; S.focusT = Date.now();
+    S.focusFig = null;
     if (!at || at === 'wide') { S.focusAt = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); return; }
     var narrow = S.camera.aspect < 0.8 ? 1.25 : 1;
     if (S.figs[at]) {
       var f = S.figs[at][0], h = headOf(at, _v), ry = f.root.rotation.y, d = ry - c.az, sc = f.root.scale.x;
       while (d > PI) d -= PI * 2; while (d < -PI) d += PI * 2;
-      S.focusAt = at; S.focusFig = at; S.focusT = Date.now();
+      S.focusAt = at; S.focusFig = at;
       /* 顔が見える側へ回り込む。後ろ向きの人は斜め後ろ姿のまま（絵巻の後ろ姿） */
       var pref = c.az + K.clamp(Math.abs(d) < 1.9 ? d * 0.75 : -Math.sign(d) * (PI - Math.abs(d)) * 0.4, -1.0, 1.0);
       if (face) pref = ry + K.clamp(-d * 0.25, -0.5, 0.5);   /* 話し手：顔の正面側（少し斜め）から */
@@ -581,7 +587,7 @@
 
   G.Stage3D = {
     supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel,
-    setScene: setScene, focus: focus, speak: speak, pose: pose, fx: fx, arrows: arrows, activity: activity,
+    setScene: setScene, focus: focusNode, speak: speak, pose: pose, fx: fx, arrows: arrows, activity: activity,
     _probe: probe, _state: S
   };
 })(typeof window !== 'undefined' ? window : globalThis);
