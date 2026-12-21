@@ -581,9 +581,63 @@
     return { ms: ms, mean: sum / c, sd: Math.sqrt(Math.max(0, sq / c - sum * sum / c / c)), min: mn, max: mx, calls: info.render.calls, tris: info.render.triangles, geos: info.memory.geometries, texs: info.memory.textures, figs: S.order.length };
   }
 
+  /* 確認用：カメラを目標へ寄せきって（動きの途中を飛ばして）1 コマ描く（tools/walkthrough.cjs が使う） */
+  function settle(n) {
+    if (!S.scene || S.act) return;
+    n = n || 40;
+    for (var i = 0; i < n; i++) { S.t += 0.05; for (var k in S.figs) S.figs[k].forEach(function (f) { f.update(0.05, S.t); }); }
+    if (S.settleHook) S.settleHook(); else snapCam();
+    draw(0.016);
+  }
+  /* 確認用：いまの構図の診断。主な人物（寄り先・話し手）の画面上の箱、見える範囲（文字の窓などを除く）、
+   * 主な人物の手前を遮る物の割合、画面の手前を大きくふさぐ物の割合 */
+  function frameReport() {
+    if (!S.scene || !S.set) return null;
+    var cam = S.camera, box = new T.Box3(), v = new T.Vector3(), rc = new T.Raycaster(), out = { figs: [] };
+    cam.updateMatrixWorld(true);
+    var sr = S.safeRect ? S.safeRect() : { x0: 0, y0: 0, x1: S.w, y1: S.h * (1 - S.panel) };
+    out.safe = sr; out.w = S.w; out.h = S.h;
+    function sbox(o) {
+      box.setFromObject(o); if (box.isEmpty()) return null;
+      var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i;
+      for (i = 0; i < 8; i++) { v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z); var p = scr(v); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+      return [x0, y0, x1, y1];
+    }
+    var subj = S.focusFig || S.speaker;
+    S.order.forEach(function (k) {
+      var f = S.figs[k][0]; if (f.held) return;
+      f.root.updateMatrixWorld(true);
+      var b = sbox(f.root), hb = f.headG ? sbox(f.headG) : null, hw = f.headWorld(new T.Vector3()), hp = scr(hw.clone());
+      out.figs.push({ id: k, pose: f.pose, box: b, head: hb, hp: hp, subj: k === subj });
+    });
+    out.subj = subj || null; out.mode = S.focusFig ? 'fig' : S.focusAt ? 'slot' : 'wide';
+    var setObjs = [S.set.g];
+    /* 主な人物の頭と胸のあたりの 9 点へ、カメラから線を引いて、人物より手前で舞台の物に当たる割合 */
+    if (subj && S.figs[subj]) {
+      var f = S.figs[subj][0], h = f.headWorld(new T.Vector3()), sc = f.root.scale.x, blk = 0, n = 0;
+      [[0, 0.04], [0, -0.12], [0, -0.3], [-0.12, -0.2], [0.12, -0.2], [-0.07, 0.02], [0.07, 0.02], [-0.18, -0.36], [0.18, -0.36]].forEach(function (o) {
+        var p = new T.Vector3(o[0] * sc, o[1] * sc, 0).applyQuaternion(cam.quaternion).add(h), d = p.clone().sub(cam.position), L = d.length();
+        rc.set(cam.position, d.normalize()); rc.far = L - 0.12 * sc;
+        var hit = rc.intersectObjects(setObjs, true).filter(function (x) { return x.object.visible && !(x.object.material && x.object.material.opacity < 0.3); })[0];
+        n++; if (hit) blk++;
+      });
+      out.occl = blk / n;
+    }
+    /* 画面（見える範囲）の 7×7 点のうち、カメラのすぐ手前（目標までの 45% より近く）で物に当たる割合 */
+    var near = 0, tot = 0, lim = S.cam.dist * 0.45, i, j;
+    for (j = 0; j < 7; j++) for (i = 0; i < 7; i++) {
+      var sx = sr.x0 + (sr.x1 - sr.x0) * (i + 0.5) / 7, sy = sr.y0 + (sr.y1 - sr.y0) * (j + 0.5) / 7;
+      v.set(sx / S.w * 2 - 1, -(sy / S.h * 2 - 1), 0.5); rc.setFromCamera(v, cam); rc.far = lim;
+      tot++; if (rc.intersectObjects(setObjs, true).some(function (x) { return x.object.visible && x.object.isMesh && !x.object.material.transparent; })) near++;
+    }
+    out.near = near / tot;
+    out.cam = { az: S.cam.az, el: S.cam.el, dist: S.cam.dist };
+    return out;
+  }
+
   G.Stage3D = {
     supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel,
     setScene: setScene, focus: focus, speak: speak, pose: pose, fx: fx, arrows: arrows, activity: activity,
-    _probe: probe, _state: S
+    _probe: probe, _state: S, _settle: settle, _frame: frameReport
   };
 })(typeof window !== 'undefined' ? window : globalThis);
