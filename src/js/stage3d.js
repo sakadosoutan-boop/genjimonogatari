@@ -522,7 +522,12 @@
     S.wind += ((S.windT > 0 ? 1 : 0) - S.wind) * (1 - Math.exp(-dt * 2));
     for (k in S.figs) S.figs[k].forEach(function (f) { f.update(dt, t); if (f.lod) f.lod(S.camera.position); });
     var wa = 1 + S.wind * 9;
-    (set.sway || []).forEach(function (s) { s.o.rotation[s.ax] = Math.sin(t * (0.8 + S.wind * 2.2) + s.ph) * s.amp * wa + (s.ax === 'x' ? S.wind * s.amp * 4 : S.wind * s.amp * 3); });
+    (set.sway || []).forEach(function (s) {
+      var wave = Math.sin(t * (0.8 + S.wind * 2.2) + s.ph);
+      // 几帳の帷は支柱の手前に垂れる。強風時も裾が奥へ回り込まないよう、前方にだけ揺らす。
+      if (s.frontOnly) s.o.rotation.x = -s.amp * ((1 + wave) * 0.5 * wa + S.wind * 4);
+      else s.o.rotation[s.ax] = wave * s.amp * wa + S.wind * s.amp * (s.ax === 'x' ? 4 : 3);
+    });
     (set.drift || []).forEach(function (d) { d.o.position.x = d.x + Math.sin(t * d.sp * 0.5 + d.x) * 2.5; d.o.material.opacity = 0.8; });
     (set.lamps || []).forEach(function (l) { var fl = 0.9 + Math.sin(t * 11 + l.x) * 0.06 + Math.sin(t * 23) * 0.04; l.s.scale.set(0.7 * fl, 0.7 * fl, 1); if (l.light) l.light.intensity = S.L.lamp * fl; });
     if (S.act && S.act.frame) S.act.frame(dt, t); else applyCam(dt);

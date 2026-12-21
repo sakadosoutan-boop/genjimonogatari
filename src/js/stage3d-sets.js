@@ -92,7 +92,7 @@
     var cl = K.grp(k, 0, h, 0); cl.userData.dyn = true;
     var mat = K.mat('#ffffff', { map: K.tex.katabira(style || 'fuyu', st[0], st[1], st[2]), side: T.DoubleSide });
     for (var i = 0; i < 4; i++) { var p = new T.Mesh(K.G.vplane(), mat); p.scale.set(w / 4 - 0.01, h - 0.08, 1); p.position.set(-w / 2 + (i + 0.5) * w / 4, -(h - 0.08) / 2 - 0.01, 0.02); p.castShadow = true; cl.add(p); }
-    env.sway.push({ o: cl, ax: 'x', amp: 0.012, ph: x * 2 + z });
+    env.sway.push({ o: cl, ax: 'x', amp: 0.012, ph: x * 2 + z, frontOnly: true });
     return k;
   }
   /* 屏風 */
