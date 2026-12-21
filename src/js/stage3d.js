@@ -355,6 +355,8 @@
       S.figOcc = (S.set.occ || []).slice();
       for (var k2 in S.figs) if (k2 !== at && k2 !== mate && k2 !== f.held && !S.figs[k2][0].held) S.figs[k2].forEach(function (o) { var hp = headOf(k2, _v2); S.figOcc.push({ x: o.root.position.x, z: o.root.position.z, r: 0.3 * o.root.scale.x, top: hp ? hp.y + 0.12 * o.root.scale.x : 1.4 }); });
       var els = f.pose === 'lie' ? [1.2, 1.05, 1.35] : close ? [0.24, 0.36, 0.5, 0.66] : [0.42, 0.6],   /* 伏している人は上から見下ろす */ offs = mh ? [0, 0.18, -0.18, 0.36, -0.36] : [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.8, -0.8], best = null, i, j;   /* 二人を収めるときは横からの向きを大きく崩さない */
+      // 座って話す一人の顔は目の高さに近づけ、眉の影で伏し目になるのを避ける。
+      if (close && !mh && f.pose === 'sit' && !f.held) els.unshift(0.11);
       /* 遠い順に試し、どれも遮られるなら少しずつ近づく（顔は大きくなる） */
       [1, 0.8, 0.62].forEach(function (kd) {
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {

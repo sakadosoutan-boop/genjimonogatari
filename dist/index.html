@@ -5675,6 +5675,300 @@ html.gj-big .gj-tool { font-size: 15px; }
 
 </script>
 <script>
+/* 絵巻の肖像。単位は mm。顔面を横断面から起こし、目鼻・唇を同じ曲面に彫る。 */
+(function (root) {
+  'use strict';
+  var T = root.THREE, G = root.GENJI;
+  if (!T || !G) return;
+  var PI = Math.PI, cache = {};
+  // 頬の半幅、顎先の高さ、目の高さ、片目の半幅、開き、目尻、眉の弧、鼻の高さ、口幅、髪際
+  var roles = {
+    koui:       [68, -69, 14, 14.8, 5.9, -0.6, 3.6, 12, 18, 70],
+    fujitsubo:  [67, -72, 15, 15.2, 5.3, 2.0, 4.8, 13, 19, 73],
+    kokiden:    [70, -71, 15, 15.3, 4.6, 3.5, 5.4, 14, 20, 74],
+    haha:       [70, -73, 15, 14.1, 4.8,-0.7, 3.6, 14, 20, 71],
+    myobu:      [67, -74, 14, 14.2, 5.1, 1.8, 4.4, 14, 19, 72],
+    nyobo:      [72, -67, 13, 13.8, 5.2,-0.8, 3.1, 12, 19, 67],
+    shonagon:   [72, -70, 15, 14.5, 4.9, 0.4, 3.1, 14, 21, 70],
+    otona:      [68, -74, 14, 13.9, 4.7, 2.2, 4.1, 13, 19, 70],
+    amagimi:    [69, -72, 14, 14.2, 4.4,-1.2, 3.5, 14, 20, 68],
+    murasaki:   [69, -59,  8, 14.6, 6.5, 1.1, 3.4,  9, 16, 66],
+    inuki:      [71, -56,  7, 13.9, 6.0, 2.2, 3.1,  9, 16, 62],
+    warawabe:   [70, -57,  7, 14.2, 6.1, 0.2, 3.7, 10, 16, 62],
+    ichinomiya: [69, -60,  9, 14.4, 5.5, 1.8, 2.7, 10, 17, 63],
+    wakamiya:   [69, -54,  4, 13.8, 6.3, 0.2, 2.7,  7, 15, 60],
+    kata:       [69, -70, 14, 14.5, 5.4, 1.6, 4.0, 13, 18, 70]
+  };
+  function clamp(v) { return Math.max(0, Math.min(1, v)); }
+  function fade(a, b, v) { var t = clamp((v-a)/(b-a)); return t*t*(3-2*t); }
+  function gauss(x, y) { return Math.exp(-x*x-y*y); }
+  function profile(look) {
+    var id = look.person || 'wakamiya', r = (roles[id] || roles.kata).slice(), v = look.variant || 0;
+    r[0] += v*1.5; r[1] += v*1.2; r[5] -= v*1.1;
+    var kid = r[1] >= -60, baby = id === 'wakamiya';
+    return { id:id, w:r[0], chin:r[1], ey:r[2], ex:kid?30:29, ew:r[3], eh:r[4], tilt:r[5], arch:r[6],
+      nose:r[7], lip:r[8], hair:r[9], kid:kid, baby:baby, old:look.role==='ama'||look.role==='matron',
+      my:baby?-27:kid?-29:r[1]*0.50, ny:kid?-13:-14, full:kid?1:look.role==='matron'?0.6:0.2 };
+  }
+  // 高さ、左右の半径、顔側の奥行き、後頭部。頭頂と顎先は丸く閉じる。
+  function section(p,y) {
+    var h = p.chin, w = p.w;
+    var rows = [[h,0,49,49],[h+3,16,58,21],[h+9,27+p.full*3,62,0],
+      [h+18,40+p.full*4,64,-31],[h+29,51+p.full*5,66,-58],
+      [-6,w-4,69,-85],[15,w,70,-95],[40,w-1,72,-96],
+      [66,w-4,68,-90],[85,w-12,56,-77],[101,w-26,39,-61],[112,24,17,-41],[117,0,-12,-12]];
+    var i=0; while(i<rows.length-2 && rows[i+1][0]<y)i++;
+    var a=rows[Math.max(0,i-1)], b=rows[i], c=rows[i+1], d=rows[Math.min(rows.length-1,i+2)];
+    var step=c[0]-b[0], t=clamp((y-b[0])/step), out=[];
+    for(var j=1;j<=3;j++) {
+      var m=step*(c[j]-a[j])/(c[0]-a[0]), n=step*(d[j]-b[j])/(d[0]-b[0]);
+      out.push(b[j]+t*(m+t*(3*(c[j]-b[j])-2*m-n+t*(m+n+2*(b[j]-c[j])))));
+    }
+    return out;
+  }
+  function sculpt(p,x,y) {
+    var ax=Math.abs(x), dx=ax-p.ex, dy=y-p.ey, ny=y-p.ny, my=y-p.my;
+    var bridge=gauss(x/9,(ny-12)/20)*p.nose*0.58;
+    var tip=p.nose*(0.53*gauss(x/7.5,ny/7.5)+0.19*gauss((ax-6)/4,(ny+2)/4));
+    var cheek=(2.5+1.5*p.full)*gauss((ax-34)/21,(y+8)/20);
+    var orbit=-3.1*gauss(dx/21,dy/13)+2.5*gauss(dx/13,dy/6)+1.1*gauss(dx/19,(dy-12)/7);
+    var lips=gauss(x/p.lip,my/9)*(2.1+0.8*gauss(0,(my-1.5)/2.5)+0.7*gauss(0,(my+2.5)/2.1));
+    return bridge+tip+cheek+orbit+lips+1.5*gauss(x/16,(y-p.chin-9)/6);
+  }
+  function surface(n,m,fn) {
+    var pos=[], uv=[], idx=[];
+    for(var j=0;j<=m;j++) for(var i=0;i<=n;i++){
+      var a=fn(i/n,j/m), k=j*(n+1)+i;
+      pos.push(a[0]*0.001,a[1]*0.001,a[2]*0.001);
+      uv.push(a[3],a[4]);
+      if(i<n&&j<m)idx.push(k,k+1,k+n+1,k+1,k+n+2,k+n+1);
+    }
+    var g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.setIndex(idx);g.computeVertexNormals();g._gjShared=true;return g;
+  }
+  function face(p,high) {
+    var lastY, row;
+    return surface(high?144:72,high?106:55,function(u,v){
+      var a=(u-.5)*2*PI,y=p.chin+(117-p.chin)*v;
+      if(y!==lastY) {row=section(p,y);lastY=y;}
+      var s=row,x=s[0]*Math.sin(a),c=Math.cos(a);
+      var z=(s[1]+s[2])/2+(s[1]-s[2])/2*c;
+      if(c>0) z+=fade(0,.65,c)*(sculpt(p,x,y)+8*(1-c)*fade(95,60,y)*fade(p.chin,p.chin+27,y));
+      return [x,y,z,c>0?.5+x/180:0,(y+90)/220];
+    });
+  }
+  function neck(p) {
+    return surface(40,16,function(u,v){
+      var a=2*PI*u,w=(p.kid?26:29)+13*Math.pow(1-v,3)+8*v*v;
+      return [w*Math.sin(a),-118+v*99,w*1.12*Math.cos(a)-8-7*(1-v),0,0];
+    });
+  }
+  function canvas(w,h) {
+    var c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d');
+  }
+  function texture(ctx) {
+    var t=new T.CanvasTexture(ctx.canvas);t.encoding=T.sRGBEncoding;t.anisotropy=4;t._gjShared=true;return t;
+  }
+  // 肌の色と陰影。原点は目の間の少し下。顔の立体形状と同じ座標で描く。
+  function paint(p) {
+    var ctx=canvas(512,624), w=ctx.canvas.width,h=ctx.canvas.height;
+    ctx.scale(w/180,h/220);ctx.translate(90,130);
+    ctx.fillStyle=p.old?'#f4cebc':p.kid?'#ffe0d2':'#ffdece';ctx.fillRect(-90,-130,180,220);
+    function shade(x,y,rx,ry,color) {
+      ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
+      var g=ctx.createRadialGradient(0,0,0,0,0,1);
+      g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+    }
+    function path(s,color,width) {
+      var v=new Path2D(s);
+      if(width){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.stroke(v);}
+      else {ctx.fillStyle=color;ctx.fill(v);}
+    }
+    shade(0,-p.ny-6,11,21,'#ffeedb8a');
+    shade(0,-38,59,74,'#fff7ee95');
+    shade(0,-p.ny+3,12,5,'#a950473b');
+    shade(0,-p.ny-2,5,3,'#fff5df9a');
+    shade(0,-p.my+7,13,4,'#983d3528');
+    [-1,1].forEach(function(side){
+      ctx.save();ctx.scale(side,1);
+      shade(52,-p.ey+2,16,48,'#ba6c5123');
+      shade(38,-p.ey+19,31,19,p.old?'#d57a6842':'#ff889660');
+      shade(6.5,-p.ny+2,3,1.45,'#8d453f99');
+      shade(10,-p.ny,3,5,'#ab645330');
+      ctx.translate(p.ex,-p.ey);
+      shade(0,-4,25,12,'#9d454a54');
+      if(p.old) {path('M5 6 Q10 6 15 3','#9e564750',.58);path('M13 0 L18 1','#9e564745',.48);}
+      shade(0,4,19,6,'#c26c6048');
+      ctx.save();ctx.translate(0,p.old?-17:-18);
+      ctx.scale(p.ew/15,p.kid?.75:1);ctx.rotate((p.kid?.18:.138)-p.tilt*.042);
+      var arch=p.arch;
+      path('M-17 -1 Q-16 -2 -6 '+(-arch*.75)+' Q8 '+(-arch-2)+' 20 1 Q8 '+(-arch+.1)+' -6 '+(-arch*.75+2.5)+' Q-17 2 -17 -1',p.old?'#62443ea8':p.kid?'#69473f97':'#4a3032b8');
+      ctx.restore();ctx.restore();
+    });
+    return texture(ctx);
+  }
+  // まぶたの縁、虹彩、唇は曲面の座標を使う。瞬きの各段階では虹彩を固定し、上瞼だけを下ろす。
+  function expressions(p) {
+    var g=canvas(512,1024);g.scale(2/3,2/3);
+    function line(s,c,w) {
+      var path=new Path2D(s);
+      if(w){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.stroke(path);}
+      else{g.fillStyle=c;g.fill(path);}
+    }
+    for(var i=0;i<8;i++) {
+      g.save();g.translate(384,i*192+96);g.scale(6,6);
+      [-1,1].forEach(function(side){
+        g.save();g.scale(side,1);g.translate(p.ex,0);g.rotate(-p.tilt/(2*p.ew));g.scale(p.ew/15,p.eh/6);
+        var k=i/7, top=-7.1+13.1*k, end=-0.6+1.1*k;
+        var upper='M-15 1 C-10 '+top+' 8 '+(top-1+k)+' 15 '+end;
+        var aperture=upper+' Q2 10 -15 1 Z';
+        if(i!==7) {
+          g.save();g.clip(new Path2D(aperture));
+          var sclera=g.createLinearGradient(0,-6,0,6);
+          sclera.addColorStop(0,'#b28b83');sclera.addColorStop(.48,'#fff7f1');sclera.addColorStop(1,'#fffdf7');
+          g.fillStyle=sclera;g.fillRect(-16,-12,32,25);
+          g.translate(-1.65,-.58);g.scale(15/p.ew,6/p.eh);
+          var r=p.kid?7.1:p.old?6.05:6.65, iris=g.createRadialGradient(0,2,1,0,0,r);
+          iris.addColorStop(0,'#382222');iris.addColorStop(.67,'#865040');iris.addColorStop(.88,'#42292a');iris.addColorStop(1,'#27191e');
+          g.fillStyle=iris;g.beginPath();g.arc(0,0,r,0,PI*2);g.fill();
+          g.fillStyle='#1f151c';g.beginPath();g.arc(0,-.6,r*.62,0,PI*2);g.fill();
+          g.fillStyle='#fffaf0';g.beginPath();g.arc(side*2,-1.6,1.18,0,PI*2);g.fill();
+          g.fillStyle='#fff2daaa';g.beginPath();g.arc(-side*1.9,2.6,.48,0,PI*2);g.fill();
+          g.restore();
+          line('M5 4.7 Q12 3.8 15 '+end,'#804b48ab',.55);
+          line('M-11 '+(top*.45-1.6)+' Q1 '+(top*1.35-2.5)+' 13 '+(end-2),'#9c6157a9',.52);
+        }
+        line(upper,'#382124',p.kid?1.05:1.36);
+        if (i<7) line('M8 '+(top*.58)+' Q13 '+(top*.29)+' 16 '+(end-1.1)+' Q15 '+(end+.6)+' 12 '+(end-.4),'#362127');
+        g.restore();
+      });
+      g.restore();
+    }
+    return texture(g);
+  }
+  function lips(p) {
+    var g=canvas(192,512);g.scale(.5,.5);
+    for(var i=0;i<8;i++) {
+      g.save();g.translate(192,64+i*128);g.scale(p.lip/18*6,p.kid?4.2:5.4);
+      var d=i*.62, corner=p.old?-.9:-2.0;
+      function fill(s,c) {g.fillStyle=c;g.fill(new Path2D(s));}
+      fill('M-18 '+corner+' Q-9 -1 -5 -3.3 Q-3 -4.1 0 -2.9 Q3 -4.1 5 -3.3 Q10 -1 18 '+corner+' Q0 3 -18 '+corner,p.kid?'#bd796b':'#b45259');
+      fill('M-18 '+corner+' Q0 '+(d*2+11)+' 18 '+corner+' Q0 2 -18 '+corner,p.kid?'#e29987':'#de7779');
+      fill('M-18 '+corner+' Q-4 -1 0 -.25 Q5 -1 18 '+corner+' Q0 '+(d*2+1.6)+' -18 '+corner,'#72343b');
+      fill('M-6 '+(d+2.2)+' q5 1.8 10 0 q-4 3 -10 0','#ffdbbe85');
+      g.restore();
+    }
+    return texture(g);
+  }
+  function silk() {
+    var g=canvas(512,512);
+    for(var x=0;x<512;x++){
+      var k=Math.round(28+6*Math.sin(x*.16)+5*Math.cos(2.7*x)+4*Math.sin(x*.051));
+      g.fillStyle='rgb('+k+','+(k-4)+','+(k+2)+')';g.fillRect(x,0,1,512);
+    }
+    var shine=g.createLinearGradient(0,0,0,512);
+    shine.addColorStop(0,'#9d92b230');shine.addColorStop(.17,'#5b4b6300');shine.addColorStop(.27,'#b6a6bd28');shine.addColorStop(.4,'#554e6400');shine.addColorStop(1,'#14101955');
+    g.fillStyle=shine;g.fillRect(0,0,512,512);
+    return texture(g);
+  }
+  function coiffure(p,high) {
+    // 正中で髪を分け、耳の前から顎の外へ流す。童の前髪は短く切りそろえる。
+    var fringe=p.kid&&p.id!=='ichinomiya', short=p.baby||p.id==='ichinomiya', length=short?58:p.id==='amagimi'?161:p.kid?193:198;
+    return surface(high?168:100,high?44:30,function(u,v){
+      var a=(u-.5)*PI*2, b=Math.abs(a),cos=Math.cos(a);
+      var base=fringe?(p.baby?50:p.id==='murasaki'?44:37)+0.6*Math.sin(a*17)+2*Math.cos(5*a)+5*Math.sin(3*a)
+        :p.hair-34*a*a-5*Math.exp(-a*a/.032);
+      var edge=base+(-length-base)*fade(.715,1.54,b);
+      if(b>1.35)edge-=6*Math.cos(21*a);
+      var t=(1-v)*Math.acos(clamp((Math.max(25,edge)-25)/100)), w=p.w+6;
+      var y=25+100*Math.cos(t), x=w*Math.sin(t)*Math.sin(a), z=-11+Math.sin(t)*cos*(cos>0?90:96);
+      if(edge<25){
+        var f=(25-edge)/(25-edge+151), q=clamp(v/f);
+        t=(1-clamp((v-f)/(1-f)))*PI/2;
+        y=25+100*Math.cos(t)+(edge-25)*(1-q);
+        x=w*Math.sin(a)*Math.sin(t)*(1+0.17*(1-q)*(1-q));
+        z=-11+Math.sin(t)*cos*(cos>0?90:96)-(1-q)*(1-q)*(short?2:70);
+      }
+      var part=Math.exp(-x*x/14)*fade(50,105,y)*(fringe?0:1);
+      y-=2.2*part;
+      var flow = Math.sin(a*82+v*2)*0.38+Math.sin(a*31-v*3)*0.55;
+      x+=(x<0?-1:1)*fade(0,52,Math.abs(x))*flow;
+      return [x,y,z,u,clamp((y+165)/290)];
+    });
+  }
+  // 正中から流れる鬢と顔を縁取る後れ毛。童には眉上の短い房を重ねる。
+  function locks(p,high) {
+    var parts=[], child=p.kid&&p.id!=='ichinomiya', n=high?28:16;
+    function ribbon(side,points,widths,seed) {
+      var curve=new T.CatmullRomCurve3(points.map(function(a){return new T.Vector3(a[0],a[1],a[2]);}));
+      parts.push(surface(high?6:3,n,function(u,v){
+        var t=1-v, pt=curve.getPoint(t), d=widths.length-1, j=Math.min(d-1,Math.floor(t*d));
+        var w=widths[j]+(widths[j+1]-widths[j])*(t*d-j), k=u-.5;
+        return [side*(pt.x+w*k),pt.y,pt.z+1.5*(1-4*k*k)-w*k*.42,seed+.06*u,.47+.47*v];
+      }));
+    }
+    [-1,1].forEach(function(sd){
+      var off=p.kid?2:0, cut=p.id==='ichinomiya'?-42:p.baby?-53:p.id==='amagimi'?-91:p.kid?-87:-110;
+      ribbon(sd,[[9,91,42],[43,73,44],[62,43,40],[67,8,31],[66,-17,30],[69,cut*.75,32],[70,cut,35]],
+        [1,13,17,16,15,11,.3],.4);
+      ribbon(sd,[[19,83,43],[46,63,46],[57,35,50],[60+off,9,45],[59+off,-10,46],[54+off,-29,45]],
+        [1,6,6,4,2,.05],.65);
+      if(child){
+        for(var j=0;j<5;j++){
+          var a=(j+.5)/5, end=(p.baby?46:p.id==='murasaki'?38:31)-4*a*a+sd*2*Math.sin(j+1);
+          ribbon(sd,[[4+14*a,95,33],[5+25*a,79,62-6*a],[49*a,55,77-17*a*a],[51*a+sd*2,end,78-19*a*a]],
+            [2,11,13,8+j%3],j*.115);
+        }
+      }
+    });
+    var pos=[],uv=[],index=[];
+    parts.forEach(function(part){
+      var start=pos.length/3;
+      Array.prototype.push.apply(pos,part.attributes.position.array);
+      Array.prototype.push.apply(uv,part.attributes.uv.array);
+      part.index.array.forEach(function(a){index.push(start+a);});
+      part.dispose();
+    });
+    var combined=new T.BufferGeometry();
+    combined.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    combined.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    combined.setIndex(index);combined.computeVertexNormals();combined._gjShared=true;
+    return combined;
+  }
+  function build(look,q) {
+    var p=profile(look), key=p.id+'|'+(look.variant||0), high=q==='high';
+    var data=cache[key];
+    if(!data) data=cache[key]={ base:paint(p), eyes:expressions(p), lips:lips(p), neck:neck(p) };
+    if(!data[q]) data[q]={skin:face(p,high),hair:coiffure(p,high),locks:locks(p,high)};
+    var group=new T.Group(), jaw={value:0}, blink={value:0};
+    var mat=new T.MeshStandardMaterial({map:data.base,roughness:.77,side:T.DoubleSide});
+    mat.onBeforeCompile=function(sh){
+      sh.uniforms.eyePaint={value:data.eyes};sh.uniforms.lipPaint={value:data.lips};
+      sh.uniforms.blink=blink;sh.uniforms.jaw=jaw;
+      sh.uniforms.heights={value:new T.Vector2(p.ey,p.my)};
+      sh.fragmentShader='uniform sampler2D eyePaint,lipPaint; uniform float blink,jaw; uniform vec2 heights;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+        '#include <map_fragment>\n'+
+        'vec2 xy=vUv*vec2(180.,220.)-vec2(90.);\n'+
+        'float e=xy.y-heights.x;float m=xy.y-heights.y;\n'+
+        'vec4 eyes=texture2D(eyePaint,vec2(.5+xy.x/128.,1.-(floor(blink*7.+.5)+.5-e/32.)/8.));\n'+
+        'vec4 lips=texture2D(lipPaint,vec2(.5+xy.x/64.,1.-(floor(jaw*7.+.5)+.5-m*6./128.)/8.));\n'+
+        'if(abs(e)<14. && abs(xy.x)<60.) diffuseColor.rgb=mix(diffuseColor.rgb,pow(eyes.rgb,vec3(1.48)),eyes.a);\n'+
+        'if(abs(m)<9. && abs(xy.x)<26.) diffuseColor.rgb=mix(diffuseColor.rgb,pow(lips.rgb,vec3(1.32)),lips.a);');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(0.22,0.17,0.16);');
+    };
+    mat.customProgramCacheKey=function(){return 'heian-portrait';};
+    if(!cache.hair) { cache.hair=new T.MeshStandardMaterial({map:silk(),roughness:.56,side:T.DoubleSide,emissive:0x010101});cache.hair._gjShared=true; }
+    function add(g,m){var a=new T.Mesh(g,m);a.castShadow=true;group.add(a);return a;}
+    var skin=add(data[q].skin,mat);add(data.neck,mat);add(data[q].hair,cache.hair);
+    add(data[q].locks,cache.hair);
+    return {g:group,skin:skin,mats:[mat],jaw:jaw,blink:blink,lids:[]};
+  }
+  G.buildPortrait=build;
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+<script>
 /* 3D 舞台の人物（高精細版）—— 解剖学的な頭部・手の網目（CC0）に、平安の装束・髪・化粧を手続きで着せる。
  *   頭部・手のデータ（src/js/stage3d-hd-assets.js、約 4MB）は表紙を出したあとに裏で読み込む（script タグを足す。file:// でも動く）。
  *   届くまで・画質 low・読み込み失敗のときは、stage3d-figures.js の簡素な人形がそのまま使われる。
@@ -5848,6 +6142,17 @@ html.gj-big .gj-tool { font-size: 15px; }
       if (y < eyeY) { var k = 1 - 0.2 * child; pos[i * 3 + 1] = eyeY + (y - eyeY) * k; if (y < eyeY - 0.03) pos[i * 3] = x * (1 - 0.1 * child * smooth(eyeY - 0.03, -0.08, y)); }
       if (y > eyeY + 0.02) { var s = 1 + 0.06 * child * smooth(eyeY + 0.02, 0.1, y); pos[i * 3] = x * s; pos[i * 3 + 2] = (z + 0.01) * s - 0.01; pos[i * 3 + 1] = eyeY + 0.02 + (y - eyeY - 0.02) * (1 + 0.04 * child); }
     }
+    // 男性は眉間の隆起を抑え、鼻先を少し引く。若い顔は下顎を短く。
+    if (role !== 'female') for (i = 0; i < n * 3; i += 3) {
+      var ax = Math.abs(pos[i]), yy = pos[i + 1], zz = pos[i + 2];
+      var socket = Math.exp(-Math.pow((ax - Math.abs(A.anchors.eyes[0].center[0])) / 0.022, 2) - Math.pow((yy - eyeY) / 0.019, 2)) * smooth(0.036, 0.061, zz);
+      pos[i + 1] += (yy - eyeY) * socket * (role === 'young' ? 0.42 : 0.21);
+      var front = smooth(0.018, 0.057, zz), youth = role === 'young';
+      var nose = Math.exp(-ax * ax / 0.0005 - yy * yy / 0.00049) * smooth(0.065, 0.092, zz);
+      pos[i] *= 1 - nose * 0.14;
+      pos[i + 1] += (youth ? 0.009 : 0.004) * smooth(0.012, -0.068, yy) * front;
+      pos[i + 2] -= nose * (youth ? 0.006 : 0.004);
+    }
     /* 肌の色：網目の頂点色の明暗（彫りの陰影）は残し、色味だけを役の肌（白粉など）へ */
     var M = [0, 0, 0];
     for (i = 0; i < n * 3; i++) M[i % 3] += R.col[i];
@@ -5861,10 +6166,10 @@ html.gj-big .gj-tool { font-size: 15px; }
       var d = 1 + (lum - 1) * (look.paint === 'oshiroi' ? 0.45 : 0.75);
       c.setRGB(base.r * d, base.g * d, base.b * d);
       /* 口紅：女は小さく（唇の中ほどだけ）、男・子は控えめに地の赤み */
-      var mouthY = fem ? -0.042 : -0.044;
-      var lipM = smooth(0.06, 0.08, z) * (1 - smooth(fem ? 0.004 : 0.018, fem ? 0.011 : 0.026, Math.abs(x))) * (1 - smooth(0.006, 0.012, Math.abs(y - mouthY)));
+      var mouthY = fem ? -0.042 : role === 'young' ? -0.029 : role === 'elder' ? -0.040 : -0.036;
+      var lipM = smooth(0.06, 0.08, z) * (1 - smooth(fem ? 0.004 : 0.014, fem ? 0.011 : 0.022, Math.abs(x))) * (1 - smooth(0.006, 0.012, Math.abs(y - mouthY)));
       lipM = K.clamp(lipM * (0.4 + red * 1.6), 0, 1);
-      if (lipM > 0) mixc(c, c, look.paint === 'oshiroi' ? beni : tmp.copy(base).lerp(beni, 0.35), lipM * (look.paint === 'oshiroi' ? 0.8 : 0.6));
+      if (lipM > 0) mixc(c, c, look.paint === 'oshiroi' ? beni : tmp.copy(base).lerp(beni, 0.35), Math.min(1, lipM * (fem ? 1 : 2.3)) * (look.paint === 'oshiroi' ? 0.8 : 0.6));
       /* 頬のほのかな赤み（子ども・若い女） */
       if (look.cheek) { var ch = Math.exp(-(Math.pow(Math.abs(x) - 0.036, 2) + Math.pow(y + 0.008, 2)) / 0.00035) * smooth(0.03, 0.06, z); mixc(c, c, blush, ch * look.cheek); }
       /* 引眉（殿上眉）：もとの眉の上、額の高いところにぼかした墨 */
@@ -5878,7 +6183,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     g.setAttribute('position', new T.BufferAttribute(pos, 3));
     g.setAttribute('color', new T.BufferAttribute(col, 3));
     g.setIndex(new T.BufferAttribute(R.idx, 1));
-    g.computeVertexNormals(); g.computeBoundingSphere();
+    weldNormals(g); g.computeBoundingSphere();
     /* 首の下（襟に隠れる帯）は網目が粗く陰影が筋になるので、法線を円筒の向きにならす */
     var NN = g.attributes.normal;
     for (i = 0; i < n; i++) {
@@ -5895,7 +6200,13 @@ html.gj-big .gj-tool { font-size: 15px; }
     var g = new T.BufferGeometry(), n = R.v, col = new Float32Array(n * 3), b = lin(hex), i;
     var M = 0; for (i = 0; i < n * 3; i++) M += R.col ? R.col[i] : 1; M /= n * 3;
     for (i = 0; i < n; i++) { var l = R.col ? (R.col[i * 3] + R.col[i * 3 + 1] + R.col[i * 3 + 2]) / 3 / M : 1; l = 0.7 + 0.3 * l; col[i * 3] = b.r * l; col[i * 3 + 1] = b.g * l; col[i * 3 + 2] = b.b * l; }
-    g.setAttribute('position', new T.BufferAttribute(R.pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
+    var part = new Float32Array(R.pos);
+    for (i = 0; i < part.length; i += 3) {
+      if (kind === 'beard') {
+        part[i + 1] += 0.001 + 0.015 * smooth(-0.066, -0.115, part[i + 1]);
+      }
+    }
+    g.setAttribute('position', new T.BufferAttribute(part, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3));
     g.setIndex(new T.BufferAttribute(R.idx, 1)); g.computeVertexNormals(); g._gjShared = true;
     return (GEO[key] = g);
   }
@@ -5988,8 +6299,8 @@ html.gj-big .gj-tool { font-size: 15px; }
   function headTex(role, q) { return dataTex(role + '|' + q, root.GJ3_HD_ASSETS.heads[role].tex[q]); }
 
   /* 肌の材質：口（あご）を少し動かす uniform を差し込む。my は口の合わせ目の高さ */
-  function skinMat(rough, my, tex) {
-    var m = new T.MeshStandardMaterial({ vertexColors: !tex, map: tex || null, roughness: rough || 0.55, metalness: 0 });
+  function skinMat(rough, my, tex, role, person) {
+    var m = new T.MeshStandardMaterial({ vertexColors: true, map: tex || null, roughness: rough || 0.55, metalness: 0 });
     if (tex) m.morphTargets = true;
     var hq = !!K.HQ;
     var u = m.userData.jaw = { value: 0 }, um = { value: my == null ? -0.0435 : my };
@@ -6004,10 +6315,28 @@ html.gj-big .gj-tool { font-size: 15px; }
               /* 低画質はトーンマッピングなし・環境光が強く白っぽくなるので、暖かい桃色へ寄せて少し沈める */
               : '    reflectedLight.indirectDiffuse *= vec3(0.93, 0.84, 0.77);\n    reflectedLight.directDiffuse *= vec3(0.98, 0.92, 0.86);\n    reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.18 * rimF * vec3(1.0, 0.8, 0.7); }'));
       }
+      if (!tex && role !== 'female') {
+        // 眉は顔の座標で描く。視点を動かしても肌に沈まず、毛先を淡くぼかす。
+        var young = role === 'young', monk = role === 'elder', prince = person === 'genji';
+        var arch = prince ? 0.0046 : person === 'mikado' ? 0.0022 : monk ? -0.002 : 0.005;
+        var width = prince ? 0.0029 : monk ? 0.0028 : 0.0033;
+        sh.vertexShader = 'varying vec3 vFace;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFace = position;');
+        sh.fragmentShader = 'varying vec3 vFace;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+          '#include <color_fragment>\n' +
+          'float xF=abs(vFace.x), tF=clamp((xF-0.009)/0.043,0.,1.);\n' +
+          'float yF=' + (monk ? '0.040' : young ? '0.043' : '0.044') + '+' + arch.toFixed(5) + '*sin(tF*2.55)-0.0025*tF*tF;\n' +
+          'float browF=(vFace.y-yF)/(' + width.toFixed(5) + '*(1.-0.55*tF));\n' +
+          'float inkF=exp(-browF*browF)*smoothstep(0.,0.15,tF)*(1.-smoothstep(0.64,1.,tF))*smoothstep(0.04,0.06,vFace.z);\n' +
+          'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.035,0.018,0.021),inkF*' + (monk ? '0.57' : '0.96') + ');\n' +
+          'float lipF=exp(-pow(xF/0.017,4.)-pow(abs(vFace.y+' + (young ? '0.029' : monk ? '0.040' : '0.036') + ')/0.005,2.))*smoothstep(0.053,0.069,vFace.z);\n' +
+          'float eyeF=exp(-pow(abs(xF-0.026)/0.017,4.)-pow(abs(vFace.y-0.031)/0.004,2.))*smoothstep(0.045,0.060,vFace.z);\n' +
+          'diffuseColor.rgb*=vec3(1.,1.-0.31*lipF,1.-0.19*lipF)*(1.-eyeF*0.43);');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(0.20,0.155,0.15);');
+      }
       sh.vertexShader = 'uniform float uJaw;\nuniform float uMY;\n' + sh.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n  float jw = smoothstep(uMY + 0.0035, uMY - 0.0035, position.y) * (1.0 - smoothstep(0.018, 0.04, abs(position.x))) * smoothstep(0.035, 0.07, position.z);\n  jw *= 1.0 - smoothstep(uMY - 0.0365, uMY - 0.0665, position.y);\n  transformed.y -= uJaw * jw * 0.0045;\n  transformed.z -= uJaw * jw * 0.0012;');
     };
-    m.customProgramCacheKey = function () { return tex ? (hq ? 'gj3skinT' : 'gj3skinTL') : 'gj3skin'; };
+    m.customProgramCacheKey = function () { return tex ? (hq ? 'gj3skinT' : 'gj3skinTL') : 'gj3skin-' + person; };
     return m;
   }
 
@@ -6019,16 +6348,11 @@ html.gj-big .gj-tool { font-size: 15px; }
       for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
         var dx = (x - w / 2) / (w / 2), dy = (y - h / 2) / (h / 2), r = Math.sqrt(dx * dx + dy * dy), a = Math.atan2(dy, dx);
         var st = 0.5 + 0.5 * Math.sin(a * 71 + Math.sin(a * 17) * 3 + r * 18), edge = K.clamp((1 - r) * 8, 0, 1), pup = r < 0.4, i = (y * w + x) * 4;
-        d[i] = pup ? 6 : (16 + 16 * st) * edge; d[i + 1] = pup ? 5 : (10 + 8 * st) * edge; d[i + 2] = pup ? 4 : (7 + 5 * st) * edge; d[i + 3] = 255;
+        var shine = 212 * Math.exp(-((dx - 0.28) * (dx - 0.28) + (dy - 0.05) * (dy - 0.05)) / 0.023);
+        d[i] = shine + (pup ? 10 : (52 + 20 * st) * edge); d[i + 1] = shine + (pup ? 7 : (33 + 12 * st) * edge); d[i + 2] = shine + (pup ? 6 : (23 + 9 * st) * edge); d[i + 3] = 255;
       }
       g.putImageData(im, 0, 0);
     }, false);
-  }
-  function irisGeo(R, ir) {
-    var k = R + '|' + ir; if (EYEG[k]) return EYEG[k];
-    var g = new T.CircleGeometry(ir, 28), p = g.attributes.position, i;
-    for (i = 0; i < p.count; i++) { var x = p.getX(i), y = p.getY(i); p.setZ(i, Math.sqrt(Math.max(0, R * R - x * x - y * y)) + 0.00008); }
-    g.computeVertexNormals(); g._gjShared = true; return (EYEG[k] = g);
   }
   /* まつ毛：上まぶたのふちの点（anchors.eyes[].lash）から、外へ・上へ反る帯。まぶた（半球）の座標に置き、瞬きで一緒に下りる */
   function lashGeo(e, open, k) {
@@ -6119,9 +6443,12 @@ html.gj-big .gj-tool { font-size: 15px; }
     var seg = q === 'low' ? 14 : 24;
     A.anchors.eyes.forEach(function (e) {
       var eg = new T.Group(); eg.position.fromArray(e.center); if (e.scale) eg.scale.fromArray(e.scale);
+      eg.scale.y *= role === 'young' ? 1.38 : 1.18;
       var R = e.radius;
       var ball = new T.Mesh(new T.SphereGeometry(R, seg, seg * 0.7 | 0), white); eg.add(ball);
-      var ir = new T.Mesh(irisGeo(R, R * (role === 'female' ? 0.5 : 0.46)), iris); eg.add(ir);
+      // 虹彩を球面に沿わせ、中心が白目の内側へ沈むのを防ぐ。
+      var ir = new T.Mesh(irisGeoH(R, R * (role === 'young' ? 0.59 : 0.55)), iris); eg.add(ir);
+      ir.scale.x = 1 / Math.sqrt(eg.scale.x);
       /* 上まぶた：目の球より少し大きい半球。x 軸まわりに回して伏せる */
       var lid = new T.Mesh(new T.SphereGeometry(R * 1.06, seg, 8, 0, PI * 2, 0, PI / 2), lidM);
       eg.add(lid); lids.push(lid);
@@ -6241,12 +6568,13 @@ html.gj-big .gj-tool { font-size: 15px; }
 
   /* 頭 1 つを組み立てる。look: { role, tone, paint, lip, child, hair, brow, beard } → { g, skin, lids, jaw, mouth } */
   function buildHead(look, q) {
+    if (isHeian(look.role) && G.buildPortrait) return G.buildPortrait(look, q);
     var role = look.role, A = root.GJ3_HD_ASSETS.heads[role], g = new T.Group(), mats = [], hz = isHeian(role), fem = femRole(role);
-    var sm = hz ? skinMat(0.52, A.anchors.mouth[1], headTex(role, q)) : skinMat(look.paint === 'oshiroi' ? 0.5 : 0.58); mats.push(sm);
+    var sm = hz ? skinMat(0.52, A.anchors.mouth[1], headTex(role, q)) : skinMat(look.paint === 'oshiroi' ? 0.5 : 0.68, role === 'young' ? -0.029 : role === 'elder' ? -0.04 : -0.036, null, role, look.person); mats.push(sm);
     var skin = new T.Mesh(hz ? heianGeo(role, q, look) : headGeo(role, q, look), sm); skin.castShadow = true; skin.receiveShadow = true; g.add(skin);
     var eyes = makeEyes(role, look, skin, q); g.add(eyes.g); mats = mats.concat(eyes.mats);
     /* 口の奥（口が開いたときに透けないよう） */
-    var mo = new T.Mesh(K.G.sph(8, 6), new T.MeshBasicMaterial({ color: 0x2a0f12 })); mo.scale.set(0.012, 0.004, 0.006); mo.position.set(0, hz ? A.anchors.mouth[1] - 0.001 : role === 'female' ? -0.043 : -0.045, hz ? 0.072 : 0.066); g.add(mo); mats.push(mo.material);
+    var mo = new T.Mesh(K.G.sph(8, 6), new T.MeshBasicMaterial({ color: 0x2a0f12 })); mo.scale.set(0.012, 0.004, 0.006); mo.position.set(0, hz ? A.anchors.mouth[1] - 0.001 : role === 'young' ? -0.030 : role === 'adult' ? -0.037 : -0.043, look.extra ? 0.056 : hz ? 0.068 : 0.061); g.add(mo); mats.push(mo.material);
     var hk = look.hair || (fem ? 'long' : 'male');
     if (hk !== 'shaved' && hk !== 'none') {
       var shell = new T.Mesh(hairShellGeo(role, q, hz ? 0 : look.child || 0, !fem ? 'male' : hk === 'ama' || hk === 'bob' ? 'bob' : 'long', hz ? look : null), hairMat(look.hairCol || '#120f14', fem));
@@ -6257,9 +6585,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       }
     }
     if (!fem) {
-      var brow = look.brow !== false && partGeo(role, q, 'brow', look.hairCol || '#211b1c');
-      if (brow) g.add(new T.Mesh(brow, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })));
-      var bd = look.beard && partGeo(role, q, 'beard', look.hairCol || '#231d1d');
+      var bd = look.beard && partGeo(role, q, 'beard', look.hairCol || '#352620');
       if (bd) { var bm = new T.Mesh(bd, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })); g.add(bm); }
       if (hk === 'male') {   /* 髻（もとどり）：冠の巾子・烏帽子の中に収まる */
         var mk = new T.Mesh(K.G.sph(12, 10), hairMat(look.hairCol || '#17131a', false)); mk.scale.set(0.022, 0.03, 0.022); mk.position.set(0, 0.13, -0.035); g.add(mk);
@@ -6326,9 +6652,11 @@ html.gj-big .gj-tool { font-size: 15px; }
     return 'female';
   }
   /* 新しい頭の役：若い女性 lady / 大人の女性 woman / 尼君 ama / 少女・子ども girl。人ごとの少しの違い（shape） */
-  var HROLE = { haha: 'matron', shonagon: 'matron', myobu: 'woman', otona: 'woman', kokiden: 'woman', amagimi: 'ama' };
-  var HSHAPE = { koui: { w: 0.975, e: 1.0, c: 1.0 }, fujitsubo: { w: 0.99, e: 1.03, c: 0.99 }, kokiden: { w: 1.02, e: 0.97, c: 1.03 }, murasaki: { w: 1.0, e: 1.03, c: 0.98 },
-    haha: { w: 0.98, e: 0.98, c: 1.02 }, shonagon: { w: 1.03, e: 0.97, c: 1.0 }, inuki: { w: 1.02, e: 0.98, c: 0.97 } };
+  var HROLE = { nyobo: 'woman', haha: 'matron', shonagon: 'matron', myobu: 'woman', otona: 'woman', kokiden: 'woman', amagimi: 'ama' };
+  var HEAD_RATIO = {
+    genji: [1.045, 0.96], koremitsu: [1.10, 1.02], mikado: [1.07, 1], kandachime: [1, 1.035],
+    sozu: [1.08, 0.97], hijiri: [0.965, 1.04]
+  };
   function heianRole(id, kind) {
     if (!isHeian('lady')) return null;
     if (kind === 'shojo' || kind === 'warawa' || kind === 'chigo') return isHeian('girl') ? 'girl' : null;
@@ -6336,13 +6664,13 @@ html.gj-big .gj-tool { font-size: 15px; }
     var r = HROLE[id]; return r && isHeian(r) ? r : 'lady';
   }
   function headLookOf(id, kind, fem) {
-    var L = { role: roleOf(id, kind) };
+    var L = { role: roleOf(id, kind), person: id };
     var hr = L.role === 'female' && heianRole(id, kind);
     if (hr) {
       L.role = hr; L.tone = '#' + root.GJ3_HD_ASSETS.heads[hr].skin;
       L.hair = kind === 'ama' ? 'ama' : hr === 'girl' ? 'bob' : 'long';
-      L.extra = kind === 'chigo' ? 0.9 : 0;
-      L.shape = HSHAPE[id] || null; L.hairCol = '#1d1512';
+      L.extra = kind === 'chigo' ? 0.65 : 0;
+      L.hairCol = '#1d1512';
       return L;
     }
     if (L.role === 'female') {
@@ -6351,8 +6679,8 @@ html.gj-big .gj-tool { font-size: 15px; }
       if (child) { L.tone = SKIN.child; L.cheek = 0.22; L.lip = '#c05a5a'; L.hair = 'bob'; }
       else { L.tone = SKIN.lady; L.paint = 'oshiroi'; L.lip = '#b4323e'; L.hair = kind === 'ama' ? 'ama' : 'long'; L.lid = '#efe2da'; }
       if (id === 'haha' || id === 'amagimi') { L.tone = '#f2e9e2'; }
-    } else if (L.role === 'elder') { L.tone = SKIN.monk; L.hair = 'shaved'; L.brow = true; }
-    else { L.tone = id === 'genji' ? '#f0dfcd' : id === 'mikado' ? '#eedac6' : SKIN.man; L.beard = L.role === 'adult'; }
+    } else if (L.role === 'elder') { L.tone = SKIN.monk; L.hair = 'shaved'; }
+    else { L.tone = id === 'genji' ? '#f6d1bd' : id === 'mikado' ? '#edc6ae' : SKIN.man; L.beard = id === 'mikado'; L.cheek = id === 'genji' ? 0.16 : 0.06; }
     return L;
   }
   function hairStyleOf(kind, id) {
@@ -6396,8 +6724,8 @@ html.gj-big .gj-tool { font-size: 15px; }
     this.trail = look.kind === 'juni' || look.kind === 'kouchiki' ? 1 : look.kind === 'ama' ? 0.55 : id === 'mikado' ? 0.7 : 0.35;
     this.hairStyle = hairStyleOf(look.kind, id);
     this.headLook = headLookOf(id, look.kind, this.fem);
+    this.headLook.variant = opts.variant || 0;
     if ((id === 'ichinomiya' || id === 'wakamiya') && !femRole(this.headLook.role)) { this.headLook.role = 'female'; }
-    if (opts.variant && isHeian(this.headLook.role) && !this.headLook.shape) { var vv = opts.variant; this.headLook.shape = { w: 1 + 0.02 * Math.sin(vv * 2.3), e: 1 + 0.025 * Math.cos(vv * 1.7), c: 1 + 0.02 * Math.sin(vv * 3.1 + 1) }; }
     /* 材質：装束（頂点色×絹の地紋）・髪 */
     this.mat = new T.MeshStandardMaterial({ vertexColors: true, map: this.fem && (look.kind === 'juni' || look.kind === 'kouchiki') ? maruTex() : silkTex(), bumpMap: silkBump(), bumpScale: 0.0004, roughness: 0.74, metalness: 0, side: T.DoubleSide });
     this.mat.emissive = new T.Color(0, 0, 0);
@@ -6414,6 +6742,9 @@ html.gj-big .gj-tool { font-size: 15px; }
     this.headScale = this.child ? Math.pow(kd.sc, -0.6) : 1;
     this.headO = new T.Vector3(0, 0.112, 0.014);
     this.headWrap = new T.Group(); this.headWrap.position.copy(this.headO).multiplyScalar(1); this.headWrap.scale.setScalar(this.headScale); this.headG.add(this.headWrap);
+    var ratio = HEAD_RATIO[id] || [1, 1];
+    this.headWrap.scale.x *= ratio[0] + (opts.variant || 0) * 0.018;
+    this.headWrap.scale.y *= ratio[1];
     /* 腕：肩（armL/R）→ 肘で曲がる前腕（foreL/R。手首に置き、手と持ち物をつける）。上腕 a・前腕 b の長さ */
     this.armLen = male ? { a: 0.245, b: 0.225 } : { a: 0.225, b: 0.205 };
     this.armL = new T.Group(); this.armL.position.set(this.dim.sx, this.dim.sy, -0.01); this.upper.add(this.armL);
@@ -6790,6 +7121,7 @@ html.gj-big .gj-tool { font-size: 15px; }
 
   /* ---------- 頭の飾り：髪の房（頭について動く分）・冠・烏帽子 ---------- */
   HFig.prototype._headDeco = function () {
+    if (G.buildPortrait && isHeian(this.headLook.role) && this.hairStyle !== 'mizura') return;
     var M = new Mesher(true), hs = this.hairStyle, self = this, black = lin('#ffffff'), i, r = K.rng(this.seed * 100 | 0);
     function fadeEnd(k) { return function (u, v) { return 1 - smooth(1 - k, 1, v); }; }
     function clumps(n, mk) { for (var j = 0; j < n; j++) mk(j, (j + 0.5) / n - 0.5, r()); }
@@ -6804,7 +7136,7 @@ html.gj-big .gj-tool { font-size: 15px; }
         strip(M, pts, [0.006, 0.03, 0.034, 0.036 * sp * 0.8, 0.04 * sp], 0.006, [x * 2, 0, -1], 18, black, hs === 'ama' || hs === 'ougi' || hs === 'mid' ? fadeEnd(0.04) : fadeEnd(0.1));
       });
       var hz = isHeian(this.headLook.role) && this.heads.low;
-      if (hz) this._locksH(M, hs, r, fadeEnd);
+      if (hz && !G.buildPortrait) this._locksH(M, hs, r, fadeEnd);
       /* 鬢（びん）・額髪：顔の両脇に下がる房。耳を隠し、肩の前へ */
       var sideLen = hs === 'long' ? -0.36 : hs === 'ama' ? -0.19 : hs === 'ougi' ? -0.22 : hs === 'mid' ? -0.2 : 0;
       if (sideLen && !hz) [-1, 1].forEach(function (sd) {
@@ -6815,7 +7147,7 @@ html.gj-big .gj-tool { font-size: 15px; }
         });
       });
       if (hs === 'mizura') [-1, 1].forEach(function (sd) {   /* 角髪：耳の横で輪に結う */
-        var tor = new T.TorusGeometry(0.03, 0.012, 8, 18); tor.rotateY(PI / 2); tor.translate(sd * 0.09, -0.03, -0.01); addGeo(M, tor, black); tor.dispose();
+        var tor = new T.TorusGeometry(0.022, 0.009, 8, 18); tor.rotateY(PI / 2); tor.translate(sd * 0.077, -0.016, 0.002); addGeo(M, tor, black); tor.dispose();
       });
     }
     var hairM = M.p.length ? this._mesh(this.headWrap, M.build(), this.hmat) : null;
@@ -6890,8 +7222,8 @@ html.gj-big .gj-tool { font-size: 15px; }
   HFig.prototype._kanmuri = function (ryu) {
     var M = new Mesher(), k = lin('#ffffff');
     M.surf(32, 8, function (u, v, o) {          /* 甲：頭頂をおおう浅い椀 */
-      var th = u * PI * 2, a = v * PI * 0.5, rx = 0.075, rz = 0.088;
-      o[0] = Math.sin(th) * Math.cos(a) * rx; o[2] = Math.cos(th) * Math.cos(a) * rz - 0.018; o[1] = 0.07 + Math.sin(a) * 0.052 + (Math.cos(th) > 0 ? 0.004 * Math.cos(th) : -0.012 * Math.cos(th) * Math.cos(a));
+      var th = u * PI * 2, a = v * PI * 0.5, rx = 0.066, rz = 0.082;
+      o[0] = Math.sin(th) * Math.cos(a) * rx; o[2] = Math.cos(th) * Math.cos(a) * rz - 0.003; o[1] = 0.055 + Math.sin(a) * 0.074 + (Math.cos(th) > 0 ? 0.004 * Math.cos(th) : 0.008 * Math.cos(th) * Math.cos(a));
     }, k, 4, 1, true, true);
     M.surf(24, 4, function (u, v, o) {          /* 巾子：後ろに立つ筒 */
       var th = u * PI * 2, rx = 0.03, rz = 0.026, y = 0.11 + v * 0.085;
@@ -6908,11 +7240,11 @@ html.gj-big .gj-tool { font-size: 15px; }
     var M = new Mesher(), k = lin('#ffffff'), seed = this.seed;
     M.surf(36, 18, function (u, v, o) {
       var th = u * PI * 2, h = 0.2, top = smooth(0.72, 1, v), round = Math.sqrt(Math.max(0, 1 - top * top * 0.98));
-      var rx = K.lerp(0.077, 0.062, smooth(0, 0.7, v)) * round, rz = K.lerp(0.09, 0.07, smooth(0, 0.7, v)) * round;
+      var rx = K.lerp(0.071, 0.062, smooth(0, 0.7, v)) * round, rz = K.lerp(0.083, 0.07, smooth(0, 0.7, v)) * round;
       var dent = 0.014 * Math.exp(-Math.pow(th / 0.45, 2)) * smooth(0.3, 0.6, v) * (1 - smooth(0.75, 0.95, v));
       var crumple = 0.0025 * Math.sin(th * 7 + seed + v * 11) * smooth(0.1, 0.5, v) + 0.0015 * Math.sin(v * 37 + th * 3);
       var lean = 0.06 * v * v;
-      o[0] = Math.sin(th) * (rx + crumple); o[2] = Math.cos(th) * (rz + crumple - dent) - 0.016 - lean; o[1] = 0.06 + v * h - top * 0.02;
+      o[0] = Math.sin(th) * (rx + crumple); o[2] = Math.cos(th) * (rz + crumple - dent) - 0.009 - lean; o[1] = 0.06 + v * h - top * 0.02;
     }, k, 4, 3, true, true);
     return M.build();
   };
@@ -6934,7 +7266,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       spine = [h0, [0.05, 0.05, h0[2] - 0.2], [0.18, 0.03, h0[2] - 0.45], [0.36, 0.025, h0[2] - 0.68], [0.6, 0.02, h0[2] - 0.8]];
     } else {
       var sk = this._lower(!!P.st).userData.info, R = sk.foot(PI), o = [0, 0, 0], k2;
-      spine.push(fromHead(0.02, -0.098), fromHead(-0.1, -0.1), fromUpper(Hn - 0.1, -0.142), fromUpper(Hn * 0.5, -0.16));
+      spine.push(fromHead(-0.038, -0.085), fromHead(-0.1, -0.104), fromUpper(Hn - 0.1, -0.142), fromUpper(Hn * 0.5, -0.16));
       /* 腰から下は裾の面（背の側）をなぞる。裾の面は表の衣の S() と同じ式 */
       var last = spine[spine.length - 1], zs = [];
       for (k2 = 0; k2 <= 12; k2++) { var p = sk.S(PI, k2 / 12, 0.028, o).slice(); if (-p[2] > -last[2] + 0.02 && p[1] < last[1] - 0.02) zs.push(p); }
@@ -6944,7 +7276,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     }
     var hzL = isHeian(this.headLook.role);
     /* 新しい頭：肩で広がり、背の上の方でゆるく束ねて（元結）、そこから床へ広がる */
-    var widths = P.lie ? [0.14, 0.26, 0.32, 0.3, 0.12] : hzL ? [0.14, 0.21, 0.2, 0.115, 0.125, 0.17, 0.22, 0.26, 0.29, 0.31, 0.3] : [0.14, 0.18, 0.22, 0.25, 0.28, 0.3, 0.32, 0.34, 0.34, 0.3];
+    var widths = P.lie ? [0.14, 0.26, 0.32, 0.3, 0.12] : hzL ? [0.095, 0.17, 0.2, 0.115, 0.125, 0.17, 0.22, 0.26, 0.29, 0.31, 0.3] : [0.14, 0.18, 0.22, 0.25, 0.28, 0.3, 0.32, 0.34, 0.34, 0.3];
     /* 下地の一枚（房のすき間から下の衣が透けないように） */
     strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4);
     for (j = 0; j < N; j++) {
@@ -7022,6 +7354,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     bh.g.quaternion.setFromRotationMatrix(mb).premultiply(new T.Quaternion().setFromEuler(new T.Euler(0.85, 0, 0.1)));
     bh.g.scale.setScalar(0.5); bh.g.position.set(0.135, 0.012, 0.0); grp.add(bh.g);
     /* 眠っている：まぶたを閉じる */
+    if (bh.blink) bh.blink.value = 1;
     bh.lids.forEach(function (l) { l.rotation.x = 0.62; });
     grp.userData.head = bh.g;
     return grp;
@@ -7231,7 +7564,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     /* まばたき */
     this.blinkT -= dt; if (this.blinkT < 0) { this.blink = 1; this.blinkT = 2.5 + ((t * 7.3 + ph) % 3); }
     this.blink = Math.max(0, this.blink - dt * 7);
-    var open = this.fem ? -0.04 : -0.24, shut = 0.62, b = this.blink > 0 ? Math.sin(this.blink * PI) : 0;
+    var open = this.fem ? -0.04 : -0.48, shut = 0.62, b = this.blink > 0 ? Math.sin(this.blink * PI) : 0;
     var low = P.anim === 'weep' || this.pose === 'bow' ? 0.25 : 0;
     var h = this.head; if (h) {
       if (h.open != null) { open = h.open; low = low ? 0.45 : 0; }
@@ -7239,6 +7572,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       /* 口：話し手だけ、音節ほどの速さで小さく開け閉め */
       var jw = this.spk > 0.05 ? this.spk * Math.max(0, Math.sin(t * 13 + Math.sin(t * 3.1) * 2)) * (0.6 + 0.4 * Math.sin(t * 2.3)) : 0;
       h.jaw.value = jw;
+      if (h.blink) h.blink.value = low ? 0.7 + 0.3*b : b;
       var inf = h.skin.morphTargetInfluences;
       if (inf) { var neu = P.anim === 'weep' || this.pose === 'lie' || this.pose === 'bow' || this.pose === 'pray' || this.pose === 'write' ? 1 : 0; inf[0] += (neu - inf[0]) * (1 - Math.exp(-dt * 4)); }
     }
@@ -8480,6 +8814,8 @@ html.gj-big .gj-tool { font-size: 15px; }
       S.figOcc = (S.set.occ || []).slice();
       for (var k2 in S.figs) if (k2 !== at && k2 !== mate && k2 !== f.held && !S.figs[k2][0].held) S.figs[k2].forEach(function (o) { var hp = headOf(k2, _v2); S.figOcc.push({ x: o.root.position.x, z: o.root.position.z, r: 0.3 * o.root.scale.x, top: hp ? hp.y + 0.12 * o.root.scale.x : 1.4 }); });
       var els = f.pose === 'lie' ? [1.2, 1.05, 1.35] : close ? [0.24, 0.36, 0.5, 0.66] : [0.42, 0.6],   /* 伏している人は上から見下ろす */ offs = mh ? [0, 0.18, -0.18, 0.36, -0.36] : [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.8, -0.8], best = null, i, j;   /* 二人を収めるときは横からの向きを大きく崩さない */
+      // 座って話す一人の顔は目の高さに近づけ、眉の影で伏し目になるのを避ける。
+      if (close && !mh && f.pose === 'sit' && !f.held) els.unshift(0.11);
       /* 遠い順に試し、どれも遮られるなら少しずつ近づく（顔は大きくなる） */
       [1, 0.8, 0.62].forEach(function (kd) {
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
