@@ -244,7 +244,7 @@ test('結び：左と右を一度ずつ押して組を作り、番号を保っ�
   const card = (side, id) => host.querySelector('[data-g="' + side + '"][data-id="' + id + '"]');
   const badge = (side, id) => card(side, id).querySelector('.gj-ms-n').textContent;
   const check = () => host.querySelector('[data-g="check"]');
-  assert.match(host.querySelector('.gj-ms-status').textContent, /左の札/);
+  assert.match(host.querySelector('.gj-ms-status').textContent, /札を押し/);
   assert.equal(host.querySelector('.gj-ms-item.sel'), null);
   card('left', 'l1').click();
   card('left', 'l1').click();
@@ -265,6 +265,12 @@ test('結び：左と右を一度ずつ押して組を作り、番号を保っ�
   card('left', 'l2').click();
   card('right', 'r2').click();
   assert.equal(badge('right', 'r2'), '2');
+  // 右の札から先に選んでも組める
+  card('right', 'r2').click();
+  card('right', 'r2').click();
+  assert.equal(card('right', 'r2').getAttribute('aria-pressed'), 'true', '右の札も二度押しで外れない');
+  card('left', 'l2').click();
+  assert.equal(badge('right', 'r2'), '2', '右→左の順でも一度ずつで組める');
   check().click();
   assert.ok(host.querySelector('.gj-fb.ok'));
   host.querySelector('[data-g="done"]').click();
@@ -397,5 +403,32 @@ test('文字送り：表示済みのルビとカーソルを残し、途中と�
   G.UI.panel(false);
   assert.equal(pending.size, 0);
   assert.equal(text().querySelector('.gj-caret'), null, '本文の窓を閉じたらタイマーとカーソルを片づける');
+  w.close();
+});
+
+test('並べ替え：▲▼で一つずつ動き、押したボタンにフォーカスが残る。札を二枚押すと入れ替わる', async () => {
+  const w = boot(null, ['tests/fixtures/chapter.js']), G = w.GENJI, d = w.document;
+  const node = G.chapters.tameshi.acts.flatMap((a) => a.nodes).find((n) => n.g === 'narabe');
+  const host = d.createElement('div');
+  d.body.appendChild(host);
+  const result = G.Games.run('narabe', node.cfg, host, { classroom: true, seed: 'test' });
+  const order = () => [...host.querySelectorAll('.gj-nb-item')].map((li) => li.getAttribute('data-id'));
+  const start = order();
+  host.querySelector('.gj-nb-mv[data-g="up"][data-id="' + start[1] + '"]').click();
+  assert.deepEqual(order().slice(0, 2), [start[1], start[0]], '▲で一つ上へ');
+  assert.equal(d.activeElement.getAttribute('data-id'), start[1], '動かした札のボタンにフォーカスが残る');
+  host.querySelector('.gj-nb-mv[data-g="down"][data-id="' + start[1] + '"]').click();
+  assert.deepEqual(order(), start, '▼で元へ');
+  const a = start[0], b = start[start.length - 1];
+  host.querySelector('.gj-nb-main[data-id="' + a + '"]').click();
+  host.querySelector('.gj-nb-main[data-id="' + b + '"]').click();
+  assert.equal(order()[0], b, '二枚押すと入れ替わる');
+  assert.equal(order()[start.length - 1], a);
+  // 正しい順に並べて確かめる
+  node.cfg.order.forEach((id, i) => { while (order().indexOf(id) > i) host.querySelector('.gj-nb-mv[data-g="up"][data-id="' + id + '"]').click(); });
+  host.querySelector('[data-g="check"]').click();
+  assert.ok(host.querySelector('.gj-fb.ok'));
+  host.querySelector('[data-g="done"]').click();
+  assert.equal((await result).ok, true);
   w.close();
 });

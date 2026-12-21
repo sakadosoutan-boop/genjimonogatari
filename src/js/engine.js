@@ -13,7 +13,7 @@
 
   /* ---------- 保存 ---------- */
   function blankMeta() {
-    return { v: 1, settings: { view: '3d', big: false, instant: false, ruby: true, sound: false, classroom: true }, ch: {}, last: null };
+    return { v: 1, settings: { view: '3d', big: false, instant: false, ruby: true, sound: false, bgm: false, quality: 'auto', classroom: true }, ch: {}, last: null };
   }
   function storage() { try { return root.localStorage || null; } catch (e) { return null; } }
   function loadMeta() {
@@ -22,6 +22,7 @@
       var s = storage(), raw = s && s.getItem(KEY), p = raw ? JSON.parse(raw) : null;
       if (p && typeof p === 'object') {
         if (p.settings && typeof p.settings === 'object') Object.keys(meta.settings).forEach(function (k) { if (typeof p.settings[k] === typeof meta.settings[k]) meta.settings[k] = p.settings[k]; });
+        if (QUALITY.indexOf(meta.settings.quality) < 0) meta.settings.quality = 'auto';
         if (p.ch && typeof p.ch === 'object' && !Array.isArray(p.ch)) meta.ch = p.ch;
         if (typeof p.last === 'string') meta.last = p.last;
       }
@@ -137,10 +138,32 @@
   function can3d() {
     try { return !!(G.Stage3D && typeof G.Stage3D.mount === 'function' && G.Stage3D.supported && G.Stage3D.supported()); } catch (e) { return false; }
   }
+  /* 画質：設定（auto／high／std／lite）→ 3D の段階（high／low／lite）。
+     自動は小さい画面・少ないメモリなら low。GENJI.quality に今の値を出し、変わったら 'genji:quality' を知らせる。 */
+  var QUALITY = ['auto', 'high', 'std', 'lite'];
   function quality() {
+    var q = meta && meta.settings.quality;
+    if (q === 'high') return 'high';
+    if (q === 'std') return 'low';
+    if (q === 'lite') return 'lite';
     var small = (root.innerWidth || 1024) < 720, mem = root.navigator && root.navigator.deviceMemory;
     return small || (mem && mem <= 4) ? 'low' : 'high';
   }
+  function publishQuality() {
+    var q = { setting: meta.settings.quality, level: quality() };
+    G.quality = q;
+    try { root.dispatchEvent(new root.CustomEvent('genji:quality', { detail: q })); } catch (e) {}
+    return q;
+  }
+  function setQuality(v) {
+    if (QUALITY.indexOf(v) < 0) return;
+    meta.settings.quality = v;
+    var q = publishQuality();
+    if (G.stage && G.stage === G.Stage3D && typeof G.stage.setQuality === 'function') { try { G.stage.setQuality(q.level); } catch (e) { warn('画質を切り替えられませんでした', e); } }
+    refresh();
+  }
+  /** 音楽：表紙・目次では普通の音量、読んでいる間は小さく。 */
+  function bgm(where) { if (root.GJ_BGM) root.GJ_BGM.sync(meta.settings.bgm, where); }
   function useStage(S) {
     var host = UI.el().stage;
     if (G.stage) { try { G.stage.unmount(); } catch (e) {} }
@@ -229,6 +252,11 @@
     if (t === 'ask') return doAsk(n, key, resuming);
     return doGame(n, key);
   }
+  /** 段の開始の札に、帖の名・段の位置・目安の時間・教科書の範囲を添える。 */
+  function cardInfo(c, key) {
+    var ch = chapterNow(), e = entry(key), acts = (ch && ch.acts) || [], i = e ? acts.indexOf(e.act) : -1;
+    return { title: c.title, sub: c.sub, ch: ch && ch.title, scope: e && e.act.scope, minutes: e && e.act.minutes, at: i + 1, total: acts.length };
+  }
   function doScene(n, key) {
     mode = 'scene';
     var my = epoch;
@@ -238,7 +266,7 @@
       applyScene(n).then(function () {
         if (my !== epoch || !st || st.node !== key) return;
         if (n.caption) UI.caption(n.caption);
-        if (n.card) { mode = 'card'; cardNext = nextOf(key); UI.card(n.card); }
+        if (n.card) { mode = 'card'; cardNext = nextOf(key); UI.card(cardInfo(n.card, key)); }
         else go(nextOf(key));
       });
     });
@@ -474,6 +502,7 @@
     if (st.act) cm.cleared[st.act] = 1;
     cm.endings[eid] = 1;
     mode = 'end';
+    bgm('title');
     cm.save = null;
     cm.q = (cm.q || 0) + st.q; cm.ok = (cm.ok || 0) + st.ok;
     saveMeta();
@@ -492,7 +521,6 @@
   function leave() {
     epoch++;
     stopActivity();
-    if (root.GJ_BGM) root.GJ_BGM.stop();
     if (st && mode !== 'end' && mode !== 'title' && mode !== 'error') persist();
     UI.closeModal(); UI.card(null); UI.cutin(null); UI.caption(null); UI.textHidden(false);
     stg('arrows', null);
@@ -501,13 +529,13 @@
     leave();
     mode = 'title'; screenNow = 'title'; st = null; cur = null;
     var last = meta.last && G.chapters[meta.last] && hasSave(meta.last) ? { id: meta.last, title: G.chapters[meta.last].title, where: whereOf(meta.last) } : null;
-    UI.title({ classroom: classroom(), last: last, chapters: (G.chapterOrder || []).map(function (id) {
+    UI.title({ classroom: classroom(), last: last, sound: meta.settings.sound, bgm: meta.settings.bgm, chapters: (G.chapterOrder || []).map(function (id) {
       var c = G.chapters[id], cm = chMeta(id), pc = G.chars && G.chars[c.pov];
       return { id: id, no: c.no, title: c.title, sub: c.sub, povNote: c.povNote, total: (c.acts || []).length, color: pc && pc.look && pc.look.colors ? pc.look.colors[0] : null,
         rate: cm.q ? Math.round((cm.ok || 0) / cm.q * 100) : null,
         cleared: (c.acts || []).filter(function (a) { return cm.cleared[a.id]; }).length, endings: Object.keys(cm.endings).length, hasSave: hasSave(id) };
     }) });
-    if (root.GJ_BGM) root.GJ_BGM.sync(meta.settings.sound);
+    bgm('title');
   }
   function actOpen(ch, cm, i) { return classroom() || i === 0 || !!cm.cleared[ch.acts[i].id] || !!cm.cleared[ch.acts[i - 1].id]; }
   function showChapter(chId) {
@@ -515,6 +543,7 @@
     if (!ch) return showTitle();
     leave();
     mode = 'title'; screenNow = 'chapter:' + chId; st = null; cur = null;
+    bgm('title');
     var cm = chMeta(chId), ix = index(chId), here = hasSave(chId) ? ix.map[cm.save.node].act.id : null;
     UI.chapter({ ch: ch, hasSave: hasSave(chId), where: whereOf(chId), classroom: classroom(),
       acts: (ch.acts || []).map(function (a, i) {
@@ -529,6 +558,7 @@
     meta.last = st.ch;
     UI.hideScreen(); UI.closeModal();
     UI.meters(meterList(), classroom());
+    bgm('read');
     if (!G.stage) mountStage();
     var ix = index(st.ch), at = ix.keys.indexOf(st.node), sc = null, my = epoch;
     // 途中から始めるときは、その前の場面をまず舞台に組む
@@ -602,7 +632,7 @@
     'continue': function (b) { continueSave(b.getAttribute('data-ch')); },
     quit: showTitle,
     toc: function () { if (st) showChapter(st.ch); },
-    menu: function () { UI.modal({ id: 'menu', title: st ? chapterNow().title + '　' + (entry(st.node) ? entry(st.node).act.title : '') : 'メニュー', html: UI.menuHTML({ sound: meta.settings.sound, rate: st && st.q ? 'この読みの読解率 ' + Math.round(st.ok / st.q * 100) + '％（' + st.ok + '／' + st.q + ' 問・一度目の答え）' : '' }) }); },
+    menu: function () { UI.modal({ id: 'menu', title: st ? chapterNow().title + '　' + (entry(st.node) ? entry(st.node).act.title : '') : 'メニュー', html: UI.menuHTML({ sound: meta.settings.sound, bgm: meta.settings.bgm, rate: st && st.q ? 'この読みの読解率 ' + Math.round(st.ok / st.q * 100) + '％（' + st.ok + '／' + st.q + ' 問・一度目の答え）' : '' }) }); },
     book: function (b) { var id = (b && b.getAttribute('data-ch')) || (st && st.ch); if (id) G.Study.openBook(id, cur && cur.t === 'gen' ? cur.g : null); },
     zukan: function () { G.Study.openZukan(); },
     chars: function (b) { var id = (b && b.getAttribute('data-ch')) || (st && st.ch); if (id) G.Study.openChars(id); },
@@ -611,17 +641,24 @@
     sound: function () {
       meta.settings.sound = !meta.settings.sound;
       refresh();
-      if (screenNow === 'title' && root.GJ_BGM) root.GJ_BGM.sync(meta.settings.sound);
       if (UI.modalId() === 'menu') ACT.menu();
       if (meta.settings.sound) UI.sfx('on');
       UI.toast(meta.settings.sound ? '効果音を入れました' : '効果音を切りました');
     },
+    bgm: function () {
+      meta.settings.bgm = !meta.settings.bgm;
+      refresh();
+      bgm();
+      if (UI.modalId() === 'menu') ACT.menu();
+      UI.toast(meta.settings.bgm ? '音楽を入れました' + (st && mode !== 'end' ? '（読んでいる間は小さく流れます）' : '') : '音楽を切りました');
+    },
+    quality: function (b) { setQuality(b.getAttribute('data-v')); },
     copy: function () {
       UI.copyText(UI.summaryText()).then(function (ok) { UI.toast(ok ? '学習記録をコピーしました' : 'コピーできませんでした。印刷を使ってください'); });
     },
     print: function () { try { root.print(); } catch (e) {} },
     settings: function () { openSettings(UI.modalId() === 'menu'); },
-    set: function (b) { var k = b.getAttribute('data-k'); if (k in meta.settings) { meta.settings[k] = !meta.settings[k]; refresh(); if (k === 'sound') { if (meta.settings.sound) UI.sfx('on'); if (screenNow === 'title' && root.GJ_BGM) root.GJ_BGM.sync(meta.settings.sound); } } },
+    set: function (b) { var k = b.getAttribute('data-k'); if (k in meta.settings) { meta.settings[k] = !meta.settings[k]; refresh(); if (k === 'sound' && meta.settings.sound) UI.sfx('on'); if (k === 'bgm') bgm(); } },
     mode: function (b) { setMode(b.getAttribute('data-v') === '1'); },
     view: function (b) { setView(b.getAttribute('data-v')); },
     erase: function (b) {
@@ -650,6 +687,7 @@
     UI.init(handle);
     loadMeta();
     UI.applySettings(meta.settings);
+    publishQuality();
     mountStage();
     root.addEventListener('resize', function () { stg('resize'); });
     root.addEventListener('pagehide', function () { if (st && mode !== 'end') persist(); });

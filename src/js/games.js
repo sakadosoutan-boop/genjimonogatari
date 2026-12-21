@@ -23,40 +23,65 @@
   }
 
   /* ---------- 並べ替え ---------- */
+  function reducedMotion() { try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
   function narabe(cfg, host, opts, resolve) {
-    var items = {}, tries = 0, sel = null, locked = false;
+    var items = {}, tries = 0, sel = null, locked = false, moved = null, say = '';
     (cfg.items || []).forEach(function (it) { items[it.id] = it; });
     var right = (cfg.order || []).slice();
     var order = shuffle(right, 'n' + opts.seed);
     if (right.length > 1 && same(order, right)) order.push(order.shift());   // たまたま正解の並びなら一つずらす
-    function draw(msg, final) {
+    function label(id) { return G.plain((items[id] || { x: id }).x); }
+    function draw(msg, final, focus) {
+      // 動かす前の位置（札が滑って入れ替わるように見せる）
+      var before = {};
+      Array.prototype.forEach.call(host.querySelectorAll('.gj-nb-item'), function (li) { before[li.getAttribute('data-id')] = li.getBoundingClientRect().top; });
       var bad = {};
       if (msg === 'retry') order.forEach(function (id, i) { if (id !== right[i]) bad[id] = 1; });
-      host.innerHTML = '<div class="gj-game gj-narabe"><div class="gj-ask-h"><span class="gj-tag game">並べる</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
-        (cfg.top ? '<div class="gj-nb-end">▲ ' + rich(cfg.top) + '</div>' : '') +
+      host.innerHTML = '<div class="gj-game gj-narabe' + (sel ? ' picking' : '') + '"><div class="gj-ask-h"><span class="gj-tag game">並べる</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
+        (cfg.top ? '<div class="gj-nb-end top">▲ ' + rich(cfg.top) + '</div>' : '') +
         '<ol class="gj-nb-list">' + order.map(function (id, i) {
           var it = items[id] || { x: id };
-          return '<li class="gj-nb-item' + (sel === id ? ' sel' : '') + (bad[id] ? ' ng' : '') + (final ? ' fix' : '') + '" data-id="' + G.esc(id) + '">' +
-            '<button type="button" class="gj-nb-main" data-g="sel" data-id="' + G.esc(id) + '"' + (locked ? ' disabled' : '') + '><b>' + rich(it.x) + '</b>' + (it.sub ? '<small>' + rich(it.sub) + '</small>' : '') + '</button>' +
-            '<button type="button" class="gj-nb-mv" data-g="up" data-i="' + i + '" aria-label="上へ"' + (locked || i === 0 ? ' disabled' : '') + '>▲</button>' +
-            '<button type="button" class="gj-nb-mv" data-g="down" data-i="' + i + '" aria-label="下へ"' + (locked || i === order.length - 1 ? ' disabled' : '') + '>▼</button></li>';
+          return '<li class="gj-nb-item' + (sel === id ? ' sel' : '') + (bad[id] ? ' ng' : '') + (final ? ' fix' : '') + (moved === id ? ' moved' : '') + '" data-id="' + G.esc(id) + '">' +
+            '<span class="gj-nb-no" aria-hidden="true">' + (i + 1) + '</span>' +
+            '<button type="button" class="gj-nb-main" data-g="sel" data-id="' + G.esc(id) + '" aria-pressed="' + (sel === id) + '"' + (locked ? ' disabled' : '') + '><b>' + rich(it.x) + '</b>' + (it.sub ? '<small>' + rich(it.sub) + '</small>' : '') + '</button>' +
+            '<button type="button" class="gj-nb-mv" data-g="up" data-id="' + G.esc(id) + '" aria-label="「' + G.esc(label(id)) + '」を一つ上へ"' + (locked || i === 0 ? ' disabled' : '') + '>▲</button>' +
+            '<button type="button" class="gj-nb-mv" data-g="down" data-id="' + G.esc(id) + '" aria-label="「' + G.esc(label(id)) + '」を一つ下へ"' + (locked || i === order.length - 1 ? ' disabled' : '') + '>▼</button></li>';
         }).join('') + '</ol>' +
-        (cfg.bottom ? '<div class="gj-nb-end">▼ ' + rich(cfg.bottom) + '</div>' : '') +
+        (cfg.bottom ? '<div class="gj-nb-end bottom">▼ ' + rich(cfg.bottom) + '</div>' : '') +
+        '<p class="gj-sr" role="status">' + G.esc(say) + '</p>' +
         (final ? resultHTML(final.ok, cfg.exp, '正しい順に並べ直しました') :
           (msg === 'retry' ? '<div class="gj-fb retry" role="status"><div class="gj-fb-h">もう一度、並べ直そう</div><p>赤い札の位置がちがいます。</p></div>' : '') +
-          '<div class="gj-nav"><span class="gj-keyhint">札をタップして入れ替え、または ▲▼ で動かす</span><button type="button" class="gj-btn gold" data-g="check">確かめる</button></div>') + '</div>';
+          '<div class="gj-nav"><span class="gj-keyhint">' + (sel ? '入れ替える相手の札を押す（同じ札でやめる）' : '▲▼で一つずつ動かす／札を二枚押すと入れ替わる') + '</span><button type="button" class="gj-btn gold" data-g="check">確かめる</button></div>') + '</div>';
+      say = '';
+      if (!reducedMotion()) Array.prototype.forEach.call(host.querySelectorAll('.gj-nb-item'), function (li) {
+        var id = li.getAttribute('data-id'), was = before[id];
+        if (was == null) return;
+        var d = was - li.getBoundingClientRect().top;
+        if (Math.abs(d) < 1) return;
+        li.style.transition = 'none'; li.style.transform = 'translateY(' + d + 'px)';
+        li.getBoundingClientRect();
+        li.style.transition = 'transform .26s cubic-bezier(.2,.7,.2,1)'; li.style.transform = '';
+      });
+      if (focus) {
+        var f = host.querySelector('[data-g="' + focus[0] + '"][data-id="' + focus[1] + '"]:not([disabled])') || host.querySelector('.gj-nb-main[data-id="' + focus[1] + '"]');
+        if (f) { try { f.focus({ preventScroll: true }); } catch (e) {} if (f.scrollIntoView) try { f.closest('.gj-nb-item').scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+      }
+      moved = null;
     }
-    function swap(i, j) { if (j < 0 || j >= order.length) return; var t = order[i]; order[i] = order[j]; order[j] = t; }
+    function swap(i, j) { if (j < 0 || j >= order.length || i < 0) return false; var t = order[i]; order[i] = order[j]; order[j] = t; return true; }
     host.onclick = function (e) {
       var b = e.target.closest ? e.target.closest('[data-g]') : null; if (!b || b.disabled) return;
-      var a = b.getAttribute('data-g');
+      var a = b.getAttribute('data-g'), id = b.getAttribute('data-id');
       if (a === 'done') { host.onclick = null; return resolve({ ok: tries === 1 && host._ok, tries: tries }); }
       if (locked) return;
-      if (a === 'up' || a === 'down') { var i = +b.getAttribute('data-i'); swap(i, i + (a === 'up' ? -1 : 1)); sel = null; draw(); }
-      else if (a === 'sel') {
-        var id = b.getAttribute('data-id');
-        if (sel && sel !== id) { swap(order.indexOf(sel), order.indexOf(id)); sel = null; } else sel = sel === id ? null : id;
-        draw();
+      if (a === 'up' || a === 'down') {
+        var i = order.indexOf(id);
+        if (swap(i, i + (a === 'up' ? -1 : 1))) { moved = id; say = '「' + label(id) + '」を ' + (order.indexOf(id) + 1) + ' 番目へ'; }
+        sel = null; draw(null, null, [a, id]);
+      } else if (a === 'sel') {
+        if (sel && sel !== id) { swap(order.indexOf(sel), order.indexOf(id)); moved = id; say = '「' + label(sel) + '」と「' + label(id) + '」を入れ替えました'; sel = null; }
+        else sel = sel === id ? null : id;
+        draw(null, null, ['sel', id]);
       } else if (a === 'check') {
         tries++;
         var ok = same(order, right);
@@ -66,64 +91,78 @@
         var was = ok;
         order = right.slice();
         draw(null, { ok: was });
+        var d = host.querySelector('[data-g="done"]'); if (d) try { d.focus({ preventScroll: true }); } catch (e2) {}
       }
     };
     draw();
   }
 
   /* ---------- 結ぶ ---------- */
+  // 組ごとの色（番号と同じ色で左右の札を染める。線は引かないので交差しない）
+  var PAIR = ['#6b3f8e', '#2f5d8c', '#5e8a2e', '#a3374f', '#b07d1a', '#2f7f7a', '#7a4b2a', '#5a5a8a'];
   function musubi(cfg, host, opts, resolve) {
     var left = cfg.left || [], rightItems = shuffle(cfg.right || [], 'm' + opts.seed), pairs = cfg.pairs || {};
-    var link = {}, sel = null, tries = 0, locked = false, firstOk = false;
-    function ownerOf(rid) { return Object.keys(link).find(function (l) { return link[l] === rid; }); }
-    function badge(number, wrong) {
-      return number ? '<i class="gj-ms-n">' + number + '</i>' +
+    var link = {}, sel = null, tries = 0, locked = false, firstOk = false, flash = null;
+    var num = {};
+    left.forEach(function (l, i) { num[l.id] = i + 1; });
+    function ownerOf(rid) { var k = Object.keys(link); for (var i = 0; i < k.length; i++) if (link[k[i]] === rid) return k[i]; return null; }
+    function col(lid) { return PAIR[(num[lid] - 1) % PAIR.length]; }
+    function badge(lid, wrong) {
+      return lid ? '<i class="gj-ms-n" style="--p:' + col(lid) + '">' + num[lid] + '</i>' +
         (wrong ? '<span class="gj-ms-wrong" aria-label="組み合わせが違います">×</span>' : '') : '<i class="gj-ms-n empty" aria-hidden="true"></i>';
+    }
+    function status(n) {
+      if (sel && sel.side === 'L') return '「' + G.plain(left.filter(function (l) { return l.id === sel.id; })[0].x) + '」と組む札を、右から選んでください。';
+      if (sel) return 'この札と組む札を、左から選んでください。';
+      return n === left.length ? 'すべて組みました。「確かめる」を押すか、札を選び直して組み替えます。' : '左右どちらかの札を押し、つぎに組む札を押します。';
     }
     function draw(msg, final) {
       var active = host.ownerDocument.activeElement;
       var action = host.contains(active) ? active.getAttribute('data-g') : null, id = action && active.getAttribute('data-id');
-      var num = {};
-      left.forEach(function (l, i) { num[l.id] = i + 1; });
       var n = Object.keys(link).length;
       var bad = {};
       if (msg === 'retry') left.forEach(function (l) { if (link[l.id] !== pairs[l.id]) bad[l.id] = 1; });
-      host.innerHTML = '<div class="gj-game gj-musubi"><div class="gj-ask-h"><span class="gj-tag game">結ぶ</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
-        (!final ? '<p class="gj-ms-status" role="status">' + (sel ? '組にする右の札を選んでください。' :
-          n === left.length ? '組み替えるには、左の札から選び直してください。' : '左の札を選び、次に右の札を押してください。') + '</p>' : '') +
-        '<div class="gj-ms-grid"><div class="gj-ms-col">' + left.map(function (l) {
-          return '<button type="button" class="gj-ms-item L' + (sel === l.id ? ' sel' : '') + (link[l.id] ? ' linked' : '') + (bad[l.id] ? ' ng' : '') + '" data-g="left" data-id="' + G.esc(l.id) + '" aria-pressed="' + (sel === l.id) + '"' + (locked ? ' disabled' : '') + '>' +
-            '<span>' + rich(l.x) + '</span>' + badge(link[l.id] && num[l.id], bad[l.id]) + '</button>';
-        }).join('') + '</div><div class="gj-ms-col">' + rightItems.map(function (r) {
+      var selL = sel && sel.side === 'L' ? sel.id : null, selR = sel && sel.side === 'R' ? sel.id : null;
+      host.innerHTML = '<div class="gj-game gj-musubi' + (sel ? ' picking-' + sel.side : '') + '"><div class="gj-ask-h"><span class="gj-tag game">結ぶ</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
+        (!final ? '<p class="gj-ms-status" role="status">' + G.esc(status(n)) + '</p>' : '') +
+        '<div class="gj-ms-grid"><div class="gj-ms-col" role="group" aria-label="左の札">' + left.map(function (l) {
+          var on = link[l.id];
+          return '<button type="button" class="gj-ms-item L' + (selL === l.id ? ' sel' : '') + (on ? ' linked' : '') + (bad[l.id] ? ' ng' : '') + (flash === l.id ? ' flash' : '') + '"' + (on ? ' style="--p:' + col(l.id) + '"' : '') +
+            ' data-g="left" data-id="' + G.esc(l.id) + '" aria-pressed="' + (selL === l.id) + '"' + (locked ? ' disabled' : '') + '>' +
+            '<span>' + rich(l.x) + '</span>' + badge(on && l.id, bad[l.id]) + '</button>';
+        }).join('') + '</div><div class="gj-ms-col" role="group" aria-label="右の札">' + rightItems.map(function (r) {
           var o = ownerOf(r.id);
-          return '<button type="button" class="gj-ms-item R' + (o ? ' linked' : '') + (o && bad[o] ? ' ng' : '') + '" data-g="right" data-id="' + G.esc(r.id) + '"' + (locked ? ' disabled' : '') + '>' +
-            badge(o && num[o], o && bad[o]) + '<span>' + rich(r.x) + '</span></button>';
+          return '<button type="button" class="gj-ms-item R' + (selR === r.id ? ' sel' : '') + (o ? ' linked' : '') + (o && bad[o] ? ' ng' : '') + (o && flash === o ? ' flash' : '') + '"' + (o ? ' style="--p:' + col(o) + '"' : '') +
+            ' data-g="right" data-id="' + G.esc(r.id) + '" aria-pressed="' + (selR === r.id) + '"' + (locked ? ' disabled' : '') + '>' +
+            badge(o, o && bad[o]) + '<span>' + rich(r.x) + '</span></button>';
         }).join('') + '</div></div>' +
         (final ? resultHTML(final.ok, cfg.exp, '正しく結び直しました') :
           (msg === 'retry' ? '<div class="gj-fb retry" role="status"><div class="gj-fb-h">もう一度、結び直そう</div><p>×の付いた組を確かめてください。</p></div>' : '') +
-          '<div class="gj-nav"><span class="gj-ms-key">同じ番号が一組</span><button type="button" class="gj-btn gold" data-g="check"' + (n < left.length ? ' disabled' : '') + '>確かめる</button></div>') + '</div>';
+          '<div class="gj-nav"><span class="gj-ms-key">同じ番号・同じ色が一組　' + n + '／' + left.length + '</span><button type="button" class="gj-btn gold" data-g="check"' + (n < left.length ? ' disabled' : '') + '>確かめる</button></div>') + '</div>';
+      flash = null;
       if (action) {
-        var next = final ? host.querySelector('[data-g="done"]') : Array.prototype.find.call(host.querySelectorAll('[data-g]:enabled'), function (b) {
-          return b.getAttribute('data-g') === action && b.getAttribute('data-id') === id;
-        });
-        if (next) next.focus({ preventScroll: true });
+        var next = final ? host.querySelector('[data-g="done"]') : Array.prototype.filter.call(host.querySelectorAll('[data-g]'), function (b) {
+          return !b.disabled && b.getAttribute('data-g') === action && b.getAttribute('data-id') === id;
+        })[0];
+        if (next) try { next.focus({ preventScroll: true }); } catch (e) {}
       }
+    }
+    function join(lid, rid) {
+      var o = ownerOf(rid);
+      if (o) delete link[o];
+      link[lid] = rid;
+      sel = null; flash = lid;
+      if (G.UI && G.UI.sfx) G.UI.sfx('page');
     }
     host.onclick = function (e) {
       var b = e.target.closest ? e.target.closest('[data-g]') : null; if (!b || b.disabled) return;
       var a = b.getAttribute('data-g'), id = b.getAttribute('data-id');
       if (a === 'done') { host.onclick = null; return resolve({ ok: firstOk, tries: tries }); }
       if (locked) return;
-      if (a === 'left') {
-        if (sel === id) return;
-        sel = id;
-        draw();
-      } else if (a === 'right') {
-        if (!sel) return;
-        var o = ownerOf(id);
-        if (o) delete link[o];
-        link[sel] = id;
-        sel = null;
+      if (a === 'left' || a === 'right') {
+        var side = a === 'left' ? 'L' : 'R';
+        if (sel && sel.side !== side) { if (side === 'L') join(id, sel.id); else join(sel.id, id); }   // 反対側の札を選んでいれば、組にする
+        else sel = { side: side, id: id };                                                             // 同じ側の札は選び直し（二度押しても選んだまま）
         draw();
       } else if (a === 'check') {
         tries++;
