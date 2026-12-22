@@ -6,6 +6,12 @@
   var PI = Math.PI, cache = {};
   // 頬の半幅、顎先の高さ、目の高さ、片目の半幅、開き、目尻、眉の弧、鼻の高さ、口幅、髪際
   var roles = {
+    genji:      [68,-78,15,16.5,5.35,2.2,3.6,17,22,65],
+    sozu:       [74,-76,13,14.7,4.1,-1.0,3,16,23,80],
+    infant:     [73,-51,1,12,5,0,1.8,5,12,65],
+    kata1:      [72,-65,12,14,5.7,-1.3,2.8,10,18,67],
+    kata2:      [65,-77,17,14.6,4.3,2.5,5.3,15,19,74],
+    warawabe1:  [66,-59,9,13.4,5.5,-1.1,3,9,15,63],
     koui:       [68, -69, 14, 14.8, 5.9, -0.6, 3.6, 12, 18, 70],
     fujitsubo:  [67, -72, 15, 15.2, 5.3, 2.0, 4.8, 13, 19, 73],
     kokiden:    [70, -71, 15, 15.3, 4.6, 3.5, 5.4, 14, 20, 74],
@@ -15,29 +21,85 @@
     shonagon:   [72, -70, 15, 14.5, 4.9, 0.4, 3.1, 14, 21, 70],
     otona:      [68, -74, 14, 13.9, 4.7, 2.2, 4.1, 13, 19, 70],
     amagimi:    [69, -72, 14, 14.2, 4.4,-1.2, 3.5, 14, 20, 68],
-    murasaki:   [69, -59,  8, 14.6, 6.5, 1.1, 3.4,  9, 16, 66],
+    murasaki:   [67, -63,  9, 15.4, 5.9, 1.6, 3.9, 10, 17, 66],
     inuki:      [71, -56,  7, 13.9, 6.0, 2.2, 3.1,  9, 16, 62],
     warawabe:   [70, -57,  7, 14.2, 6.1, 0.2, 3.7, 10, 16, 62],
     ichinomiya: [69, -60,  9, 14.4, 5.5, 1.8, 2.7, 10, 17, 63],
-    wakamiya:   [69, -54,  4, 13.8, 6.3, 0.2, 2.7,  7, 15, 60],
+    wakamiya:   [72, -55,  3, 13.0, 6.9,-0.5, 2.1,  7, 14, 60],
     kata:       [69, -70, 14, 14.5, 5.4, 1.6, 4.0, 13, 18, 70]
   };
   function clamp(v) { return Math.max(0, Math.min(1, v)); }
   function fade(a, b, v) { var t = clamp((v-a)/(b-a)); return t*t*(3-2*t); }
   function gauss(x, y) { return Math.exp(-x*x-y*y); }
+  // 顎下から頬に至る三つの断面の半幅、目の間隔、眉の高さと太さ、分け目、鬢の長さ。
+  var contours = {
+    genji:      [30,43,54,29,14,1.7,  4,-20],
+    sozu:       [35,49,62,30,16,1.8,  0,0],
+    koui:       [25,38,50,28,18,.95,-2,-124],
+    fujitsubo:  [27,40,52,30,20,1.15,3,-148],
+    kokiden:    [32,45,56,28,15,1.48,0,-91],
+    haha:       [30,43,55,30,19,1.1,-6,-102],
+    myobu:      [28,41,52,27,17,1.2, 7,-125],
+    nyobo:      [31,46,59,31,16,.9,-10,-86],
+    shonagon:   [34,48,61,29,15,1.35,8,-117],
+    otona:      [28,42,56,31,18,1.16,-9,-100],
+    amagimi:    [30,44,54,28,21,.92,0,-74],
+    murasaki:   [26,39,52,28,16,.88,7,-98],
+    inuki:      [32,46,58,30,15,1.23,-6,-73],
+    warawabe:   [29,44,56,31,18,.9,1,-82],
+    warawabe1:  [26,40,51,27,15,1.05,8,-60],
+    ichinomiya: [30,43,55,28,16,1.23,0,-39],
+    wakamiya:   [34,49,62,31,15,1.05,-14,-33],
+    infant:     [36,53,65,31,16,.55,3,-15],
+    kata:       [30,42,54,30,18,1,4,-119],
+    kata1:      [33,47,58,28,15,1.3,-8,-87],
+    kata2:      [24,38,51,28,20,.9,9,-145]
+  };
+  // 上・下瞼の曲率と頂点の偏り、虹彩半径、折れ込み、眼窩の深さ、
+  // 鼻根幅、小鼻の間隔、鼻先の高さ、口角、唇の厚み、耳の半高、頬骨の位置。
+  var features = {
+    genji:      [.91,.64,-.23,.19,6.25,2.4,4.9,8.2,7,-16,-2.1,4.6,20,36],
+    sozu:       [.58,.91,-.13,.23,5.8,4.6,5.5,11,8.1,-18,-1.1,4,23,38],
+    infant:     [.47,.48,.1,-.08,7.2,1.3,1.2,6.8,4.4,-10,-.3,5,12,29],
+    wakamiya:   [.54,.58,.09,-.18,7.35,1.5,2,7.3,5.1,-11,-1.7,4.7,15,31],
+    murasaki:   [.69,.83,-.19,.24,6.68,2.8,3.2,7.6,5.5,-13,-1.4,4.6,17,32],
+    inuki:      [.59,.79,.24,-.12,6.42,2.2,2.6,8,5.8,-12,-2.8,4.3,16,34],
+    warawabe:   [.63,.57,-.22,.05,6.9,1.9,2.8,7.3,5.4,-14,-.9,5,17,33],
+    warawabe1:  [.88,.68,.28,.15,6.3,2.7,2.9,7,5.6,-13,-1.9,4.5,16,31],
+    ichinomiya: [.82,.73,.14,-.2,6.35,1.7,3.6,8.3,6.2,-15,-.7,4.1,18,34],
+    koui:       [.62,.8,-.14,.25,6.55,3.1,3.9,7.6,5.9,-14,-1.8,5.6,19,33],
+    fujitsubo:  [.77,.66,.16,.12,6.32,2.6,4.2,7.9,6.2,-16,-1.1,5.1,20,35],
+    kokiden:    [1.1,.71,-.31,.33,6,2,4.8,8.5,6.4,-17,-.4,5.8,21,37],
+    haha:       [.61,1.05,.27,-.13,6.15,4.1,4.7,9.4,7,-17,-.8,4.8,21,34],
+    myobu:      [.86,.65,-.32,.27,6.1,3.5,4.4,8.1,6.4,-18,-2.2,5,19,34],
+    nyobo:      [.52,.83,-.06,-.23,6.5,2.4,3.3,9.5,7.2,-14,-2.5,5.2,20,32],
+    shonagon:   [.67,.97,-.26,.13,6.21,3.8,4.5,9,7.4,-16,-1.7,4.4,22,36],
+    otona:      [.94,.72,.3,-.18,5.94,2.9,4.6,8.7,6.7,-17,-1,5.2,20,36],
+    amagimi:    [.57,1.15,-.18,.28,6,4.5,5,9.6,7.2,-19,-1.6,4.2,22,35],
+    kata:       [.73,.84,.19,.07,6.38,2.3,3.7,8.5,6.3,-15,-1.4,5.3,19,35],
+    kata1:      [.56,.67,-.28,.11,6.45,3,3.4,9.3,6.8,-14,-2.3,5.7,18,32],
+    kata2:      [1.02,.68,.12,-.27,5.9,3.6,4.3,7.8,6,-18,-.6,4.7,21,36]
+  };
+  // 目頭から目尻へ。顔の彫りと瞬きのテクスチャを同じ断面から求める。
+  function lid(p,t,lower) {
+    var f=p.f, a=lower?1:0;
+    return .45*(1-t)+(lower?.79:-.96)*p.eh*Math.pow(Math.max(0,1-t*t),f[a])*(1+t*f[a+2]);
+  }
   function profile(look) {
-    var id = look.person || 'wakamiya', r = (roles[id] || roles.kata).slice(), v = look.variant || 0;
-    r[0] += v*1.5; r[1] += v*1.2; r[5] -= v*1.1;
-    var kid = r[1] >= -60, baby = id === 'wakamiya';
-    return { id:id, w:r[0], chin:r[1], ey:r[2], ex:kid?30:29, ew:r[3], eh:r[4], tilt:r[5], arch:r[6],
-      nose:r[7], lip:r[8], hair:r[9], kid:kid, baby:baby, old:look.role==='ama'||look.role==='matron',
-      my:baby?-27:kid?-29:r[1]*0.50, ny:kid?-13:-14, full:kid?1:look.role==='matron'?0.6:0.2 };
+    var name=look.person || 'infant', v=look.variant || 0;
+    var id=(v && roles[name+v]) ? name+v : name;
+    var r=roles[id] || roles.kata, c=contours[id] || contours.kata;
+    var kid=r[1]>=-63, infant=id==='infant', baby=id==='wakamiya'||infant;
+    return {id:id,f:features[id]||features.kata,w:r[0],chin:r[1],ey:r[2],ex:c[3],ew:r[3],eh:r[4],tilt:r[5],arch:r[6],
+      nose:r[7],lip:r[8],hair:r[9],kid:kid,baby:baby,infant:infant,genji:id==='genji',monk:id==='sozu',
+      old:look.role==='ama'||look.role==='matron'||id==='sozu',contour:c,part:c[6],cut:c[7],
+      my:infant?-28:baby?-26:kid?-31:r[1]*.50,ny:(features[id]||features.kata)[9],full:baby?1.4:kid?.75:look.role==='matron'?.6:.2};
   }
   // 高さ、左右の半径、顔側の奥行き、後頭部。頭頂と顎先は丸く閉じる。
   function section(p,y) {
     var h = p.chin, w = p.w;
-    var rows = [[h,0,49,49],[h+3,16,58,21],[h+9,27+p.full*3,62,0],
-      [h+18,40+p.full*4,64,-31],[h+29,51+p.full*5,66,-58],
+    var rows = [[h,0,49,49],[h+3,16,58,21],[h+9,p.contour[0],62,0],
+      [h+18,p.contour[1],64,-31],[h+29,p.contour[2],66,-58],
       [-6,w-4,69,-85],[15,w,70,-95],[40,w-1,72,-96],
       [66,w-4,68,-90],[85,w-12,56,-77],[101,w-26,39,-61],[112,24,17,-41],[117,0,-12,-12]];
     var i=0; while(i<rows.length-2 && rows[i+1][0]<y)i++;
@@ -51,12 +113,20 @@
   }
   function sculpt(p,x,y) {
     var ax=Math.abs(x), dx=ax-p.ex, dy=y-p.ey, ny=y-p.ny, my=y-p.my;
-    var bridge=gauss(x/9,(ny-12)/20)*p.nose*0.58;
-    var tip=p.nose*(0.53*gauss(x/7.5,ny/7.5)+0.19*gauss((ax-6)/4,(ny+2)/4));
-    var cheek=(2.5+1.5*p.full)*gauss((ax-34)/21,(y+8)/20);
-    var orbit=-3.1*gauss(dx/21,dy/13)+2.5*gauss(dx/13,dy/6)+1.1*gauss(dx/19,(dy-12)/7);
-    var lips=gauss(x/p.lip,my/9)*(2.1+0.8*gauss(0,(my-1.5)/2.5)+0.7*gauss(0,(my+2.5)/2.1));
-    return bridge+tip+cheek+orbit+lips+1.5*gauss(x/16,(y-p.chin-9)/6);
+    var f=p.f, b=f[7], wing=ax-f[8];
+    var bridge=gauss(x/b,(ny-13)/21)*p.nose*.65;
+    var tip=p.nose*(.55*gauss(x/(b*.89),ny/7)+.24*gauss(wing/4.8,(ny+2)/4.5))
+      -.84*gauss(wing/2.6,(ny+3)/1.8);
+    var cheek=(3+1.7*p.full)*gauss((ax-f[13])/20,(y+5)/17);
+    var orbit=-f[6]*gauss(dx/21,dy/13)+3.2*gauss(dx/12,dy/7)+1.9*gauss(dx/19,(dy-12)/7);
+    var t=dx/p.ew, d=-dy+t*p.tilt*.5;
+    if(Math.abs(t)<1) {
+      var upper=d-lid(p,t,false), lower=d-lid(p,t,true);
+      orbit+=(1-t*t)*(.88*gauss(0,(upper+1)/1.85)-.56*gauss(0,(upper+f[5]+1)/1.5)+.66*gauss(0,(lower-1.5)/2));
+    }
+    var lips=gauss(x/p.lip,my/9)*(2.6+1.3*gauss(x/p.lip,(my-1.8)/2.2)+1.55*gauss(x/p.lip,(my+2.6)/2.2))
+      -.62*gauss(x/2.4,(my-7)/4)-.94*gauss(x/12,(my+7)/3);
+    return bridge+tip+cheek+orbit+lips+2.3*gauss(x/16,(y-p.chin-9)/7);
   }
   function surface(n,m,fn) {
     var pos=[], uv=[], idx=[];
@@ -72,19 +142,20 @@
   }
   function face(p,high) {
     var lastY, row;
-    return surface(high?144:72,high?106:55,function(u,v){
-      var a=(u-.5)*2*PI,y=p.chin+(117-p.chin)*v;
+    return surface(high?144:72,high?152:69,function(u,v){
+      var a=(u-.5)*2*PI; a-=.59*Math.sin(a);
+      var y=p.chin+(117-p.chin)*v;
       if(y!==lastY) {row=section(p,y);lastY=y;}
       var s=row,x=s[0]*Math.sin(a),c=Math.cos(a);
       var z=(s[1]+s[2])/2+(s[1]-s[2])/2*c;
       if(c>0) z+=fade(0,.65,c)*(sculpt(p,x,y)+8*(1-c)*fade(95,60,y)*fade(p.chin,p.chin+27,y));
-      return [x,y,z,c>0?.5+x/180:0,(y+90)/220];
+      return [x,y,z,c<0 ? (x<0?.02:.98) : .5+x/180,(y+90)/220];
     });
   }
   function neck(p) {
     return surface(40,16,function(u,v){
-      var a=2*PI*u,w=(p.kid?26:29)+13*Math.pow(1-v,3)+8*v*v;
-      return [w*Math.sin(a),-118+v*99,w*1.12*Math.cos(a)-8-7*(1-v),0,0];
+      var a=2*PI*u,w=(p.baby?23:p.kid?26:p.monk?35:p.genji?33:30)+14*Math.pow(1-v,3)+10*v*v;
+      return [w*Math.sin(a),-118+v*99,w*1.14*Math.cos(a)-3-8*(1-v),.5+.16*Math.sin(a),.024+.035*fade(-116,p.chin,-118+v*99)];
     });
   }
   function canvas(w,h) {
@@ -97,7 +168,7 @@
   function paint(p) {
     var ctx=canvas(512,624), w=ctx.canvas.width,h=ctx.canvas.height;
     ctx.scale(w/180,h/220);ctx.translate(90,130);
-    ctx.fillStyle=p.old?'#f4cebc':p.kid?'#ffe0d2':'#ffdece';ctx.fillRect(-90,-130,180,220);
+    ctx.fillStyle=p.monk?'#dfb492':p.genji?'#f5ceb7':p.old?'#f4cebc':p.kid?'#ffe0d2':'#ffdece';ctx.fillRect(-90,-130,180,220);
     function shade(x,y,rx,ry,color) {
       ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
       var g=ctx.createRadialGradient(0,0,0,0,0,1);
@@ -108,6 +179,15 @@
       if(width){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.stroke(v);}
       else {ctx.fillStyle=color;ctx.fill(v);}
     }
+    // 襟の奥と顎下に落ちる影。首用の座標は顔の下端の外に取る。
+    var shadow=ctx.createLinearGradient(0,76,0,86);
+    shadow.addColorStop(0,'#79392762');shadow.addColorStop(.62,'#9c57442a');shadow.addColorStop(1,'#71302335');
+    ctx.fillStyle=shadow;ctx.fillRect(-38,76,76,14);
+    if(p.monk) {
+      var stubble=ctx.createLinearGradient(0,-85,0,-54);
+      stubble.addColorStop(0,'#4f403967');stubble.addColorStop(1,'#4f403900');
+      ctx.fillStyle=stubble;ctx.fillRect(-90,-130,180,80);
+    }
     shade(0,-p.ny-6,11,21,'#ffeedb8a');
     shade(0,-38,59,74,'#fff7ee95');
     shade(0,-p.ny+3,12,5,'#a950473b');
@@ -116,17 +196,23 @@
     [-1,1].forEach(function(side){
       ctx.save();ctx.scale(side,1);
       shade(52,-p.ey+2,16,48,'#ba6c5123');
-      shade(38,-p.ey+19,31,19,p.old?'#d57a6842':'#ff889660');
-      shade(6.5,-p.ny+2,3,1.45,'#8d453f99');
-      shade(10,-p.ny,3,5,'#ab645330');
+      shade(38,-p.ey+19,31,19,p.monk?'#ae6c4e28':p.genji?'#e8939140':p.baby?'#ff7c787a':p.old?'#d57a6842':'#ff889660');
+      shade(p.f[8],-p.ny+2.6,3.2,1.6,'#8d453f99');
+      shade(p.f[7],-p.ny-12,6,15,'#96493636');
+      shade(p.f[8]+4,-p.ny,3,5,'#ab645330');
       ctx.translate(p.ex,-p.ey);
       shade(0,-4,25,12,'#9d454a54');
+      if(p.monk) {
+        path('M-10 -10 Q-2 -12 10 -9','#79514162',.6);
+        path('M2 9 Q12 8 17 4','#79514155',.65);
+        path('M-16 28 Q-8 32 -5 45','#79514138',.9);
+      }
       if(p.old) {path('M5 6 Q10 6 15 3','#9e564750',.58);path('M13 0 L18 1','#9e564745',.48);}
       shade(0,4,19,6,'#c26c6048');
-      ctx.save();ctx.translate(0,p.old?-17:-18);
-      ctx.scale(p.ew/15,p.kid?.75:1);ctx.rotate((p.kid?.18:.138)-p.tilt*.042);
+      ctx.save();ctx.translate(0,-p.contour[4]);
+      ctx.scale(p.ew/15,p.contour[5]);ctx.rotate((p.baby?.03:p.kid?.11:.138)-p.tilt*.042);
       var arch=p.arch;
-      path('M-17 -1 Q-16 -2 -6 '+(-arch*.75)+' Q8 '+(-arch-2)+' 20 1 Q8 '+(-arch+.1)+' -6 '+(-arch*.75+2.5)+' Q-17 2 -17 -1',p.old?'#62443ea8':p.kid?'#69473f97':'#4a3032b8');
+      path('M-17 -1 Q-16 -2 -6 '+(-arch*.75)+' Q8 '+(-arch-2)+' 20 1 Q8 '+(-arch+.1)+' -6 '+(-arch*.75+2.5)+' Q-17 2 -17 -1',p.genji?'#291c21ed':p.monk?'#433a34cf':p.infant?'#99776f45':p.old?'#62443ea8':p.kid?'#69473f97':'#4a3032b8');
       ctx.restore();ctx.restore();
     });
     return texture(ctx);
@@ -142,28 +228,38 @@
     for(var i=0;i<8;i++) {
       g.save();g.translate(384,i*192+96);g.scale(6,6);
       [-1,1].forEach(function(side){
-        g.save();g.scale(side,1);g.translate(p.ex,0);g.rotate(-p.tilt/(2*p.ew));g.scale(p.ew/15,p.eh/6);
-        var k=i/7, top=-7.1+13.1*k, end=-0.6+1.1*k;
-        var upper='M-15 1 C-10 '+top+' 8 '+(top-1+k)+' 15 '+end;
-        var aperture=upper+' Q2 10 -15 1 Z';
-        if(i!==7) {
-          g.save();g.clip(new Path2D(aperture));
-          var sclera=g.createLinearGradient(0,-6,0,6);
-          sclera.addColorStop(0,'#b28b83');sclera.addColorStop(.48,'#fff7f1');sclera.addColorStop(1,'#fffdf7');
-          g.fillStyle=sclera;g.fillRect(-16,-12,32,25);
-          g.translate(-1.65,-.58);g.scale(15/p.ew,6/p.eh);
-          var r=p.kid?7.1:p.old?6.05:6.65, iris=g.createRadialGradient(0,2,1,0,0,r);
-          iris.addColorStop(0,'#382222');iris.addColorStop(.67,'#865040');iris.addColorStop(.88,'#42292a');iris.addColorStop(1,'#27191e');
-          g.fillStyle=iris;g.beginPath();g.arc(0,0,r,0,PI*2);g.fill();
-          g.fillStyle='#1f151c';g.beginPath();g.arc(0,-.6,r*.62,0,PI*2);g.fill();
-          g.fillStyle='#fffaf0';g.beginPath();g.arc(side*2,-1.6,1.18,0,PI*2);g.fill();
-          g.fillStyle='#fff2daaa';g.beginPath();g.arc(-side*1.9,2.6,.48,0,PI*2);g.fill();
-          g.restore();
-          line('M5 4.7 Q12 3.8 15 '+end,'#804b48ab',.55);
-          line('M-11 '+(top*.45-1.6)+' Q1 '+(top*1.35-2.5)+' 13 '+(end-2),'#9c6157a9',.52);
+        g.save();g.scale(side,1);g.translate(p.ex,0);
+        var k=i/7, upper='',lower='',crease='', outer='';
+        for(var j=0;j<=32;j++) {
+          var t=j/16-1,x=t*p.ew, base=-p.tilt*t*.5, bottom=lid(p,t,true)+base;
+          var y=(lid(p,t,false)+base)*(1-k)+k*bottom;
+          upper+=(j?' L':'M')+x+' '+y;
+          lower=' L'+x+' '+bottom+lower;
+          if(j>=5&&j<=30)crease+=(j===5?'M':' L')+x+' '+(y-p.f[5]*(1-t*t*.57));
+          if(j>=19)outer+=(j===19?'M':' L')+x+' '+bottom;
         }
-        line(upper,'#382124',p.kid?1.05:1.36);
-        if (i<7) line('M8 '+(top*.58)+' Q13 '+(top*.29)+' 16 '+(end-1.1)+' Q15 '+(end+.6)+' 12 '+(end-.4),'#362127');
+        var aperture=upper+lower+' Z';
+        if(i!==7) {
+          line(crease,'#894f46a4',.53);
+          line(outer,'#995a54b0',.56);
+          g.save();g.clip(new Path2D(aperture));
+          var sclera=g.createRadialGradient(0,2,2,0,2,p.ew);
+          sclera.addColorStop(0,'#fffbf2');sclera.addColorStop(.7,'#f2e2d7');sclera.addColorStop(1,'#c98779');
+          g.fillStyle=sclera;g.fillRect(-18,-12,36,25);
+          g.translate(-1.22,-.42);
+          var r=p.f[4], iris=g.createRadialGradient(0,1,1,0,0,r);
+          iris.addColorStop(0,'#372128');iris.addColorStop(.7,p.old?'#725042':'#814e35');iris.addColorStop(.92,'#402929');iris.addColorStop(1,'#221921');
+          g.fillStyle=iris;g.beginPath();g.arc(0,0,r,0,PI*2);g.fill();
+          for(var h=0;h<34;h++){
+            g.rotate(PI/17);g.fillStyle=h%2?'#ffdb9850':'#240d145a';g.fillRect(r*.51,0,r*(.19+.16*Math.sin(h*7)),.19);
+          }
+          g.fillStyle='#1d141b';g.beginPath();g.arc(0,-.3,r*(p.kid?.62:.55),0,PI*2);g.fill();
+          g.translate(1.22,.42);line(upper,'#39212265',3.4);
+          g.fillStyle='#fffcf4';g.beginPath();g.ellipse(-1.22-side*2,-1.65,1.1,.87,.2,0,PI*2);g.fill();
+          g.fillStyle='#ffedcdb0';g.beginPath();g.arc(-1+side*2,2.4,.44,0,PI*2);g.fill();
+          g.restore();
+        }
+        line(upper,p.infant?'#85564c':'#382124',p.monk||p.infant?.79:p.kid?.97:1.19);
         g.restore();
       });
       g.restore();
@@ -173,11 +269,11 @@
   function lips(p) {
     var g=canvas(192,512);g.scale(.5,.5);
     for(var i=0;i<8;i++) {
-      g.save();g.translate(192,64+i*128);g.scale(p.lip/18*6,p.kid?4.2:5.4);
-      var d=i*.62, corner=p.old?-.9:-2.0;
+      g.save();g.translate(192,64+i*128);g.scale(p.lip/18*6,p.f[11]);
+      var d=i*.62, corner=p.f[10];
       function fill(s,c) {g.fillStyle=c;g.fill(new Path2D(s));}
-      fill('M-18 '+corner+' Q-9 -1 -5 -3.3 Q-3 -4.1 0 -2.9 Q3 -4.1 5 -3.3 Q10 -1 18 '+corner+' Q0 3 -18 '+corner,p.kid?'#bd796b':'#b45259');
-      fill('M-18 '+corner+' Q0 '+(d*2+11)+' 18 '+corner+' Q0 2 -18 '+corner,p.kid?'#e29987':'#de7779');
+      fill('M-18 '+corner+' Q-9 -1 -5 -3.3 Q-3 -4.1 0 -2.9 Q3 -4.1 5 -3.3 Q10 -1 18 '+corner+' Q0 3 -18 '+corner,p.genji||p.monk?'#ad7162':p.kid?'#bd796b':'#b45259');
+      fill('M-18 '+corner+' Q0 '+(d*2+11)+' 18 '+corner+' Q0 2 -18 '+corner,p.genji||p.monk?'#d39280':p.kid?'#e29987':'#de7779');
       fill('M-18 '+corner+' Q-4 -1 0 -.25 Q5 -1 18 '+corner+' Q0 '+(d*2+1.6)+' -18 '+corner,'#72343b');
       fill('M-6 '+(d+2.2)+' q5 1.8 10 0 q-4 3 -10 0','#ffdbbe85');
       g.restore();
@@ -187,7 +283,7 @@
   function silk() {
     var g=canvas(512,512);
     for(var x=0;x<512;x++){
-      var k=Math.round(28+6*Math.sin(x*.16)+5*Math.cos(2.7*x)+4*Math.sin(x*.051));
+      var k=Math.round(33+7*Math.sin(x*.16)+5*Math.cos(2.7*x)+4*Math.sin(x*.051));
       g.fillStyle='rgb('+k+','+(k-4)+','+(k+2)+')';g.fillRect(x,0,1,512);
     }
     var shine=g.createLinearGradient(0,0,0,512);
@@ -195,56 +291,99 @@
     g.fillStyle=shine;g.fillRect(0,0,512,512);
     return texture(g);
   }
-  function coiffure(p,high) {
-    // 正中で髪を分け、耳の前から顎の外へ流す。童の前髪は短く切りそろえる。
-    var fringe=p.kid&&p.id!=='ichinomiya', short=p.baby||p.id==='ichinomiya', length=short?58:p.id==='amagimi'?161:p.kid?193:198;
-    return surface(high?168:100,high?44:30,function(u,v){
-      var a=(u-.5)*PI*2, b=Math.abs(a),cos=Math.cos(a);
-      var base=fringe?(p.baby?50:p.id==='murasaki'?44:37)+0.6*Math.sin(a*17)+2*Math.cos(5*a)+5*Math.sin(3*a)
-        :p.hair-34*a*a-5*Math.exp(-a*a/.032);
-      var edge=base+(-length-base)*fade(.715,1.54,b);
-      if(b>1.35)edge-=6*Math.cos(21*a);
-      var t=(1-v)*Math.acos(clamp((Math.max(25,edge)-25)/100)), w=p.w+6;
-      var y=25+100*Math.cos(t), x=w*Math.sin(t)*Math.sin(a), z=-11+Math.sin(t)*cos*(cos>0?90:96);
-      if(edge<25){
-        var f=(25-edge)/(25-edge+151), q=clamp(v/f);
-        t=(1-clamp((v-f)/(1-f)))*PI/2;
-        y=25+100*Math.cos(t)+(edge-25)*(1-q);
-        x=w*Math.sin(a)*Math.sin(t)*(1+0.17*(1-q)*(1-q));
-        z=-11+Math.sin(t)*cos*(cos>0?90:96)-(1-q)*(1-q)*(short?2:70);
-      }
-      var part=Math.exp(-x*x/14)*fade(50,105,y)*(fringe?0:1);
-      y-=2.2*part;
-      var flow = Math.sin(a*82+v*2)*0.38+Math.sin(a*31-v*3)*0.55;
-      x+=(x<0?-1:1)*fade(0,52,Math.abs(x))*flow;
-      return [x,y,z,u,clamp((y+165)/290)];
-    });
+  // 髪の表面。額から後頭部に回るにつれ分け目が閉じ、襟足へ流れる。
+  function hairPoint(p,a,v) {
+    var b=Math.abs(a),c=Math.cos(a), short=p.baby||p.id==='ichinomiya'||p.genji;
+    var length=p.infant?9:p.genji?19:short?36:p.id==='amagimi'?153:p.id==='murasaki'?225:p.kid?160:215;
+    var hairline=p.hair-39*b*b-4*Math.exp(-Math.pow((a-p.part/67)/.14,2));
+    if(p.kid&&!short) hairline=p.id==='murasaki'?60:47;
+    if(p.baby) hairline=(p.infant?83:56)-30*b*b;
+    if(p.genji) hairline=52-36*b*b;
+    var edge=hairline+(-length-hairline)*fade(p.genji?.77:.69,p.genji?1.78:1.5,b);
+    if(short) edge=Math.max(edge, -length+fade(.91,1.42,b)*fade(2.22,1.52,b)*(length+26));
+    if(b>1.15)edge-=(short?1:9)*Math.cos(17*a+1.7);
+    var f=Math.max(0,25-edge)/(Math.max(0,25-edge)+151);
+    var q=f>0?1-clamp(v/f):0, t=(1-clamp((v-f)/(1-f)))*Math.acos(clamp((Math.max(25,edge)-25)/100));
+    var r=Math.sin(t), top=Math.cos(t), ridge=p.baby?1.3:3.5;
+    var x=(p.w+(p.baby?9:short?4:6))*r*Math.sin(a)*(1+(short?-.07:.17)*q*q);
+    var y=25+(p.baby?103:p.genji?95:99)*top+(edge-25)*q;
+    var z=-11+r*c*(c>0?(p.baby?96:p.genji?92:90):95)-q*q*(short?3:74);
+    var part=x-p.part*fade(-70,60,z), roots=fade(48,105,y)*fade(-72,-12,z);
+    var sweep=Math.atan2(x-p.part,Math.max(4,z+12))+.24*Math.sin(t*1.7+a*.7);
+    var flow=(.72*Math.sin(21*sweep+q*3)+.32*Math.sin(43*sweep)+.17*Math.sin(87*sweep))*r;
+    var lift=roots*ridge*(Math.exp(-Math.pow((Math.abs(part)-22)/17,2))-.85*Math.exp(-part*part/13));
+    return [x+flow*Math.sin(a), y+lift+flow*top, z+flow*c, u01(a)+.035*Math.sin(t*2+a), .15+.83*v];
   }
-  // 正中から流れる鬢と顔を縁取る後れ毛。童には眉上の短い房を重ねる。
+  function u01(a){return (a+PI)/(2*PI);}
+  function coiffure(p,high) {
+    return surface(high?180:96,high?42:24,function(u,v){return hairPoint(p,(u-.5)*2*PI,v);});
+  }
+  // 毛束の進行方向と法線から幅方向を求める。根元は内側、毛先は細く独立させる。
   function locks(p,high) {
-    var parts=[], child=p.kid&&p.id!=='ichinomiya', n=high?28:16;
-    function ribbon(side,points,widths,seed) {
-      var curve=new T.CatmullRomCurve3(points.map(function(a){return new T.Vector3(a[0],a[1],a[2]);}));
-      parts.push(surface(high?6:3,n,function(u,v){
-        var t=1-v, pt=curve.getPoint(t), d=widths.length-1, j=Math.min(d-1,Math.floor(t*d));
-        var w=widths[j]+(widths[j+1]-widths[j])*(t*d-j), k=u-.5;
-        return [side*(pt.x+w*k),pt.y,pt.z+1.5*(1-4*k*k)-w*k*.42,seed+.06*u,.47+.47*v];
+    var parts=[],rand=G.S3K.rng(343+Math.round(p.hair*11+p.ey*7)), n=high?24:13;
+    function tuft(points,width,seed,fine) {
+      var curve=new T.CatmullRomCurve3(points.map(function(pt){return new T.Vector3(pt[0],pt[1],pt[2]);}));
+      var last,pt,axis,normal;
+      parts.push(surface(fine?2:high?6:4,fine?12:n,function(u,v){
+        var t=1-v,k=u-.5;
+        if(last!==v){
+          pt=curve.getPoint(t);last=v;
+          normal=new T.Vector3(pt.x*(pt.z>26?.51:.92),Math.max(0,pt.y-25)*.81,pt.z+11).normalize();
+          axis=new T.Vector3().crossVectors(normal,curve.getTangent(t)).normalize();
+        }
+        var w=width*(.07+.93*fade(0,.35,t))*(1-.99*Math.pow(t,fine?2:4.5));
+        var raised=w*(.06+.012*Math.sin(u*28))*(1-4*k*k);
+        var a=pt.clone().addScaledVector(axis,k*w).addScaledVector(normal,raised);
+        return [a.x,a.y,a.z,seed+u*.047,.1+.88*v];
       }));
     }
     [-1,1].forEach(function(sd){
-      var off=p.kid?2:0, cut=p.id==='ichinomiya'?-42:p.baby?-53:p.id==='amagimi'?-91:p.kid?-87:-110;
-      ribbon(sd,[[9,91,42],[43,73,44],[62,43,40],[67,8,31],[66,-17,30],[69,cut*.75,32],[70,cut,35]],
-        [1,13,17,16,15,11,.3],.4);
-      ribbon(sd,[[19,83,43],[46,63,46],[57,35,50],[60+off,9,45],[59+off,-10,46],[54+off,-29,45]],
-        [1,6,6,4,2,.05],.65);
-      if(child){
-        for(var j=0;j<5;j++){
-          var a=(j+.5)/5, end=(p.baby?46:p.id==='murasaki'?38:31)-4*a*a+sd*2*Math.sin(j+1);
-          ribbon(sd,[[4+14*a,95,33],[5+25*a,79,62-6*a],[49*a,55,77-17*a*a],[51*a+sd*2,end,78-19*a*a]],
-            [2,11,13,8+j%3],j*.115);
+      var cut=p.cut, short=p.baby||p.genji||p.id==='ichinomiya';
+      if(!p.infant&&!short){
+        // 後ろへ抜ける大きい流れ。分け目の左右で異なる弧を描く。
+        for(var i=0;i<(high?18:10);i++){
+          var f=i/(high?17:9), a=sd*(.80+f*1.98);
+          var pts=[];
+          for(var j=0;j<=9;j++){
+            var u=j/9,angle=a+sd*(.12*Math.sin(PI*u)-.53*(1-u)*(1-u));
+            var v=1-u*(.78+.21*randSeed(i,sd))-.02*(1-u);
+            var pt=hairPoint(p,angle,v), bump=Math.sin(u*PI)*(1.6+2.6*randSeed(i,1))-1.1;
+            pt[0]+=sd*bump*Math.abs(Math.sin(angle));pt[1]+=bump*Math.max(0,(pt[1]-25)/100);
+            pt[2]+=bump*Math.cos(angle);pts.push(pt);
+          }
+          tuft(pts,13+rand()*8,rand()*.89);
+        }
+        for(var l=0;l<(high?9:4);l++){
+          var end=cut+(rand()-.5)*(short?17:63);
+
+          var lock=[[p.part+sd*8,100,37],[sd*41,78,49],[sd*(55+l*.85),48,49-l*1.7],
+            [sd*(60+l*.87),21,45-l*1.8],[sd*(62+l*.91),9+end*.35,42-l*1.7],
+            [sd*(51+l*2.1+rand()*8),end,39+rand()*10-l*2.5]];
+          tuft(lock,l<3?12:.75+rand()*2.5,rand()*.88,l>=3);
+        }
+      }
+      if(p.kid&&p.id!=='ichinomiya'){
+        var count=p.infant?7:p.baby?9:11;
+        for(var j=0;j<count;j++){
+          var a=(j+.35)/count, shift=p.baby?15:sd*5;
+          var end=p.infant?70+rand()*11:p.baby?45+8*Math.sin(a*4+sd)+rand()*7:
+            (p.id==='murasaki'?34:p.id==='inuki'?42:37)+5*Math.sin(a*4+sd)+rand()*5-11*Math.pow(a,5);
+          var x=sd*a*54;
+          if(!p.baby)shift=sd*(7+5*Math.sin(a*4)) + p.part*.7;
+          tuft([[p.part+sd*8,107,22],[x*.55+p.part*.62,91,51-7*a],[x*.86-shift*.22,70,70-18*a*a],
+            [x,(end+66)*.5,76-22*a*a],[x+shift*(1-a*.56),end+2*Math.sin(j*1.82),78-23*a*a]],
+            p.infant?1.2:p.baby?7:(j%3===1?17:9),rand()*.85,p.infant);
+        }
+      } else if(!short){
+        for(var j=0;j<8;j++){
+          var h=p.hair+2+j*3, w=sd*(1-j*.018);
+          tuft([[p.part,h+5,57-j*2.4],[p.part+sd*18,h+3,66-2.6*j],[w*43,h-9,60-1.5*j],
+            [sd*(58+j*.8),42,51-2*j],[sd*(65+j*1.3),3-j*5,38-2.9*j],
+            [sd*(65+1.6*j),cut*(.51+rand()*.62),34-j*3]],j===0?2:6+rand()*5,rand()*.9);
         }
       }
     });
+    function randSeed(i,side){return .5+.5*Math.sin(i*12.98+side*4.39);}
     var pos=[],uv=[],index=[];
     parts.forEach(function(part){
       var start=pos.length/3;
@@ -259,11 +398,21 @@
     combined.setIndex(index);combined.computeVertexNormals();combined._gjShared=true;
     return combined;
   }
+  // 耳輪の隆起と耳甲介のくぼみを持つ左右の耳。
+  function ear(p,side) {
+    return surface(42,15,function(u,v){
+      var a=u*2*PI,rad=1-v,y=Math.sin(a)*rad, z=Math.cos(a)*rad;
+      var fold=4.2*gauss((rad-.81)/.14,0)+2.3*gauss((rad-.47)/.17,(y-.18)/.75);
+      var bulge=8.5*fade(1,.73,rad)+fold-2*gauss(z/.35,y/.5);
+      var x=p.w-6+bulge-z*2+y*1.2;
+      return [side*x,y*p.f[12]+4, -2+z*(10+2*y)-y*4,.5+.14*side,.058-.032*rad];
+    });
+  }
   function build(look,q) {
     var p=profile(look), key=p.id+'|'+(look.variant||0), high=q==='high';
     var data=cache[key];
     if(!data) data=cache[key]={ base:paint(p), eyes:expressions(p), lips:lips(p), neck:neck(p) };
-    if(!data[q]) data[q]={skin:face(p,high),hair:coiffure(p,high),locks:locks(p,high)};
+    if(!data[q]) data[q]={skin:face(p,high),hair:p.monk?null:coiffure(p,high),locks:p.monk?null:locks(p,high)};
     var group=new T.Group(), jaw={value:0}, blink={value:0};
     var mat=new T.MeshStandardMaterial({map:data.base,roughness:.77,side:T.DoubleSide});
     mat.onBeforeCompile=function(sh){
@@ -278,13 +427,24 @@
         'vec4 lips=texture2D(lipPaint,vec2(.5+xy.x/64.,1.-(floor(jaw*7.+.5)+.5-m*6./128.)/8.));\n'+
         'if(abs(e)<14. && abs(xy.x)<60.) diffuseColor.rgb=mix(diffuseColor.rgb,pow(eyes.rgb,vec3(1.48)),eyes.a);\n'+
         'if(abs(m)<9. && abs(xy.x)<26.) diffuseColor.rgb=mix(diffuseColor.rgb,pow(lips.rgb,vec3(1.32)),lips.a);');
-      sh.fragmentShader=sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(0.22,0.17,0.16);');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectDiffuse*=0.76+0.22*normal.z; reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(0.19,0.15,0.13)*max(0.,dot(normal,normalize(vec3(-0.7,0.52,0.65))));');
     };
     mat.customProgramCacheKey=function(){return 'heian-portrait';};
     if(!cache.hair) { cache.hair=new T.MeshStandardMaterial({map:silk(),roughness:.56,side:T.DoubleSide,emissive:0x010101});cache.hair._gjShared=true; }
+    if(!cache.locks) {
+      cache.locks=cache.hair.clone();cache.locks.roughness=.45;cache.locks._gjShared=true;
+      cache.down=cache.hair.clone();cache.down.transparent=true;cache.down.opacity=.42;cache.down._gjShared=true;
+    }
     function add(g,m){var a=new T.Mesh(g,m);a.castShadow=true;group.add(a);return a;}
-    var skin=add(data[q].skin,mat);add(data.neck,mat);add(data[q].hair,cache.hair);
-    add(data[q].locks,cache.hair);
+    var skin=add(data[q].skin,mat);add(data.neck,mat);
+    {
+      if(!data.ears)data.ears=[ear(p,-1),ear(p,1)];
+      data.ears.forEach(function(e){add(e,mat);});
+    }
+    if(!p.monk) {
+      add(data[q].hair,cache.hair);
+      add(data[q].locks,p.infant?cache.down:cache.locks);
+    }
     return {g:group,skin:skin,mats:[mat],jaw:jaw,blink:blink,lids:[]};
   }
   G.buildPortrait=build;

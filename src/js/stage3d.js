@@ -385,7 +385,7 @@
     cam.position.set(c.t.x + c.dist * Math.sin(c.az) * ce, c.t.y + c.dist * Math.sin(c.el), c.t.z + c.dist * Math.cos(c.az) * ce);
     cam.lookAt(c.t);
     if (S.fill) {
-      S.fill.position.copy(cam.position); S.fill.position.y += 0.3; S.fill.target.position.copy(c.t);
+      S.fill.position.copy(cam.position); S.fill.position.x -= .56*c.dist*Math.cos(c.az); S.fill.position.z += .56*c.dist*Math.sin(c.az); S.fill.position.y += .42*c.dist; S.fill.target.position.copy(c.t);
       var want = (S.focusFig ? 1 : 0.35) * S.fillK * (K.HQ ? 1 : 0.8); S.fill.intensity += (want - S.fill.intensity) * k;
     }
   }

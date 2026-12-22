@@ -78,6 +78,17 @@
     sph: function (w, h) { w = w || 12; h = h || 9; return geo('sph' + w + '_' + h, function () { return new T.SphereGeometry(1, w, h); }); },
     ico: function (d) { d = d || 0; return geo('ico' + d, function () { return new T.IcosahedronGeometry(1, d); }); },
     plane: function () { return geo('plane', function () { var g = new T.PlaneGeometry(1, 1); g.rotateX(-PI / 2); return g; }); },
+    foliage: function () {
+      return geo('foliage', function () {
+        var g = new T.PlaneGeometry(1, 1, 4, 4), p = g.attributes.position;
+        for (var i = 0; i < p.count; i++) {
+          var x = p.getX(i), y = p.getY(i);
+          p.setZ(i, .095 - .62 * x * x - .46 * y * y + .04 * Math.sin(i * 7));
+        }
+        g.computeVertexNormals();
+        return g;
+      });
+    },
     vplane: function () { return geo('vplane', function () { return new T.PlaneGeometry(1, 1); }); },
     disc: function () { return geo('disc', function () { var g = new T.CircleGeometry(1, 20); g.rotateX(-PI / 2); return g; }); }
   };
@@ -277,6 +288,33 @@
     return (TEX[name] = t);
   }
   K.tex = {
+    /* 枝先の小枝と葉群。切り抜きにして離れた枝の間に空を残す。 */
+    foliage: function (kind) {
+      return tex('foliage_' + kind, 256, 256, function (g) {
+        var r = K.rng(297), bloom = kind === 'flower', pine = kind === 'pine';
+        for (var j = 0; j < 25; j++) {
+          var a = j * 2.4, d = Math.sqrt(r()) * 90;
+          var x = 128 + Math.cos(a) * d, y = 123 + Math.sin(a) * d * .89;
+          g.strokeStyle = '#836c5c'; g.lineWidth = .85;
+          g.beginPath(); g.moveTo(128 + (x - 128) * .44, 141 + (y - 141) * .44); g.quadraticCurveTo(x, 150, x, y); g.stroke();
+          for (var i = 0; i < 28; i++) {
+            var u = x + (r() - .5) * 45, v = y + (r() - .5) * 47;
+            var t = Math.floor(155 + 90 * r() + (128 - v) * .16);
+            g.fillStyle = 'rgb(' + t + ',' + t + ',' + t + ')';
+            g.beginPath();
+            if (bloom) {
+              for (var k = 0; k < 5; k++) {
+                var p = k * 2 * PI / 5;
+                g.moveTo(u, v); g.ellipse(u + 3 * Math.cos(p), v + 3 * Math.sin(p), 4, 2.6, p, 0, PI * 2);
+              }
+              g.fill(); g.fillStyle = '#c39370'; g.fillRect(u - 1, v - 1, 2, 2);
+            } else {
+              g.ellipse(u, v, pine ? 12 : 9, pine ? 1.7 : 4, a + r() * 2, 0, PI * 2); g.fill();
+            }
+          }
+        }
+      }, false);
+    },
     /* 板敷：幅広の板と、流れる木目・節。板ごとに色を変え、継ぎ目に影 */
     ita: function () {
       return tex('ita', 512, 512, function (g, w, h) {
@@ -285,12 +323,16 @@
         for (y = 0; y < h; y++) {
           var p2 = Math.floor(y / (h / P)), ly = y - p2 * h / P, seam = ly < 2 || ly > h / P - 2;
           for (x = 0; x < w; x++) {
-            var q = ph[p2], n = Math.sin(x * 0.006 + q) * 9 + Math.sin(x * 0.021 + q * 2) * 3 + Math.sin(x * 0.0017 + q) * 14;
-            var gr = Math.sin((ly + n) * 0.42 + Math.sin(x * 0.011 + q) * 2.2), gr2 = Math.sin((ly * 3.1 + n * 2) * 0.5);
+            var q = ph[p2], u = 2 * PI * x / w, n = Math.sin(u + q) * 5 + Math.sin(2 * u + q * 2) * 2 + Math.sin(5 * u + ly * .035) * .6;
+            /* 板の左右を周期的につなぎ、節の周囲だけ木目を押し広げる。 */
+            var dx = Math.sin((u - q) * .5) * w / PI, dy = ly - (44 + 36 * Math.sin(q));
+            var d2 = dx * dx / 680 + dy * dy / 100;
+            var grain = ly + n + dy * 1.55 / (1 + d2);
+            var gr = Math.sin(grain * .49 + Math.sin(grain * .18 + q) * 1.6), gr2 = Math.sin(grain * 1.63 + n * .2);
             var k = 0.5 + 0.5 * gr; k = k * k * k * 0.55 + (0.5 + 0.5 * gr2) * 0.1;
-            var kn = Math.exp(-(Math.pow((x - (q * 37 % w)), 2) / 300 + Math.pow(ly - 64, 2) / 120));
-            var t = tone[p2], R = (184 - 64 * k - 60 * kn) * t, G = (140 - 52 * k - 50 * kn) * t, B = (96 - 38 * k - 36 * kn) * t;
-            if (seam) { R *= 0.45; G *= 0.42; B *= 0.4; }
+            var kn = Math.exp(-d2 * 3) * .65 + (r() - .5) * .11;
+            var t = tone[p2], R = (182 - 46 * k - 60 * kn) * t, G = (139 - 39 * k - 50 * kn) * t, B = (97 - 30 * k - 36 * kn) * t;
+            if (seam) { R *= .63; G *= .59; B *= .56; }
             var i = (y * w + x) * 4; d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = 255;
           }
         }
@@ -302,8 +344,8 @@
       return tex('hashira', 128, 256, function (g, w, h) {
         var im = g.createImageData(w, h), d = im.data, x, y;
         for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
-          var n = Math.sin(y * 0.03) * 4 + Math.sin(y * 0.11 + x * 0.05) * 1.5, k = 0.5 + 0.5 * Math.sin((x + n) * 0.9 + Math.sin(x * 0.23) * 2);
-          k = k * k; var i = (y * w + x) * 4;
+          var n = Math.sin(y * 2 * PI / h) * 2 + Math.sin(y * 6 * PI / h + x * 0.05) * .6, k = 0.5 + 0.5 * Math.sin((x + n) * 0.9 + Math.sin(x * 0.23) * 2);
+          k = k * k * .67 + .16 * (1 + Math.sin(x * .19 + n * .3)); var i = (y * w + x) * 4;
           d[i] = 128 - 40 * k; d[i + 1] = 92 - 30 * k; d[i + 2] = 62 - 22 * k; d[i + 3] = 255;
         }
         g.putImageData(im, 0, 0);
@@ -409,7 +451,12 @@
         g.strokeStyle = 'rgba(90,70,60,.16)'; g.lineWidth = 2;
         for (var i = 0; i < 9; i++) { var y = 14 + i * 27; g.beginPath(); g.moveTo(4, y); g.bezierCurveTo(18, y - 10, 30, y + 12, 44, y - 2); g.bezierCurveTo(52, y - 8, 58, y + 4, 62, y); g.stroke(); }
         g.fillStyle = 'rgba(255,255,255,.12)'; for (i = 0; i < 64; i += 2) g.fillRect(i, 0, 1, h);
-        g.fillStyle = suji; g.fillRect(28, 0, 8, h);
+        /* 細い野筋と、布のひだの陰影。 */
+        var folds = g.createLinearGradient(0, 0, w, 0);
+        ['#45284433', '#ffffff28', '#45284415', '#ffffff24', '#45284424'].forEach(function (c, j) { folds.addColorStop(j / 4, c); });
+        g.fillStyle = folds; g.fillRect(0, 0, w, h);
+        g.fillStyle = suji; g.fillRect(30, 0, 4, h);
+        g.fillStyle = '#fff1bd88'; g.fillRect(31, 0, 1, h);
         g.fillStyle = 'rgba(60,40,30,.3)'; g.fillRect(0, 0, 1, h); g.fillRect(w - 1, 0, 1, h);
       }, false);
     },

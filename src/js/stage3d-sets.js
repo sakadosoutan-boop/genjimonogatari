@@ -143,24 +143,44 @@
   function tree(g, env, kind, x, y, z, s, seed) {
     var r = K.rng(seed || (x * 31 + z * 17 + 7)), t = K.grp(g, x, y, z), c = (LEAF[kind] || LEAF.sakura)[env.season], snow = env.season === 'winter';
     s = s || 1;
-    var H = (kind === 'matsu' ? 2.6 : 3.0) * s, tr = K.cy(t, 0.16 * s, H, M().miki, 0, 0, 0, 6); tr.rotation.z = (r() - 0.5) * 0.16;
+    var pine = kind === 'matsu', H = (pine ? 2.6 : 3) * s;
     var can = K.grp(t, 0, 0, 0); can.userData.dyn = true;
-    var nb = env.low ? 4 : 6, i;
-    for (i = 0; i < nb; i++) {
-      var a = i / nb * PI * 2 + r(), len = (1.1 + r() * 0.9) * s, up = H * (0.62 + r() * 0.34), bx = Math.cos(a) * len, bz = Math.sin(a) * len;
-      var br = K.bx(can, len * 1.05, 0.07 * s, 0.07 * s, M().miki, bx / 2, up + 0.1 * s, bz / 2); br.rotation.set(0, -a, 0.35);
-      var by = up + len * 0.38;
-      if (c) {
-        var m = new T.Mesh(K.G.ico(1), K.mat(c[i % 2])); m.castShadow = true;
-        if (kind === 'matsu') m.scale.set(1.0 * s, 0.32 * s, 0.9 * s); else m.scale.set((0.85 + r() * 0.4) * s, (0.55 + r() * 0.25) * s, (0.8 + r() * 0.4) * s);
-        m.position.set(bx, by, bz); can.add(m);
-        if (kind === 'kiri' && env.season === 'summer') {          // 桐の花：初夏、枝先に紫の花房が立つ
-          for (var j = 0; j < 3; j++) { var f = new T.Mesh(K.G.cone(6), K.mat(j % 2 ? WA.kiri : '#b9a2d6')); f.scale.set(0.16 * s, 0.5 * s, 0.16 * s); f.position.set(bx + (r() - 0.5) * 0.9 * s, by + 0.62 * s, bz + (r() - 0.5) * 0.9 * s); can.add(f); }
-        }
-      }
-      if (snow) { var sn = new T.Mesh(K.G.ico(0), M().yuki); sn.scale.set(0.5 * s, 0.14 * s, 0.4 * s); sn.position.set(bx * 0.9, by + (c ? 0.3 * s : -0.1), bz * 0.9); can.add(sn); }
+    var bark = M().miki, up = new T.Vector3(0, 1, 0), V = T.Vector3;
+    var map = K.tex.foliage(pine ? 'pine' : env.season === 'spring' && /^(sakura|ume|nashi)$/.test(kind) ? 'flower' : 'leaf');
+    function limb(from, to, radius) {
+      var dir = to.clone().sub(from);
+      var branch = new T.Mesh(new T.CylinderGeometry(radius * .56, radius, dir.length() + .02, 6), bark);
+      branch.position.copy(from).lerp(to, .5); branch.quaternion.setFromUnitVectors(up, dir.normalize());
+      branch.castShadow = true; can.add(branch);
     }
-    if (c && kind !== 'matsu') { var top = new T.Mesh(K.G.ico(1), K.mat(c[1])); top.scale.set(1.1 * s, 0.8 * s, 1.1 * s); top.position.set(0, H + 0.5 * s, 0); top.castShadow = true; can.add(top); }
+    function spray(at, tint, size, texture) {
+      var mat = K.mat(tint, { map: texture || map, side: T.DoubleSide, alphaTest: .38, rough: .95 });
+      var phase = r() * PI;
+      for (var k = 0; k < (env.low ? 2 : 3); k++) {
+        var leaf = new T.Mesh(K.G.foliage(), mat);
+        leaf.position.copy(at); leaf.rotation.set(k === 2 ? -1.16 : -.2 - .55 * r(), phase + k * PI / 2, .35 * (r() - .5), 'YXZ');
+        leaf.scale.set(size, size * (pine ? .48 : .83), 1);
+        leaf.castShadow = k === 0; can.add(leaf);
+      }
+    }
+    var base = new V(), fork = new V((r() - .5) * s * .54, H * .54, .08 * s), tip = new V(.08 * s, H, -.1 * s);
+    limb(base, fork, .18 * s); limb(fork, tip, .11 * s);
+    var nb = env.low ? 5 : 8;
+    for (var i = 0; i < nb; i++) {
+      var a = i * 2.4 + r() * .4, len = (1.85 - i / nb + r() * .43) * s;
+      var start = fork.clone().lerp(tip, i / nb);
+      var elbow = start.clone().add(new V(Math.cos(a) * len * .58, len * .3, Math.sin(a) * len * .58));
+      limb(start, elbow, .076 * s);
+      for (var j = -1; j <= 1; j++) {
+        var angle = a + j * .88;
+        var end = elbow.clone().add(new V(Math.cos(angle) * len * .5, (.18 + r() * .5) * s, Math.sin(angle) * len * .5));
+        limb(elbow, end, .037 * s);
+        if (c) spray(end, c[(i + j + 1) % 2], (1.12 + r() * .54) * s);
+        if (snow) spray(end.clone().add(new V(0, .08 * s, 0)), '#f8fbff', s * .62, K.tex.foliage('pine'));
+        if (kind === 'kiri' && env.season === 'summer') spray(end.clone().add(new V(0, .45 * s, 0)), WA.kiri, .47 * s, K.tex.foliage('flower'));
+      }
+    }
+    if (c) spray(tip, c[1], 1.8 * s);
     K.bake(can);
     env.sway.push({ o: can, ax: 'z', amp: 0.006, ph: x + z * 0.7, piv: 1 });
     return t;
@@ -180,8 +200,18 @@
     cols = cols || (env.season === 'autumn' ? ['#b59a62', '#a3a060', '#c9b072'] : env.season === 'winter' ? ['#b8b29a', '#c9c4b0'] : ['#7d9a5a', '#8fa868', '#6f8f5a']);
     if (env.low) n = Math.ceil(n * 0.45);
     for (i = 0; i < n; i++) {
-      var m = new T.Mesh(K.G.cone(5), K.mat(cols[i % cols.length])), h = (tall || 0.5) * (0.6 + r() * 0.8);
-      m.scale.set(0.12 + r() * 0.12, h, 0.12 + r() * 0.12); m.position.set(K.lerp(x0, x1, r()), y + h / 2, K.lerp(z0, z1, r())); m.rotation.z = (r() - 0.5) * 0.5; g.add(m);
+      var h = (tall || .5) * (.6 + r() * .8), x = K.lerp(x0, x1, r()), z = K.lerp(z0, z1, r());
+      for (var j = 0; j < (env.low ? 4 : 8); j++) {
+        var a = j * 2.4 + r(), dx = Math.cos(a), dz = Math.sin(a), bend = .12 + r() * .48;
+        var blade = K.surf(1, 4, function (u, v, o) {
+          var width = (u - .5) * (.034 + h * .043) * (1 - v * v);
+          var reach = .025 + bend * h * v * v;
+          o[0] = x + dx * reach - dz * width;
+          o[1] = y + h * v * (1 - bend * v * .85);
+          o[2] = z + dz * reach + dx * width;
+        });
+        g.add(new T.Mesh(blade, K.mat(cols[(i + j) % cols.length], { side: T.DoubleSide })));
+      }
     }
   }
   function rock(g, x, y, z, s) { var m = new T.Mesh(K.G.ico(0), M().iwa); m.scale.set(s, s * 0.6, s * 0.8); m.position.set(x, y + s * 0.25, z); m.rotation.y = x; m.castShadow = true; g.add(m); }
@@ -191,12 +221,63 @@
   }
 
   /* ---------- 殿（寝殿造りの一室）の骨組み ---------- */
+  /* 縁の下から白砂、苔へ。庭の陰を頂点に焼き、影を省く端末でも床を浮かせない。 */
+  function courtyard(g, env, x0, x1, z0, z1, base) {
+    var sand = K.col(groundCol(env, base)), moss = K.col(env.season === 'winter' ? '#b0c0ca' : env.season === 'autumn' ? '#ab924d' : base ? '#788049' : '#879657');
+    var w = x1 - x0, d = z1 - z0, n = env.low ? 48 : 84;
+    var grid = K.surf(n, n, function (u, v, o) {
+      o[1] = -FH;
+      // 庭の近くに頂点を寄せる
+      function axis(t, span) { return t * (span + 13 + (77 - span) * Math.pow(2 * t, 8)); }
+      o[0] = (x0 + x1) / 2 + axis(u - 0.5, w);
+      o[2] = (z0 + z1) / 2 + axis(v - 0.5, d);
+    });
+    var b = new K.Builder();
+    b.add(grid, function (v, out) {
+      var x = v.x, z = v.z, dist = Math.max(x0 - x, x - x1, z0 - z, z - z1, 0);
+      var wave = 0.28 * Math.sin(x * 1.2 + z) + 0.16 * Math.cos(2 * z - x * 0.6) + 0.08 * Math.sin(x * 4 - z * 3);
+      var t = K.clamp(dist * 0.32 + wave - (base ? 0.15 : 0.44), 0, 1);
+      return out.copy(sand).lerp(moss, t).multiplyScalar(0.95 + wave * 0.13 - 0.61 * Math.exp(-dist * 2.7));
+    });
+    grid.dispose();
+    var yard = new T.Mesh(b.build(), K.mat('#ffffff', { vc: true }));
+    yard.receiveShadow = true; yard.userData.dyn = true; g.add(yard);
+    // 束・礎石と縁の下の横木
+    var m = M();
+    function supports(x, z, dx, dz) {
+      var count = Math.ceil(Math.hypot(dx, dz) / KEN);
+      beam(g, x, z, x + dx, z + dz, -0.255, 0.12, m.nageshi);
+      for (var i = 0; i <= count; i++) {
+        var px = x + i / count * dx, pz = z + i / count * dz;
+        K.bx(g, 0.14, 0.48, 0.14, m.hashira, px, -0.41, pz);
+        K.bx(g, 0.31, 0.13, 0.31, m.iwa, px, -FH + 0.065, pz);
+      }
+    }
+    supports(x0 + 0.12, z1 - 0.12, w - 0.24, 0);
+    supports(x0 + 0.12, z0, 0, d - 0.3);
+    supports(x1 - 0.12, z0, 0, d - 0.3);
+  }
+
+  /* 屋敷の端を築地塀で閉じ、庭の奥にもう一層の木立を置く。 */
+  function rearGarden(g, env, z, kind, seed) {
+    var m = M(), r = K.rng(seed);
+    K.bx(g, 34, 1.35, 0.38, m.kabe, -1, -FH + 0.675, z);
+    K.bx(g, 34, 0.18, 0.5, m.iwa, -1, -FH + 0.09, z);
+    K.bx(g, 34.3, 0.14, 0.86, m.nageshi, -1, -FH + 1.42, z);
+    K.bx(g, 34.3, 0.13, 0.26, m.wood, -1, -FH + 1.53, z);
+    for (var i = 0; i < 5; i++) {
+      var x = -12 + i * 5.25 + r();
+      tree(g, env, i % 2 ? 'matsu' : kind, x, -FH, z + 1.6 + r(), 0.6 + 0.28 * r(), seed + i);
+      rock(g, x - 1.1, -FH, z + 1.7, 0.41 + r() * 0.38);
+      grass(g, env, x - 2, z + 1, x + 1, z + 2.5, -FH, 12, 0.44);
+    }
+  }
   function den(env, o) {
     o = o || {};
     var g = new T.Group(), m = M(), bx = o.bx || 4, W = bx * KEN, x0 = -W / 2, x1 = W / 2, z0 = -2 * KEN, lx = x0 - KEN, sx = lx - 1.3, fz = KEN, sz = KEN + 1.3, rx = x1 + 1.4, i;
     var fm = o.old ? m.itaD : m.ita;
     /* 地面と床下 */
-    K.pl(g, 90, 90, K.mat(groundCol(env, o.ground)), -4, -FH, 0);
+    courtyard(g, env, sx, rx, z0, sz, o.ground);
     K.bx(g, rx - sx - 0.5, FH - 0.2, sz - z0 - 0.4, m.shita, (rx + sx) / 2, -FH / 2 - 0.1, (sz + z0) / 2, 0, false);
     /* 床：母屋・廂（同じ高さ）と、一段低い簀子 */
     slab(g, lx, z0, rx, fz, 0, 0.16); floorTop(g, lx, z0, rx, fz, 0, fm);
@@ -242,7 +323,7 @@
       sunoko: [sx + 0.7, -0.9, PI / 2, -0.1], niwa: [sx - 2.8, 0.8, PI / 2, -FH], misu: [x0 - 1.1, -1.5 * KEN, PI / 2 + 0.2], to: [rx - 0.5, 1.15, -PI / 2]
     };
     return { g: g, slots: slots, x0: x0, x1: x1, z0: z0, lx: lx, sx: sx, fz: fz, sz: sz, rx: rx,
-      cam: { t: [-1.0, 0.5, -0.9], az: 0.42, el: 0.7, rh: 7.3, rv: 4.3 }, figScale: 1.22, focusDist: 5.6, shadowR: 11, amb: { x: sx - 4, z: 0, r: 7, y: 6 } };
+      cam: { t: [-1.0, 0.5, -0.9], az: 0.42, el: 0.7, rh: 8.35, rv: 5.05 }, figScale: 1.22, focusDist: 5.6, shadowR: 11, amb: { x: sx - 4, z: 0, r: 7, y: 6 } };
   }
   function finish(d, env) { K.bake(d.g); d.sway = env.sway; d.lamps = env.lamps; d.drift = env.drift; return d; }
   function sl(d, name, x, z, ry, y) { d.slots[name] = [x, z, ry || 0, y || 0]; }
@@ -256,6 +337,7 @@
     byobu(g, 2.4, -3.9, 0, 4);
     toudai(g, env, 1.5, -2.6);
     K.bx(g, 0.5, 0.3, 0.32, M().kuro, -0.9, 0.15, -3.5); K.bx(g, 0.3, 0.03, 0.2, K.mat('#efe6d0'), -0.9, 0.32, -3.5);   // 文箱
+    rearGarden(g, env, -9.1, 'kiri', 81);
     /* 壺庭：白砂に桐の木と前栽、遣水 */
     tree(g, env, 'kiri', d.sx - 4.6, -FH, -1.6, 1.25, 3); tree(g, env, 'kiri', d.sx - 7.4, -FH, 2.6, 0.9, 9);
     grass(g, env, d.sx - 6, 2.5, d.sx - 1.5, 5, -FH, 16, 0.45);
@@ -279,6 +361,12 @@
     tatami(g, -1.9, -1.0, 1.25, 'kourai'); tatami(g, 2.6, -1.1, -1.3, 'kourai'); tatami(g, 0.4, 1.1, 0, 'kourai');
     kicho(g, env, 3.6, -3.0, -0.5, 'beni'); byobu(g, 2.2, -4.0, 0, 4, 1.6);
     toudai(g, env, 1.7, -2.5); toudai(g, env, -0.9, -2.5);
+    rearGarden(g, env, -10, 'matsu', 87);
+    bamboo(g, env, 4.8, -FH, -6.8, 7);
+    for (var i = 0; i < 4; i++) {
+      var x = cx + (i % 2 ? 0.95 : -0.95), z = cz + (i < 2 ? -0.8 : 0.8);
+      K.cy(g, 0.06, 0.09, m.kin, x, 1.94, z, 8);
+    }
     /* 東庭の呉竹・河竹 */
     bamboo(g, env, d.sx - 3, -FH, -2.2, 8); bamboo(g, env, d.sx - 5.5, -FH, 2.4, 6);
     tree(g, env, 'matsu', d.sx - 8, -FH, -3.5, 1.1, 5);
@@ -293,6 +381,10 @@
     byobu(g, 0.4, -4.05, 0, 6, 1.7);
     toudai(g, env, 1.6, -2.5);
     K.bx(g, 0.9, 0.5, 0.4, M().kuro, -3.6, 0.25, -3.8); K.bx(g, 0.92, 0.03, 0.42, M().kin, -3.6, 0.5, -3.8);      // 二階厨子
+    rearGarden(g, env, -8.9, 'momiji', 111);
+    beam(g, d.lx, d.z0 + 0.09, d.x1, d.z0 + 0.09, PH - 0.18, 0.105, M().shu);
+    for (var i = -1; i <= 4; i++) K.bx(g, 0.18, 0.18, 0.04, M().kin, d.x0 + i * KEN, PH - 0.18, d.z0 + 0.15);
+    d.cam.az = 0.28;
     tree(g, env, 'momiji', d.sx - 4.2, -FH, -1.8, 1.1, 21); tree(g, env, 'matsu', d.sx - 6.8, -FH, 2.8, 1.0, 22);
     rock(g, d.sx - 2.4, -FH, 2.8, 0.55);
     return finish(d, env);
@@ -304,6 +396,10 @@
     tatami(g, 0.3, -0.95, 0, 'kourai');
     kicho(g, env, -1.35, -3.55, 0.3, 'nibi'); kicho(g, env, 3.4, -2.4, -0.9, 'nibi');   /* 左の几帳は kamiL（母の座）にかからないよう奥へ */
     toudai(g, env, 1.6, -2.5);
+    d.cam.az = 0.56;
+    tree(g, env, 'momiji', 3.6, -FH, -7.5, 1.12, 48);
+    grass(g, env, -9, -8, 7, -4.8, -FH, 115, 0.9);
+    rock(g, 2.5, -FH, -5.9, 0.8);
     /* 草も高くなり、野分にいとど荒れたる庭。倒れた透垣 */
     var sx = d.sx;
     grass(g, env, sx - 9, -4, sx - 0.6, 6, -FH, 110, 0.95);
@@ -342,6 +438,16 @@
     var gy = -FH, r = K.rng(61);
     tree(g, env, 'sakura', d.sx - 3.5, gy, -2.5, 1.2, 62); tree(g, env, 'sakura', 7.6, gy, 4.6, 1.0, 63); if (!opt.kaimami) tree(g, env, 'sakura', -9.5, gy, 5.2, 0.9, 64);
     grass(g, env, -9, 4, 9, FENCE_Z - 0.4, gy, 46, 0.4); rock(g, 2.6, gy, 5.6, 0.45); rock(g, -1.8, gy, 6.4, 0.32);
+    // 垣の中央は視線を遮らず、両端の足元を濃くする。
+    [-1, 1].forEach(function (side) {
+      for (var i = 0; i < 5; i++) {
+        var x = (4.1 + r() * 3.5) * side, z = 4.5 + r() * 3.1;
+        rock(g, x, gy, z, 0.16 + r() * 0.35);
+        grass(g, env, x - 0.65, z - 0.4, x + 0.65, z + 0.4, gy, 10, 0.54);
+      }
+    });
+    tree(g, env, 'matsu', 1.9, gy, -7.6, 1.2, 69);
+    tree(g, env, 'sakura', -5.3, gy, -8.6, 1.1, 70);
     FENCE.forEach(function (f) {
       var x, top = f[2] ? 1.95 : 0.95, n = 0;
       for (x = f[0]; x < f[1]; x += f[2] ? 0.075 : 0.13) {
@@ -382,13 +488,25 @@
   }
   function watadono(env) {
     var g = new T.Group(), L = 22, wd = 3.0, n = 10, i, bl = L / n, kinds = ['to', 'misu', 'shitomi', 'misu', 'to', 'misu', 'open', 'to', 'misu', 'shitomi'];
-    K.pl(g, 90, 90, K.mat(groundCol(env)), 0, -FH, 0);
+    courtyard(g, env, -6.5, 6.5, 3 - L, 3);
     K.bx(g, wd - 0.3, FH - 0.2, L, M().shita, 0, -FH / 2 - 0.1, -L / 2 + 3, 0, false);
     for (i = 0; i < n; i++) corridorBay(g, env, 0, 3 - (i + 0.5) * bl, 0, -1, bl, wd, kinds[i], kinds[(i * 3 + 4) % n], i);
     /* 両側の局（つぼね）の床と、のぞく几帳 */
     [-1, 1].forEach(function (s) {
       K.bx(g, 5, 0.16, L, M().slab, s * (wd / 2 + 2.5), -0.09, -L / 2 + 3); floorTop(g, s * (wd / 2 + 2.5) - 2.5, -L + 3, s * (wd / 2 + 2.5) + 2.5, 3, 0);
-      for (i = 0; i < 4; i++) { kicho(g, env, s * (wd / 2 + 1.6), 1 - i * 5.2, s * PI / 2 + 0.3, ['beni', 'fuyu', 'ao', 'beni'][i]); tatami(g, s * (wd / 2 + 2.9), -1 - i * 5.2, 0.2 * s, 'kourai'); }
+      kouran(g, 6.43 * s, 3, 6.43 * s, 3 - L, 0);
+      for (i = 0; i < 4; i++) {
+        var z = 1 - i * 5.2 - (s > 0 ? 0.85 : 0);
+        if ((s > 0 ? 2 : 0) === i) byobu(g, 4.6 * s, z, 0.2 * s, 4, 1.4);
+        else kicho(g, env, s * (3.1 + i * 0.19), z, s * PI / 2 + 0.3, ['beni', 'fuyu', 'ao', 'beni'][i]);
+        tatami(g, s * 4.4, z - 1.75, i % 2 ? PI / 2 : 0.2 * s, 'kourai');
+        if ((i === 1 || i === 3) && s < 0) toudai(g, env, s * 5.75, z - 1);
+        beam(g, 1.5 * s, z + 1, 6.45 * s, z + 1, 0.03, 0.06, M().wood);
+        rock(g, s * 8.2, -FH, z - 2, 0.55);
+        grass(g, env, s * 7.5, z - 3.5, s * 9.3, z, -FH, 24, 0.52);
+      }
+      tree(g, env, s > 0 ? 'kiri' : 'matsu', s * 9.6, -FH, s > 0 ? -1 : -15, 1.32, 75 + s);
+      tree(g, env, 'momiji', s * 11, -FH, s > 0 ? -6 : -10, 0.87, 77 + s);
     });
     tree(g, env, 'matsu', -8.6, -FH, -6, 1, 71); tree(g, env, 'momiji', 8.8, -FH, -12, 1, 72);
     kinun(g, -10, 1.2, -4, 9, 5); kinun(g, 10.5, 1.6, -9, 9, 5); kinun(g, 0, 2.6, -L - 0.5, 13, 5); kinun(g, -7, 0.6, 6, 9, 3.5); kinun(g, 8, 0.6, 5.5, 8, 3.5);
@@ -442,11 +560,26 @@
       dir: function (s, w) { var a = raw(s - (w || 1.6)), b = raw(s + (w || 1.6)), dx = a.dx + b.dx, dz = a.dz + b.dz, l = Math.sqrt(dx * dx + dz * dz) || 1; return [dx / l, dz / l]; } };
   }
   S.pathOf = pathOf;
+  /* 遠景の樹冠。枝先に交差させた葉群を置き、上空からも見えるようにする。 */
+  function distantCrown(g, x, y, z, sc, c, pine, bloom) {
+    var map = K.tex.foliage(pine ? 'pine' : bloom ? 'flower' : 'leaf');
+    for (var j = 0; j < 5; j++) {
+      var a = j * 2.4 + x, d = j === 4 ? 0 : .52 * sc, w = (pine ? 1.68 : 2.14) * sc;
+      var mat = K.mat(c[j % 2], { map: map, side: T.DoubleSide, alphaTest: .34 });
+      for (var k = 0; k < 2; k++) {
+        var m = new T.Mesh(K.G.foliage(), mat);
+        m.scale.set(w, w * (pine ? .58 : .82), 1);
+        m.position.set(x + d * Math.cos(a), y + sc * (1.62 + .21 * j), z + d * Math.sin(a));
+        m.rotation.set(k ? -1.15 : -.15, a + k * 1.57, 0, 'YXZ');
+        m.castShadow = !k; g.add(m);
+      }
+    }
+  }
   function miniTree(g, env, kind, x, z) {
     var c = kind === 'fuji' ? (env.season === 'summer' || env.season === 'spring' ? [WA.fuji, '#b9a2d6'] : LEAF.kiri[env.season]) : (LEAF[kind] || LEAF.sakura)[env.season];
     K.cy(g, 0.14, 1.5, M().miki, x, 0, z, 5);
     if (kind === 'kiri' && env.season === 'summer') c = [WA.kiri, '#8fae7e'];
-    if (c) [0, 1, 2].forEach(function (i) { var m = new T.Mesh(K.G.ico(0), K.mat(c[i % 2])); m.scale.set(0.9, 0.6, 0.9); m.position.set(x + Math.cos(i * 2.1) * 0.6, 1.7 + (i % 2) * 0.4, z + Math.sin(i * 2.1) * 0.6); m.castShadow = true; g.add(m); });
+    if (c) distantCrown(g, x, 0, z, .93, c, kind === 'matsu', kind === 'fuji' || (env.season === 'spring' && kind === 'sakura'));
     else { var s = new T.Mesh(K.G.ico(0), M().yuki); s.scale.set(0.7, 0.2, 0.7); s.position.set(x, 1.6, z); g.add(s); }
   }
   function hallMass(g, env, h) {
@@ -457,11 +590,29 @@
     var rf = new T.Mesh(K.roof(h.w + 1.0, h.d + 1.0, 2.1), env.season === 'winter' ? K.mat('#e9edf0') : m.hiwada); rf.position.set(h.x, fy + 1.5, h.z); rf.castShadow = true; rf.receiveShadow = true; g.add(rf);
     K.bx(g, h.w + 1.0, 0.1, h.d + 1.0, m.nageshi, h.x, fy + 1.47, h.z);
     var long = h.w >= h.d, rl = Math.max(0.4, (long ? h.w : h.d) / 2 - (long ? h.d : h.w) / 2 * 0.8 + 0.5) * 2;
+    // 隅棟と棟端
+    [-1, 1].forEach(function (side) {
+      var x = h.x + (long ? side * (rl / 2 - 0.4) : 0), z = h.z + (long ? 0 : side * (rl / 2 - 0.4));
+      K.bx(g, 0.34, 0.25, 0.34, h.key ? m.kin : m.wood, x, fy + 3.69, z);
+      [-1, 1].forEach(function (dir) {
+        var endX = h.x + (long ? side : dir) * (h.w + 1) / 2, endZ = h.z + (long ? dir : side) * (h.d + 1) / 2;
+        var edge = beam(g, x, z, endX, endZ, fy + 2.57, 0.13, m.nageshi);
+        var len = Math.hypot(endX - x, endZ - z);
+        edge.scale.x *= Math.hypot(len, 2.1) / len;
+        edge.rotation.z = -Math.atan2(2.1, len);
+      });
+    });
     K.bx(g, long ? rl : 0.28, 0.2, long ? 0.28 : rl, m.nageshi, h.x, fy + 3.65, h.z);
   }
   function kokyu(env) {
     var g = new T.Group(), m = M(), i;
     K.pl(g, 140, 140, K.mat(groundCol(env)), 0, 0, 0);
+    [[-24, 1], [-18, -11], [-7, 4], [-1, 2], [7, -6], [12, 0], [22, 0], [27, -4], [18, 10]].forEach(function (p, j) {
+      var bed = new T.Mesh(K.G.ico(1), env.season === 'winter' ? m.yuki : K.mat('#8b9d65'));
+      bed.scale.set(1.65, 0.15, 1.95); bed.position.set(p[0], 0, p[1]); g.add(bed);
+      miniTree(g, env, j % 2 ? 'matsu' : 'sakura', p[0], p[1]);
+      rock(g, p[0] + 0.9, 0, p[1] + 0.75, 0.55);
+    });
     PLAN.halls.forEach(function (h) {
       hallMass(g, env, h);
       if (h.tree) miniTree(g, env, h.tree, h.x - h.w / 2 - 1.3, h.z + h.d / 2 - 1.2);
@@ -474,6 +625,7 @@
     function roka(x0, z0, x1, z1) {
       var dx = x1 - x0, dz = z1 - z0, L = Math.sqrt(dx * dx + dz * dz), ry = -Math.atan2(dz, dx), c = K.grp(g, (x0 + x1) / 2, 0, (z0 + z1) / 2, ry);
       K.bx(c, L, 0.5, 1.5, m.slab, 0, 0.25, 0); K.bx(c, L, 0.12, 1.9, env.season === 'winter' ? K.mat('#e9edf0') : K.mat('#5a4636'), 0, 1.75, 0);
+      K.bx(c, L, 0.15, 0.21, m.wood, 0, 1.86, 0);
       var n = Math.max(1, Math.round(L / 1.6)); for (var k = 0; k <= n; k++) { K.bx(c, 0.1, 1.25, 0.1, m.hashira, -L / 2 + L * k / n, 1.1, 0.7); K.bx(c, 0.1, 1.25, 0.1, m.hashira, -L / 2 + L * k / n, 1.1, -0.7); }
     }
     var R = PLAN.route; for (i = 1; i < R.length; i++) roka(R[i - 1][0], R[i - 1][1], R[i][0], R[i][1]);
@@ -482,7 +634,11 @@
     roka(-30, -29, 30, -29); roka(30, -29, 30, 14); roka(-30, -29, -30, 14);
     /* 道のりを朱の点線で（屋根越しにも見える） */
     var P = pathOf(PLAN.route, 1), rm = K.mat(WA.shu, { basic: true, depthTest: false, fog: false, transparent: true, opacity: 0.95 }), s;
-    for (s = 0; s <= P.len; s += 1.0) { var q = P.at(s), dd = K.bx(g, 0.56, 0.05, 0.3, rm, q.x, 2.1, q.z, -Math.atan2(q.dz, q.dx), false); dd.renderOrder = 15; dd.receiveShadow = false; }
+    var edge = K.mat('#fff4c8', { basic: true, depthTest: false, fog: false, transparent: true });
+    for (s = 0; s <= P.len; s += 1.0) {
+      var q = P.at(s), line = K.bx(g, 0.74, 0.05, 0.49, edge, q.x, 2.1, q.z, -Math.atan2(q.dz, q.dx), false);
+      line.renderOrder = 14; line.receiveShadow = false;
+      var dd = K.bx(g, 0.56, 0.05, 0.3, rm, q.x, 2.1, q.z, -Math.atan2(q.dz, q.dx), false); dd.renderOrder = 15; dd.receiveShadow = false; }
     /* 金雲：南（紫宸殿の方）と四隅を霞ませる */
     kinun(g, 8, 4, 20, 46, 13); kinun(g, -22, 3.2, 22, 30, 10, 0.1); kinun(g, 34, 3, -6, 22, 10, 1.4); kinun(g, -36, 3, -12, 24, 10, 1.5); kinun(g, 2, 2.6, -35, 44, 9); kinun(g, 30, 5, 18, 22, 9, 0.3);
     var f = function (x, z, ry) { return [x, z, ry || 0, 0]; };
@@ -506,18 +662,46 @@
     }
     var win = env.season === 'winter', aut = env.season === 'autumn';
     var lo = K.col(win ? '#e6eaec' : aut ? '#b7a56a' : '#a9b57a'), mid = K.col(win ? '#cfd8dc' : aut ? '#9a8a52' : '#6f9a72'), hi = K.col(win ? '#f4f6f8' : '#4f7f78');
-    var sg = K.surf(40, 40, function (u, v, o) { o[0] = (u - 0.5) * 72; o[2] = (v - 0.5) * 72; o[1] = H(o[0], o[2]); }, false, false);
-    var b = new K.Builder(); b.add(sg, function (v, out) { var t = K.clamp(v.y / 8, 0, 1); return t < 0.4 ? out.copy(lo).lerp(mid, t / 0.4) : out.copy(mid).lerp(hi, (t - 0.4) / 0.6); }); sg.dispose();
+    var res = env.low ? 58 : 96;
+    var sg = K.surf(res, res, function (u, v, o) { o[0] = (u - 0.5) * 72; o[2] = (v - 0.5) * 72; o[1] = H(o[0], o[2]); }, false, false);
+    var b = new K.Builder(); b.add(sg, function (v, out) { var t = K.clamp(v.y / 8, 0, 1); if (t < 0.4) out.copy(lo).lerp(mid, t / 0.4); else out.copy(mid).lerp(hi, (t - 0.4) / 0.6);
+      return out.multiplyScalar(0.94 + 0.064 * Math.cos(v.x + v.z * 0.4) + 0.065 * Math.sin(v.z * 1.38 - v.x * 0.46)); }); sg.dispose();
     var ter = new T.Mesh(b.build(), K.mat('#ffffff', { vc: true })); ter.receiveShadow = true; ter.userData.dyn = true; g.add(ter);
     /* つづら折りの道 */
-    var road = [[-2.5, 1.5], [1, 3.2], [3.5, 2.2], [5.5, 4.8], [7.2, 4.4], [9.2, 7.2]], P = pathOf(road, 1), s;
-    for (s = 0; s < P.len; s += 0.5) { var q = P.at(s); K.bx(g, 0.6, 0.06, 0.9, K.mat(win ? '#d8d2c2' : '#d2c29a'), q.x, H(q.x, q.z) + 0.04, q.z, -Math.atan2(q.dz, q.dx), false); }
+    var road = new T.CatmullRomCurve3([[-2.5, 1.8], [-0.6, 3.2], [1, 3.2], [3.5, 2.2], [5.5, 4.8], [7.2, 4.4], [9.2, 7.2], [10.6, 8.6], [10.7, 12.2], [14, 15], [20, 21]].map(function (p) { return new T.Vector3(p[0], 0, p[1]); }));
+    var ribbon = K.surf(144, 4, function (u, v, o) {
+      var p = road.getPoint(u), tangent = road.getTangent(u), w = (v - 0.5) * (1.08 + 0.12 * Math.sin(u * 64));
+      o[0] = p.x - tangent.z * w; o[2] = p.z + tangent.x * w;
+      o[1] = H(o[0], o[2]) + (env.low ? 0.11 : 0.055);
+    });
+    var trail = new T.Mesh(ribbon, K.mat(win ? '#d8d2c2' : '#d2c29a'));
+    trail.receiveShadow = true; g.add(trail);
+    for (i = 1; i < 48; i++) {
+      var p = road.getPoint(i / 48), tangent = road.getTangent(i / 48), w = (i % 2 ? 1 : -1) * (0.95 + 0.32 * Math.sin(i));
+      var px = p.x - tangent.z * w, pz = p.z + tangent.x * w;
+      rock(g, px, H(px, pz), pz, 0.17 + 0.08 * Math.sin(1.7 * i));
+    }
     /* 僧坊（見下ろす小さな屋根）と小柴垣 */
     var bx = -4.5, bz = 0, by = H(bx, bz);
     K.bx(g, 6.4, 0.5, 4.4, m.slab, bx, by + 0.25, bz); K.bx(g, 5.4, 1.4, 3.4, K.mat('#ddd1b6'), bx, by + 1.2, bz);
     var rf = new T.Mesh(K.roof(7.6, 5.6, 1.9), win ? K.mat('#e9edf0') : m.hiwada); rf.position.set(bx, by + 1.9, bz); rf.castShadow = true; g.add(rf);
     K.bx(g, 3.2, 0.45, 2.6, m.slab, bx + 5.4, by + 0.22, bz - 1.4); var rf2 = new T.Mesh(K.roof(4, 3.4, 1.3), win ? K.mat('#e9edf0') : m.hiwada); rf2.position.set(bx + 5.4, by + 1.5, bz - 1.4); g.add(rf2); K.bx(g, 2.6, 1.1, 2.0, K.mat('#ddd1b6'), bx + 5.4, by + 0.95, bz - 1.4);
-    for (i = 0; i < 80; i++) { var a = i / 80 * PI * 2, fx = bx + 1.6 + Math.cos(a) * 7.2, fz = bz - 0.4 + Math.sin(a) * 4.8; if (Math.abs(a - 0.5) < 0.16) continue; K.bx(g, 0.1, 0.95, 0.1, m.shiba, fx, H(fx, fz) + 0.45, fz); }
+    var prev;
+    for (i = 0; i <= 80; i++) {
+      var a = i / 80 * PI * 2, fx = bx + 1.6 + Math.cos(a) * 7.2, fz = bz - 0.4 + Math.sin(a) * 4.8;
+      if (Math.abs(a - 0.6) < 0.17) { prev = null; continue; }
+      var fy = H(fx, fz);
+      K.bx(g, 0.1, 0.95, 0.1, m.shiba, fx, fy + 0.45, fz);
+      if (prev) {
+        var len = Math.hypot(fx - prev.x, fz - prev.z);
+        for (var h = 0.27; h < 0.9; h += 0.41) {
+          var rail = beam(g, prev.x, prev.z, fx, fz, (fy + prev.y) / 2 + h, 0.069, m.shiba);
+          rail.rotation.z = Math.atan2(fy - prev.y, len);
+          rail.scale.x *= Math.hypot(len, fy - prev.y) / len;
+        }
+      }
+      prev = { x: fx, y: fy, z: fz };
+    }
     var lb = K.label('僧坊', { bg: 'rgba(250,244,228,.95)' }); lb.userData.label.px = 44; lb.position.set(bx, by + 4.2, bz); g.add(lb);
     /* 聖の岩屋（高い峰の上） */
     var ix = -14, iz = -13.5, iy = H(ix, iz);
@@ -531,7 +715,7 @@
       if (Math.abs(x - bx - 1.6) < 8 && Math.abs(z - bz) < 5.6) continue; if (Math.abs(x - 10.5) < 2.6 && Math.abs(z - 8.5) < 2.6) continue;
       K.cy(g, 0.12 * sc, 1.5 * sc, m.miki, x, y, z, 5);
       var col = pine ? [WA.matsu, '#4a6846'] : c;
-      if (col) for (var j = 0; j < 2; j++) { var bl = new T.Mesh(K.G.ico(pine ? 0 : 1), K.mat(col[(i + j) % 2])); bl.scale.set((pine ? 1.0 : 1.5) * sc, (pine ? 1.5 : 1.0) * sc, (pine ? 1.0 : 1.4) * sc); bl.position.set(x + (j ? 0.7 * sc : 0), y + (1.8 + j * 0.5) * sc, z + (j ? 0.3 : 0)); bl.castShadow = true; g.add(bl); }
+      if (col) distantCrown(g, x, y, z, sc, col, pine, env.season === 'spring');
       else K.bx(g, 1.6 * sc, 0.06, 0.06, m.miki, x, y + 1.5 * sc, z, i);
       if (win) { var sn = new T.Mesh(K.G.ico(0), m.yuki); sn.scale.set(1.0 * sc, 0.25 * sc, 1.0 * sc); sn.position.set(x, y + (col ? 2.7 : 1.6) * sc, z); g.add(sn); }
     }
@@ -544,7 +728,7 @@
       kami: f(-13.6, -11.6, 0.4), kamiL: f(-15.4, -11.2, 0.7), kamiR: f(-11.8, -11.4, 0.1), naka: f(10.6, 8.6, PI + 0.75), nakaL: f(9.0, 9.4, PI + 0.6), nakaR: f(12.0, 8.0, PI + 0.9),
       shimo: f(4.6, 3.6, 0.6), shimoL: f(2.4, 3.2, 0.9), shimoR: f(6.6, 4.6, 0.3), sunoko: f(0.5, 2.2, 0.4), niwa: f(-0.5, 3.4, 0.2), misu: f(1.6, -1.4, 0.8), to: f(-2.4, 2.6, 0.5)
     };
-    var d = { g: g, slots: slots, cam: { t: [-1.5, 3.4, -2.5], az: 0.52, el: 0.6, rh: 21, rv: 13.5 }, figScale: 2.0, focusDist: 17, shadowR: 34, standing: 1, amb: { x: 0, z: 0, r: 24, y: 16 }, outdoor: 1 };
+    var d = { g: g, slots: slots, cam: { t: [-1.5, 4.9, -2.5], az: 0.52, el: 0.65, rh: 22, rv: 15 }, figScale: 2.0, focusDist: 17, shadowR: 34, standing: 1, amb: { x: 0, z: 0, r: 24, y: 16 }, outdoor: 1 };
     return finish(d, env);
   }
 
