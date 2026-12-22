@@ -34,6 +34,7 @@ function step(w, opt) {
   if (m === 'ask' && n) {
     let i = n.o.findIndex((o) => o.ok); if (i < 0) i = 0;
     if (opt && opt.wrong && opt.wrong(n)) i = n.o.findIndex((o) => !o.ok);
+    if (opt && opt.pick) { const j = opt.pick(n); if (j >= 0) i = j; }
     b = q('.gj-opt[data-i="' + i + '"]');
     if (live(b)) return b.click();
   }
@@ -120,6 +121,27 @@ test('保存が使えなくても起動して遊べる', async () => {
   w.GENJI.Engine.start('kiritsubo');
   for (let i = 0; i < 30; i++) { step(w); await tick(1); }
   assert.ok(w.GENJI.Engine._state().node, '進められる');
+});
+
+test('挑戦モード：三つの異聞の結末に届き、表紙の記録に残る', async () => {
+  // 異聞へ向かう決断：「ibun」へ続く道、または気配の増える道を選ぶ
+  const toward = (n) => {
+    if (n.k !== 'judge') return -1;
+    let j = n.o.findIndex((o) => /ibun|inamu|shibashi/.test(o.go || ''));
+    if (j < 0) { let best = 0; n.o.forEach((o, k) => { const v = (o.fx && o.fx.kehai) || 0; if (v > best) { best = v; j = k; } }); }
+    return j;
+  };
+  const only = (re) => (n) => n.o.some((o) => re.test(o.go || '')) ? toward(n) : -1;
+  const cases = [['kiritsubo', 'k-ibun-hajimaranu', only(/^k0-/)], ['kiritsubo', 'k-ibun-sato', only(/^k2-/)], ['wakamurasaki', 'w-ibun', toward]];
+  for (const [ch, eid, pick] of cases) {
+    const w = boot({ v: 1, settings: { view: '2d', big: false, instant: true, ruby: true, sound: false, classroom: false }, ch: {} });
+    w.GENJI.Engine.start(ch);
+    await playToEnd(w, { pick });
+    const saved = JSON.parse(w.localStorage.getItem(KEY));
+    assert.equal(saved.ch[ch].endings[eid], 1, eid + ' に届く');
+    assert.match(w.document.querySelector('.gj-end').textContent, /異聞/);
+    w.close();
+  }
 });
 
 test('架空の帖：全ノード種別・分岐・遊びを通る', async () => {
