@@ -506,7 +506,7 @@
   function frame(now) {
     if (!S.running) return;
     S.raf = root.requestAnimationFrame(frame);
-    if (S.hidden || S.off || S.lost || !S.scene || !S.wrap.offsetParent && root.getComputedStyle(S.wrap).position !== 'fixed' && !S.wrap.offsetWidth) { S.last = 0; return; }
+    if (S.hold || S.hidden || S.off || S.lost || !S.scene || !S.wrap.offsetParent && root.getComputedStyle(S.wrap).position !== 'fixed' && !S.wrap.offsetWidth) { S.last = 0; return; }
     var elapsed = S.last ? (now - S.last) / 1000 : 0.016;
     S.last = now;
     draw(Math.min(0.05, elapsed), elapsed);
