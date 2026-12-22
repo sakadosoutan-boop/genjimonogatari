@@ -53,11 +53,13 @@
   /* 置き畳（平安の畳は敷きつめず、座る所にだけ置く）。heri: 'kourai' | 'ungen' */
   function tatami(g, x, z, ry, heri, w, d, y) {
     w = w || 1.9; d = d || 0.95; y = y || 0;
-    var t = K.grp(g, x, y, z, ry);
-    K.bx(t, w, 0.06, d, K.mat('#a39a62'), 0, 0.03, 0);
-    K.pl(t, w, d - 0.14, M().tatami, 0, 0.062, 0, w * 3, d * 6);
+    /* 畳は柱筋にそろえて置く（斜めに置くと浮いて傾いて見える）：向きを 90° 刻みに丸める */
+    ry = Math.round((ry || 0) / (PI / 2)) * (PI / 2);
+    var t = K.grp(g, x, y, z, ry), b = K.bx(t, w, 0.045, d, K.mat('#a39a62'), 0, 0.0225, 0);
+    b.castShadow = false;
+    K.pl(t, w, d - 0.14, M().tatami, 0, 0.046, 0, w * 3, d * 6);
     var hm = heri === 'ungen' ? M().ungen : M().kourai;
-    K.pl(t, w, 0.08, hm, 0, 0.063, d / 2 - 0.04, w * 2.2, 1); K.pl(t, w, 0.08, hm, 0, 0.063, -d / 2 + 0.04, w * 2.2, 1);
+    K.pl(t, w, 0.08, hm, 0, 0.047, d / 2 - 0.04, w * 2.2, 1); K.pl(t, w, 0.08, hm, 0, 0.047, -d / 2 + 0.04, w * 2.2, 1);
     return t;
   }
   /* 茵（しとね）：畳の上に置く、錦の縁の敷物 */
@@ -267,7 +269,7 @@
   function seiryoden(env) {
     var d = den(env, { back: ['fusuma', 'fusuma', 'misu', 'fusuma'] }), g = d.g, m = M();
     /* 昼の御座：繧繝縁の畳を二枚、その上に茵 */
-    tatami(g, 0.4, -2.9, 0, 'ungen', 1.9, 1.05); tatami(g, 0.4, -2.9, 0, 'ungen', 1.7, 0.95, 0.06); shitone(g, 0.4, -2.9, '#b5432e', 0.12); d.slots.kami[3] = 0.16;
+    tatami(g, 0.4, -2.9, 0, 'ungen', 1.9, 1.05); tatami(g, 0.4, -2.9, 0, 'ungen', 1.7, 0.95, 0.047); shitone(g, 0.4, -2.9, '#b5432e', 0.12); d.slots.kami[3] = 0.16;
     /* 御帳台（夜の御殿の手がかり）：黒塗りの柱に帷。天井は吹抜で省く */
     var cx = -2.6, cz = -3.2;
     K.bx(g, 2.0, 0.22, 1.7, m.kuro, cx, 0.11, cz); K.pl(g, 1.8, 1.5, m.tatami, cx, 0.225, cz, 5, 8);
@@ -471,12 +473,13 @@
       lb.position.set(h.x, 4.6, h.z); g.add(lb);
     });
     /* 渡殿（殿舎をつなぐ廊）と、まわりの廊 */
-    function roka(x0, z0, x1, z1) {
+    /* open: 道のりの廊は屋根を載せない（人物が屋根の上に立って見えないように、吹き放ちの廊として見せる） */
+    function roka(x0, z0, x1, z1, open) {
       var dx = x1 - x0, dz = z1 - z0, L = Math.sqrt(dx * dx + dz * dz), ry = -Math.atan2(dz, dx), c = K.grp(g, (x0 + x1) / 2, 0, (z0 + z1) / 2, ry);
-      K.bx(c, L, 0.5, 1.5, m.slab, 0, 0.25, 0); K.bx(c, L, 0.12, 1.9, env.season === 'winter' ? K.mat('#e9edf0') : K.mat('#5a4636'), 0, 1.75, 0);
+      K.bx(c, L, 0.5, 1.5, m.slab, 0, 0.25, 0); if (!open) K.bx(c, L, 0.12, 1.9, env.season === 'winter' ? K.mat('#e9edf0') : K.mat('#5a4636'), 0, 1.75, 0);
       var n = Math.max(1, Math.round(L / 1.6)); for (var k = 0; k <= n; k++) { K.bx(c, 0.1, 1.25, 0.1, m.hashira, -L / 2 + L * k / n, 1.1, 0.7); K.bx(c, 0.1, 1.25, 0.1, m.hashira, -L / 2 + L * k / n, 1.1, -0.7); }
     }
-    var R = PLAN.route; for (i = 1; i < R.length; i++) roka(R[i - 1][0], R[i - 1][1], R[i][0], R[i][1]);
+    var R = PLAN.route; for (i = 1; i < R.length; i++) roka(R[i - 1][0], R[i - 1][1], R[i][0], R[i][1], 1);
     roka(-5.5, -21.5, -8.5, -21.5); roka(5.5, -21.5, 8.5, -21.5); roka(15.5, -10, 20, -10); roka(-20, -6, -15.5, -6); roka(-12, -13.2, -12, -16.5); roka(0, -8.7, 0, -6); roka(0, 0, 0, 4);
     roka(-8.5, 8, -5.5, 8); roka(5.5, 8, 9, 8); roka(15, 8, 21, 8); roka(24, -17.5, 24, -13.5); roka(-24, -12.5, -24, -9.5); roka(-24, -21.5, -24, -18.5); roka(-18, 7, -15.5, 7);
     roka(-30, -29, 30, -29); roka(30, -29, 30, 14); roka(-30, -29, -30, 14);
@@ -492,7 +495,18 @@
       kami: f(-6.6, 3, PI / 2), kamiL: f(-6.6, 7, PI / 2), kamiR: f(-5, 10, 0.5), naka: f(4, -14.8, 0), nakaL: f(-3, -14.8, 0.6), nakaR: f(8.6, -14.8, -0.6),
       shimo: f(17.6, -14.4, -0.4), shimoL: f(14.6, -14.8, 0.3), shimoR: f(19, -16.4, -PI / 2), sunoko: f(-6.4, -12.5, PI / 2), niwa: f(6, 1, 0), misu: f(-6.2, -7.2, PI / 2), to: f(-8.8, -0.8, 0)
     };
-    var d = { g: g, slots: slots, cam: { t: [1.5, 0, -8.5], az: -0.5, el: 0.9, rh: 31, rv: 21 }, figScale: 2.3, focusDist: 22, shadowR: 44, standing: 1, amb: { x: 0, z: -8, r: 30, y: 16 }, outdoor: 1 };
+    /* 道のりの廊のそばの立ち位置は、廊の床の上（中心線・高さ 0.5）へ寄せる */
+    Object.keys(slots).forEach(function (k) {
+      var sl = slots[k], j, best = 1.5, bx, bz;
+      for (j = 1; j < R.length; j++) {
+        var ax = R[j - 1][0], az = R[j - 1][1], ex = R[j][0] - ax, ez = R[j][1] - az, ll = ex * ex + ez * ez;
+        var t = Math.max(0, Math.min(1, ((sl[0] - ax) * ex + (sl[1] - az) * ez) / ll)), px = ax + ex * t, pz = az + ez * t;
+        var dd = Math.sqrt((sl[0] - px) * (sl[0] - px) + (sl[1] - pz) * (sl[1] - pz));
+        if (dd < best) { best = dd; bx = px; bz = pz; }
+      }
+      if (bx !== undefined) { sl[0] = bx; sl[1] = bz; sl[3] = 0.5; }
+    });
+    var d = { g: g, slots: slots, cam: { t: [1.5, 0, -8.5], az: -0.5, el: 0.9, rh: 31, rv: 21 }, figScale: 1.9, focusDist: 22, shadowR: 44, standing: 1, amb: { x: 0, z: -8, r: 30, y: 16 }, outdoor: 1 };
     return finish(d, env);
   }
 
