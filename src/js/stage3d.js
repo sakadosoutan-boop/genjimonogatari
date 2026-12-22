@@ -529,8 +529,8 @@
     if (sp) { var fs = set.figScale || 1; S.ring.position.set(sp.root.position.x, sp.root.position.y + 0.03, sp.root.position.z); S.ring.scale.set(2.6 * fs, 1, 2.6 * fs); }
     S.ring.visible = rm.opacity > 0.01;
     /* 霞 */
-    var fogFar = S.mistOn ? 60 * Math.max(1, (set.figScale || 1)) + S.cam.dist : 240;
-    S.scene.fog.far += (fogFar - S.scene.fog.far) * (1 - Math.exp(-dt * 1.5)); S.scene.fog.near = S.mistOn ? S.cam.dist * 0.55 : 60;
+    var fogFar = S.mistOn ? 60 * Math.max(1, (set.figScale || 1)) + S.cam.dist : Math.max(240, S.cam.dist * 2.6);
+    S.scene.fog.far += (fogFar - S.scene.fog.far) * (1 - Math.exp(-dt * 1.5)); S.scene.fog.near = S.mistOn ? S.cam.dist * 0.55 : Math.max(60, S.cam.dist * 1.1); // 縦持ちの俯瞰（引きが遠い）で全体がかすまないように
     updateParticles(dt);
     S.renderer.render(S.scene, S.camera);
     updateArrows();
