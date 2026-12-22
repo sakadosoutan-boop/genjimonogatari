@@ -10,7 +10,7 @@ const page = 'file://' + path.resolve(__dirname, '..', process.argv[2] || 'index
 const FIXTURE = path.resolve(__dirname, 'fixtures', 'chapter.js');
 const KEY = 'genji:v1';
 
-async function open(browser, viewport, view) {
+async function open(browser, viewport, view, url) {
   const p = await browser.newPage({ viewport, hasTouch: viewport.width < 600, isMobile: viewport.width < 600 });
   // 3D は CI（GPU なしのソフトウェア描画）で 1 コマ数秒かかる。押す操作の待ちを長めにとる（実機の速さとは別）
   if (view === '3d') p.setDefaultTimeout(120000);
@@ -21,7 +21,7 @@ async function open(browser, viewport, view) {
   await p.addInitScript(([key, view]) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ v: 1, settings: { view, big: false, instant: true, ruby: true, sound: false, classroom: true }, ch: {} }));
   }, [KEY, view]);
-  await p.goto(page);
+  await p.goto(url || page);
   await p.waitForFunction(() => window.GENJI && window.GENJI.Engine && window.GENJI.Engine._mode() === 'title');
   const real = await p.evaluate(() => window.GENJI.chapterOrder.slice());
   await p.addScriptTag({ path: FIXTURE });
@@ -146,6 +146,17 @@ async function story(browser, name, viewport, view) {
   // 遊びを通って結末へ
   await play(p, () => window.GENJI.Engine._state().node === 'g-narabe');
   await check('並べ替え');
+  {
+    // ▲ を本物のマウスで押すと一つ上がり、押したボタンにフォーカスが残る（続けて押せる）
+    const order = () => p.$$eval('.gj-nb-item', (li) => li.map((e) => e.getAttribute('data-id')));
+    const before = await order(), id = before[1];
+    await p.click('.gj-nb-mv[data-g="up"][data-id="' + id + '"]');
+    const after = await order();
+    assert.equal(after[0], id, name + ': 並べ替えの ▲ で一つ上へ');
+    assert.equal(await p.evaluate(() => { const a = document.activeElement, li = a && a.closest('.gj-nb-item'); return li && li.getAttribute('data-id'); }), id, name + ': 押したあとも、動かした札にフォーカスが残る');
+    await p.click('.gj-nb-mv[data-g="down"][data-id="' + id + '"]');
+    assert.deepEqual(await order(), before, name + ': ▼ で元へ戻る');
+  }
   await play(p, () => window.GENJI.Engine._state().node === 'g-musubi');
   await check('結ぶ');
   await p.click('.gj-ms-item.L[data-id="l1"]');
@@ -155,7 +166,7 @@ async function story(browser, name, viewport, view) {
   if (stageKind === '3D') {
     await play(p, () => window.GENJI.Engine._mode() === 'game' && document.querySelector('.gj3-kaimami-controls:not([hidden])'));
     await p.getByRole('button', { name: '右を見る' }).click();
-    assert.match(await p.textContent('.gj3-kaimami-controls .gj3-hint'), /輪が光ったら/);
+    assert.match(await p.textContent('.gj3-kaimami-controls .gj3-hint'), /輪の中に入れ、輪が金色に満ちるまで/, name + ': 垣間見の手がかり');
   }
   await play(p, () => window.GENJI.Engine._mode() === 'end');
   assert.ok(await p.isVisible('.gj-end'), name + ': 結末とふり返り');
@@ -244,6 +255,66 @@ async function layout(browser, name, viewport, view) {
   console.log('✔ ' + name + '（窓 ' + hs[0] + 'px）');
 }
 
+
+/** 押せること：段の札が上の帯（設定・目次）を覆わない。文字を大きくしても「次へ」は窓の中をスクロールせずに押せる。音楽は最初の操作のあと鳴りはじめる。 */
+async function reach(browser, name, viewport, url) {
+  const { p, errors } = await open(browser, viewport, '2d', url);
+  const onTop = (sel) => p.evaluate((sel) => {
+    const e = [...document.querySelectorAll(sel)].find((x) => x.offsetParent); if (!e) return 'なし';
+    const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || r.top < -1) return '画面の外';
+    const hit = document.elementFromPoint(x, y);
+    return hit && (hit === e || e.contains(hit)) ? 'ok' : '覆われている：' + (hit && hit.className);
+  }, sel);
+  // 音楽を入にして、最初の操作（表紙の帖を押す）のあと鳴る
+  await p.evaluate(() => { const m = JSON.parse(localStorage.getItem('genji:v1')); m.settings.bgm = true; m.settings.big = true; localStorage.setItem('genji:v1', JSON.stringify(m)); });
+  await p.reload();
+  await p.waitForFunction(() => window.GENJI && window.GENJI.Engine && window.GENJI.Engine._mode() === 'title');
+  await p.click('.gj-screen [data-gj="settings"]');
+  await p.click('[data-gj="closemodal"]');
+  if (await p.evaluate(() => !!window.GJ_BGM)) {
+    await p.waitForFunction(() => window.GJ_BGM.playing(), null, { timeout: 15000 }).catch(() => {});
+    assert.ok(await p.evaluate(() => window.GJ_BGM.playing()), name + ': 最初の操作のあと音楽が鳴る');
+  }
+  await p.evaluate(() => window.GENJI.Engine.start('kiritsubo', 'k1'));
+  await p.waitForFunction(() => window.GENJI.Engine._mode() === 'card');
+  assert.ok(await p.evaluate(() => document.documentElement.classList.contains('gj-big')), name + ': 文字を大きく');
+  let tops = 0;
+  for (const sel of ['.gj-top [data-gj="settings"]', '.gj-top [data-gj="menu"]', '.gj-top [data-gj="sound"]']) {
+    const r = await onTop(sel); if (r === 'なし') continue;   // 狭い幅では、設定はメニューの中
+    assert.equal(r, 'ok', name + ': 段の札が出ていても ' + sel + ' を押せる'); tops++;
+  }
+  assert.ok(tops >= 1, name + ': 上の帯のボタンを確かめた');
+  // 30 手ほど進め、「次へ」（または選択肢）がいつも画面の中で、窓の内側を送らずに押せる
+  let checked = 0;
+  for (let i = 0; i < 60 && checked < 30; i++) {
+    const mode = await p.evaluate(() => window.GENJI.Engine._mode());
+    if (mode === 'say' || mode === 'gen' || mode === 'feedback' || mode === 'react') {
+      assert.equal(await onTop('.gj-panel .gj-next'), 'ok', name + ': ' + mode + ' ' + await p.evaluate(() => window.GENJI.Engine._state().node) + ' の「次へ」');
+      checked++;
+    } else if (mode === 'ask') {
+      assert.equal(await onTop('.gj-float .gj-opt'), 'ok', name + ': 選択肢');
+      checked++;
+    }
+    await p.evaluate(STEP); await p.waitForTimeout(30);
+  }
+  assert.ok(checked >= 20, name + ': 十分に確かめた（' + checked + '）');
+  assert.deepEqual(errors, [], name + ': エラーなし');
+  await p.close();
+  console.log('✔ ' + name + '（' + checked + ' 手）');
+}
+
+/** 公開と同じく http で配る（音楽の素材は fetch で読むので、file:// では読めない） */
+function serve() {
+  const http = require('node:http'), fs = require('node:fs'), base = path.resolve(__dirname, '..');
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.b64': 'text/plain' };
+  const srv = http.createServer((q, r) => {
+    const f = path.join(base, decodeURIComponent(q.url.split('?')[0]).replace(/^\/+/, '') || 'index.html');
+    if (!f.startsWith(base)) { r.statusCode = 403; return r.end(); }
+    fs.readFile(f, (e, b) => { if (e) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[path.extname(f)] || 'application/octet-stream'); r.end(b); });
+  });
+  return new Promise((res) => srv.listen(0, '127.0.0.1', () => res(srv)));
+}
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -252,6 +323,12 @@ async function layout(browser, name, viewport, view) {
     await story(browser, 'タブレット横 1180×820・絵巻', { width: 1180, height: 820 }, '2d');
     await layout(browser, 'タブレット横 1180×820・絵巻・窓と人物', { width: 1180, height: 820 }, '2d');
     await layout(browser, 'タブレット横 1024×768・絵巻・窓と人物', { width: 1024, height: 768 }, '2d');
+    const srv = await serve(), url = 'http://127.0.0.1:' + srv.address().port + '/' + (process.argv[2] || 'index.html');
+    try {
+      await reach(browser, 'PC 1920×999・文字を大きく・押せること', { width: 1920, height: 999 }, url);
+      await reach(browser, 'PC 2560×1440・文字を大きく・押せること', { width: 2560, height: 1440 }, url);
+      await reach(browser, 'スマホ縦 390×844・文字を大きく・押せること', { width: 390, height: 844 }, url);
+    } finally { srv.close(); }
     if (!process.env.SKIP_3D) {
       await story(browser, 'PC 1280×800・3D（無ければ絵巻に落ちる）', { width: 1280, height: 800 }, '3d');
       await story(browser, 'スマホ縦 390×844・3D（無ければ絵巻に落ちる）', { width: 390, height: 844 }, '3d');

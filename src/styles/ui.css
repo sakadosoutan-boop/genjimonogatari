@@ -656,6 +656,8 @@ html.gj-big .gj-tool { font-size: 15px; }
 /* ---------- 上の帯は段の札より上（札が出ていてもメニュー・設定を押せる） ---------- */
 .gj-top { z-index: 6; }
 .gj-tool.gj-tog { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 719px) { .gj-tools .gj-tool.gj-tog.wide { display: none; } }
+@media (orientation: landscape) and (max-height: 520px) { .gj-tools .gj-tool.gj-tog.wide { display: none; } }
 .gj-tool.gj-tog[aria-pressed="false"] { color: rgba(255, 248, 230, .72); }
 .gj-tool.gj-tog[aria-pressed="false"] span { text-decoration: line-through; text-decoration-color: rgba(255, 248, 230, .45); }
 .gj-note { flex: none; font-style: normal; line-height: 1; }
