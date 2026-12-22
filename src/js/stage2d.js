@@ -99,7 +99,10 @@
     // 撫でる：子の側（dir）へ袖をのばし、手を子の頭に
     if (pose === 'stroke') { var sd = dir || 1; k += '<path d="M' + (sd * 1.5) + ' ' + (hy + 4.6) + ' Q' + (sd * 6) + ' ' + (hy + 1) + ' ' + (sd * 10.5) + ' ' + (hy + 2.4) + ' L' + (sd * 10.4) + ' ' + (hy + 4.4) + ' Q' + (sd * 6) + ' ' + (hy + 3.6) + ' ' + (sd * 2.4) + ' ' + (hy + 7.4) + ' Z" fill="' + col[0] + '"' + ink + '/><ellipse cx="' + (sd * 11.6) + '" cy="' + (hy + 2.6) + '" rx="1.2" ry=".7" fill="#f6ecdc" stroke="rgba(60,40,30,.4)" stroke-width=".15"/>'; }
     // 印（seal）：誰かが一目で分かる小さな名札
-    k += '<circle cx="0" cy="-4.2" r="2.5" fill="#fbf5e6" stroke="' + col[0] + '" stroke-width=".55"/><circle cx="0" cy="-4.2" r="2.05" fill="none" stroke="' + col[0] + '" stroke-width=".18"/><text x="0" y="-3.05" text-anchor="middle" font-size="3.1" font-weight="700" fill="#3a2a3c">' + esc(c.seal || '?') + '</text>';
+    // 臥す・平伏で体を回しても、印の字は立てたまま（体の外に置く）
+    var flat = pose === 'lie' || pose === 'bow', sy = flat ? (pose === 'lie' ? -6.2 : -7.4) : -4.2, sx = pose === 'lie' ? -5.5 : 0;
+    var seal = '<circle cx="' + sx + '" cy="' + sy + '" r="2.5" fill="#fbf5e6" stroke="' + col[0] + '" stroke-width=".55"/><circle cx="' + sx + '" cy="' + sy + '" r="2.05" fill="none" stroke="' + col[0] + '" stroke-width=".18"/><text x="' + sx + '" y="' + (sy + 1.15) + '" text-anchor="middle" font-size="3.1" font-weight="700" fill="#3a2a3c">' + esc(c.seal || '?') + '</text>';
+    if (!flat) k += seal;
     var tf = 'scale(' + small + ')';
     if (standing && female) tf += ' scale(.86,1.2)';
     if (standing && !female) tf += ' scale(.95,1.12)';
@@ -108,7 +111,7 @@
     if (pose === 'peek') tf += ' rotate(-13)';
     if (pose === 'run') tf += ' rotate(11)';
     if (pose === 'turn') tf += ' scale(-1,1) rotate(-7)';
-    return '<g class="gj-s2-body' + (pose === 'run' ? ' gj-s2-run' : '') + '" transform="' + tf + '">' + k + '</g>';
+    return '<g class="gj-s2-body' + (pose === 'run' ? ' gj-s2-run' : '') + '" transform="' + tf + '">' + k + '</g>' + (flat ? '<g transform="scale(' + small + ')">' + seal + '</g>' : '');
   }
   /** 人物一覧などで使う、単体の人形の SVG 文字列。 */
   function dollSVG(id, pose) {
