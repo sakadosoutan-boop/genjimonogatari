@@ -306,6 +306,12 @@
     if (HTEX[key]) return HTEX[key];
     var t = new T.TextureLoader().load(uri); t.encoding = T.sRGBEncoding; t.anisotropy = 4; t._gjShared = true;
     if (rep) t.wrapS = T.RepeatWrapping;
+    /* 画像を読み終えるまでの仮の 1 点。無いと Three.js は真っ黒で描き、遅い端末で顔が一瞬黒くなる */
+    if (doc && !t.image) {
+      var c = doc.createElement('canvas'), x; c.width = c.height = 1; x = c.getContext('2d');
+      if (x && !rep) { x.fillStyle = key === 'iris' ? '#2a1c14' : '#e8c8ae'; x.fillRect(0, 0, 1, 1); }
+      t.image = c; t.needsUpdate = true;
+    }
     return (HTEX[key] = t);
   }
   function headTex(role, q) { return dataTex(role + '|' + q, root.GJ3_HD_ASSETS.heads[role].tex[q]); }

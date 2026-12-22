@@ -153,6 +153,10 @@ async function dist(browser) {
   assert.ok(ok, 'dist: 埋め込んだデータから読み込める');
   const hd = await p.evaluate(() => { const f = window.GENJI.S3F.make('fujitsubo', { pose: 'sit' }); const r = !!f.hd; f.dispose(); return r; });
   assert.ok(hd, 'dist: 高精細の人物を作れる');
+  /* 顔の画像を読み終える前に描いても黒くならない（作った直後＝同じ処理の中で画像があるか） */
+  const blank = await p.evaluate(() => { const f = window.GENJI.S3F.make('haha', { pose: 'sit' }), out = []; let n = 0;
+    f.root.traverse((o) => [].concat(o.material || []).forEach((m) => { if (m.map) { n++; if (!m.map.image) out.push(o.name || o.type); } })); f.dispose(); return { n, out }; });
+  assert.ok(blank.n > 0, 'dist: 顔の画像を使っている'); assert.deepEqual(blank.out, [], 'dist: 読み終える前の画像が空（黒い顔になる）');
   assert.deepEqual(errors, [], 'dist: エラーなし');
   await p.close();
   console.log('✔ 一枚 HTML（dist）でも高精細の人物');
