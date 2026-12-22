@@ -133,7 +133,7 @@
     { x: '熱にうかされた{瞼|まぶた}の裏に、ひとりの人の面影が浮かぶ。思ってはならない人の。', b: 'think', fx: 'dim' },
 
     { t: 'scene', stage: 'seiryoden', light: 'day', season: 'spring', fade: 'cross',
-      cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'fujitsubo', at: 'misu', pose: 'sit' }, { id: 'wakamiya', at: 'naka', pose: 'sit' }],
+      cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'fujitsubo', at: 'misu', pose: 'sit' }, { id: 'wakamiya', at: 'naka', pose: 'sit', age: 'warawa' }],
       caption: '思い出——元服の前、内裏' },
     { x: '三つの年に母を亡くした。その後、父帝は、亡き母によく似ているという{藤壺|ふじつぼ}の宮を后に迎えた。幼いあなたは、父に連れられて、その{御簾|みす}の内にも入った。', at: 'fujitsubo' },
     { x: 'ここからは、原文の段が出る。まず原文を読み、次に問いに答える。物語の中の言葉が原文そのままのときは、それとわかる印が付く。', w: 'kataribe' },

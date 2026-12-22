@@ -42,6 +42,7 @@
   }
   function dollInner(id, pose, dir) {
     var c = charOf(id), look = c.look || { kind: 'juni', colors: ['#b9a7c9', '#e6dcee', '#f6f2f8'] };
+    if (S.age && S.age[id] && S.age[id] !== look.kind) look = { kind: S.age[id], colors: look.colors };   /* 場面での年ごろ（cast の age） */
     var col = look.colors && look.colors.length ? look.colors : ['#b9a7c9'];
     var kind = look.kind || 'juni', k = '', i;
     var female = /juni|kouchiki|shojo|ama/.test(kind), small = { shojo: .8, warawa: .68, chigo: .5 }[kind] || 1;
@@ -320,14 +321,15 @@
       (light === 'night' ? '<circle cx="24" cy="30" r="9" fill="#f2c56a" opacity=".22"/>' : '');
     S.layer.arrows.innerHTML = '';
     S.layer.cast.innerHTML = '';
-    S.cast = {}; S.order = [];
+    S.cast = {}; S.order = []; S.age = {};
+    (n.cast || []).forEach(function (c) { if (c && c.age) S.age[c.id] = c.age; });
     var used = {};
     (n.cast || []).forEach(function (c) {
       var id = typeof c === 'string' ? c : c.id, at = typeof c === 'object' ? c.at : null;
       if (!id || S.cast[id]) return;
       if (!at || !slotXY(n.stage, at)) { at = AUTO.filter(function (a) { return !used[a]; })[0] || 'naka'; }
       /* 幼子（chigo）を hold の人と同じ立ち位置に置いたとき：抱かれた嬰児として、その人の胸に（別の人形は立てない） */
-      var hk = /chigo/.test((charOf(id).look || {}).kind || '') && S.order.filter(function (k) { return S.cast[k].at === at && S.cast[k].pose === 'hold'; })[0];
+      var hk = /chigo/.test(S.age[id] || (charOf(id).look || {}).kind || '') && S.order.filter(function (k) { return S.cast[k].at === at && S.cast[k].pose === 'hold'; })[0];
       if (hk) { S.cast[id] = { el: g(), x: S.cast[hk].x + 1, y: S.cast[hk].y - 2, at: at, pose: 'held', held: hk }; return; }
       var xy = slotXY(n.stage, at).slice();
       var lieAt = used[at] && S.order.some(function (k) { return S.cast[k].at === at && S.cast[k].pose === 'lie'; });

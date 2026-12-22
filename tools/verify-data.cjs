@@ -97,11 +97,11 @@ function verify(G, only) {
           const id = typeof c === 'string' ? c : c.id;
           if (!isChar(id)) E(`${where}: 人物 ${id} がありません`);
           cast.push(id);
-          if (typeof c === 'object') { slotOk(stage, c.at, where); if (c.pose && !S.poses.includes(c.pose)) E(`${where}: 姿勢 ${c.pose} が不正`); }
+          if (typeof c === 'object') { slotOk(stage, c.at, where); if (c.pose && !S.poses.includes(c.pose)) E(`${where}: 姿勢 ${c.pose} が不正`); if (c.age && !(S.ages || []).includes(c.age)) E(`${where}: 年ごろ ${c.age} が不正`); }
         });
         /* 触れ合う姿勢：抱かれた幼子は抱く人と同じ立ち位置に。撫でる人には相手がいる（docs/CONTRACT.md「姿勢」） */
         const cs = (n.cast || []).map((c) => (typeof c === 'string' ? { id: c } : c));
-        cs.filter((c) => G.chars[c.id] && G.chars[c.id].look && G.chars[c.id].look.kind === 'chigo').forEach((c) => {
+        cs.filter((c) => G.chars[c.id] && G.chars[c.id].look && (c.age || G.chars[c.id].look.kind) === 'chigo').forEach((c) => {
           const hd = cs.filter((h) => h.pose === 'hold');
           if (hd.length && !hd.some((h) => h.at === c.at)) W(`${where}: 幼子 ${c.id} は hold の人（${hd.map((h) => h.id).join('・')}）と同じ立ち位置に置くと腕の中に抱かれる`);
         });

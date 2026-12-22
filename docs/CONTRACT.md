@@ -59,7 +59,7 @@ GENJI.registerChapter({
 
 | t | 中身 |
 |---|---|
-| `scene` | `stage`, `light`, `season?`, `cast: ['id' | {id, at, pose?}]`, `card?: {title, sub}`（段の題）, `caption?`, `fade?` |
+| `scene` | `stage`, `light`, `season?`, `cast: ['id' | {id, at, pose?, age?}]`（`age`＝その場面での見た目の年ごろ。stage-spec の `ages`。年月がたって育った子を、帖の人物表の姿と別の年ごろで出すとき）, `card?: {title, sub}`（段の題）, `caption?`, `fade?` |
 | `say` | `w?`（話し手。省くと地の文）, `x`, `b?`（吹き出し）, `at?`（カメラ）, `pose?: {id: 姿勢}`, `fx?`, `sfx?`, `src?: 'gen'`（原文そのままの引用。画面で区別して出す） |
 | `gen` | `g`（原文の段 id）。原文・現代語訳・語注を出し、原文帳に綴じる |
 | `ask` | `k`, `w?`, `q`（問い）, `stem?`（問う原文。【】で語を強調）, `o: [選択肢]`, `hint?`, `exp?`（解説）, `bunpo?`（図鑑 id）, `arrows?` |

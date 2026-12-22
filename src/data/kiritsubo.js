@@ -1357,7 +1357,7 @@
         arrows: [{ from: 'haha', to: 'mikado', kind: 'kenjo' }], bunpo: 'b-kikoyu' },
       { t: 'gen', g: 'k19' },
 
-      { t: 'scene', stage: 'seiryoden', light: 'day', season: 'spring', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'fujitsubo', at: 'misu', pose: 'fan' }, { id: 'wakamiya', at: 'naka', pose: 'sit' }], caption: '年月がたって・清涼殿', fade: 'white' },
+      { t: 'scene', stage: 'seiryoden', light: 'day', season: 'spring', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'fujitsubo', at: 'misu', pose: 'fan' }, { id: 'wakamiya', at: 'naka', pose: 'sit', age: 'warawa' }], caption: '年月がたって・清涼殿', fade: 'white' },
       { x: '年月が流れた。帝は、どの方を見ても、あなたの面影をさがしてしまう。そこへ、先帝の四の宮が入内なさった。', at: 'mikado', fx: 'petals' },
       { w: 'kataribe', src: 'gen', x: '{藤壺|ふぢつぼ}と聞こゆ。げに、{御容貌|おほんかたち}ありさま、あやしきまでぞおぼえたまへる。', at: 'fujitsubo' },
       { t: 'ask', k: 'read', q: '語り手は、藤壺（これ）と桐壺の更衣（かれ）の違いを、どこに見ているか。', stem: 'これは、人の【御際まさりて】……かれは、人の【許しきこえざりし】に',

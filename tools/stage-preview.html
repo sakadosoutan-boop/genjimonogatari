@@ -95,7 +95,7 @@
 
   function castOf() {
     var p = $('preset').value;
-    if (q.cast) return q.cast.split(',').map(function (s) { var a = s.split(':'); return { id: a[0], at: a[1] || undefined, pose: a[2] || undefined }; });
+    if (q.cast) return q.cast.split(',').map(function (s) { var a = s.split(':'); return { id: a[0], at: a[1] || undefined, pose: a[2] || undefined, age: a[3] || undefined }; });
     if (p === 'なし') return [];
     if (p === '見本') return PRESET[cur.stage] || [];
     return [{ id: p, at: 'naka' }, { id: p === 'koui' ? 'nyobo' : 'koui', at: 'nakaR' }];
