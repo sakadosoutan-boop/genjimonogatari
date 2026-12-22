@@ -45,9 +45,10 @@
   var PKEYS = ['lean', 'yaw', 'hp', 'hy', 'lf', 'ls', 'rf', 'rs', 'wy'];
   F.POSES = Object.keys(POSE);
 
-  function lookOf(id) {
-    var c = G.chars && G.chars[id];
-    return (c && c.look) || { kind: 'juni', colors: ['#8c8a86', '#c8c6c0', '#efeeea'] };
+  /* age：場面での年ごろ（stage-spec の ages）。人物表の型と違えば、色はそのままに型だけ替える */
+  function lookOf(id, age) {
+    var c = G.chars && G.chars[id], L = (c && c.look) || { kind: 'juni', colors: ['#8c8a86', '#c8c6c0', '#efeeea'] };
+    return age && KIND[age] && L.kind !== age ? { kind: age, colors: L.colors, note: L.note } : L;
   }
   function shade(hex, k) { var c = new T.Color(hex); c.offsetHSL(0, 0, k); return '#' + c.getHexString(); }
   function hue(hex, dh, dl) { var c = new T.Color(hex); c.offsetHSL(dh, 0, dl || 0); return '#' + c.getHexString(); }
@@ -75,13 +76,13 @@
 
   function Fig(id, opts) {
     opts = opts || {};
-    var look = lookOf(id), kd = KIND[look.kind] || KIND.juni, self = this;
+    var look = lookOf(id, opts.age), kd = KIND[look.kind] || KIND.juni, self = this;
     this.id = id; this.kd = kd; this.kind = look.kind;
     var cols = (look.colors || ['#888']).slice();
     if (opts.variant) cols = cols.map(function (c, i) { return hue(c, 0.035 * opts.variant * (i % 2 ? -1 : 1), i ? 0 : -0.03 * opts.variant); });
     this.cols = cols;
     this.boy = !kd.fem || id === 'ichinomiya' || id === 'wakamiya';
-    this.fem = kd.fem && id !== 'ichinomiya';
+    this.fem = kd.fem && !(this.boy && look.kind === 'warawa');
     this.seed = (opts.seed || 0) + id.length * 1.7;
     this.scale = kd.sc * (opts.scale || 1);
     this.trail = look.kind === 'juni' || look.kind === 'kouchiki' ? 1 : look.kind === 'ama' ? 0.55 : 0.4;
@@ -165,7 +166,7 @@
         b.add(sph, HAIR, K.M(0, hy + 0.02, -0.03, 0, 0, 0, 0.096, 0.1, 0.098));
       }
     }
-    if (this.id === 'ichinomiya') [-1, 1].forEach(function (s) {          // 角髪（みづら）
+    if (this.boy && this.kind === 'warawa') [-1, 1].forEach(function (s) {          // 角髪（みづら）
       b.add(sph, HAIR, K.M(s * 0.1, hy - 0.03, 0, 0, 0, 0, 0.032, 0.05, 0.035));
     });
     var top = hy + ry - 0.012;
@@ -321,5 +322,5 @@
   };
   F.lookOf = lookOf;
   /* 立ち姿が自然な人物かどうか（既定の姿勢を決める手がかり） */
-  F.kindOf = function (id) { return lookOf(id).kind; };
+  F.kindOf = function (id, age) { return lookOf(id, age).kind; };
 })(typeof window !== 'undefined' ? window : globalThis);

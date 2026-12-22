@@ -104,8 +104,12 @@ async function walk(browser, ch, vp) {
       await p.waitForTimeout(st.mode === 'card' ? 500 : 120);
       const info = await p.evaluate(() => {
         const St = window.GENJI.Stage3D, E = window.GENJI.Engine, n = E._cur() || {};
+        const t0 = performance.now();
+        St._state.hold = true;
         try { if (St._settle) St._settle(); } catch (e) {}
+        const t1 = performance.now();
         let fr = null; try { fr = St._frame ? St._frame() : null; } catch (e) { fr = { err: String(e) }; }
+        if (fr) fr.ms = [Math.round(t1 - t0), Math.round(performance.now() - t1)];
         const ps = document.querySelector('.gj-panel'), pr = ps && ps.offsetParent ? ps.getBoundingClientRect() : null;
         return { fr, t: n.t || 'say', w: n.w || '', at: n.at || '', x: String(n.x || n.q || '').replace(/\{([^|}]*)\|[^}]*\}/g, '$1').slice(0, 40), panel: pr && { top: pr.top, h: pr.height } };
       });
@@ -115,11 +119,12 @@ async function walk(browser, ch, vp) {
       const rec = Object.assign({ n, file: name, node: st.node, act: st.act, mode: st.mode }, info);
       rec.bad = judge(rec);
       report.push(rec);
-      log(name);
+      log(name + ' ' + JSON.stringify(info.fr && info.fr.ms));
       if (rec.bad.length) console.log('  ' + ch + ' ' + vp.width + 'x' + vp.height + ' ' + name + ' ' + rec.bad.join(' / '));
     }
     if (done) break;
     if (st.mode === 'end') break;
+    await p.evaluate((pl) => { const S3 = window.GENJI.Stage3D && window.GENJI.Stage3D._state; if (S3) S3.hold = !pl; }, st.playing);
     await p.evaluate(STEP);
     await p.waitForTimeout(st.playing ? 400 : 60);
   }
@@ -149,7 +154,7 @@ async function sheets(browser, ch, vp) {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch();
   for (const vp of VPS) for (const ch of CHS) {
     if (!opt('sheet-only', false)) await walk(browser, ch, vp);
     await sheets(browser, ch, vp);

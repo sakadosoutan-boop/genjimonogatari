@@ -196,10 +196,10 @@
     var k;
     for (k in S.figs) S.figs[k] = S.figs[k].map(function (f, i) {
       if (f.hd) return f;
-      var n = F.make(k, { variant: i, seed: f.seed, pose: f.pose, quality: S.q, far: (S.set.figScale || 1) > 1.6 || S.figs[k].length > 1 && (S.set.figScale || 1) > 1.3 });
+      var n = F.make(k, { variant: i, seed: f.seed, pose: f.pose, age: f.age, quality: S.q, far: (S.set.figScale || 1) > 1.6 || S.figs[k].length > 1 && (S.set.figScale || 1) > 1.3 });
       if (!n.hd) return f;
       n.root.position.copy(f.root.position); n.root.rotation.copy(f.root.rotation); n.root.scale.multiplyScalar(S.set.figScale || 1);
-      n.root.visible = f.root.visible; n.at = f.at; n.speak(k === S.speaker && i === 0);
+      n.root.visible = f.root.visible; n.at = f.at; n.age = f.age; n.speak(k === S.speaker && i === 0);
       S.scene.add(n.root); f.dispose();
       return n;
     });
@@ -218,7 +218,7 @@
     at = at || 'naka';
     var sl = c.pos || set.slots[at] || [0, 0, 0, 0], same = 0;
     S.order.forEach(function (k) { if (S.figs[k][0].at === at) same++; });
-    var kind = F.kindOf(id), pose = c.pose || ((set.standing || STANDS[at]) ? 'stand' : 'sit');
+    var kind = F.kindOf(id, c.age), pose = c.pose || ((set.standing || STANDS[at]) ? 'stand' : 'sit');
     /* 幼子（chigo）を、hold の人と同じ立ち位置に置いたとき：その人の腕の中の嬰児として扱い、別の人形は立てない */
     if (kind === 'chigo') for (i = 0; i < S.order.length; i++) {
       var hf = S.figs[S.order[i]][0];
@@ -226,7 +226,7 @@
     }
     var n = F.GROUPS[id] || 1, list = [], fs = set.figScale || 1;
     for (i = 0; i < n; i++) {
-      var f = F.make(id, { variant: i, seed: i * 3.1 + S.order.length, pose: pose, quality: S.q, lite: S.q === 'lite', far: fs > 1.6 || n > 1 && fs > 1.3 });
+      var f = F.make(id, { variant: i, seed: i * 3.1 + S.order.length, pose: pose, age: c.age, quality: S.q, lite: S.q === 'lite', far: fs > 1.6 || n > 1 && fs > 1.3 });
       f.root.scale.multiplyScalar(fs);
       var off = (i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.95 : 0) + same * 1.15, ry = sl[2] || 0, back = i ? 0.45 : 0;
       f.root.position.set(sl[0] + (Math.cos(ry) * off - Math.sin(ry) * back) * fs, sl[3] || 0, sl[1] + (-Math.sin(ry) * off - Math.cos(ry) * back) * fs);
@@ -234,7 +234,7 @@
       /* 同じ立ち位置の二人目以降（枕もと・連れ立つ人）は、その立ち位置の一人目の方へ半ば向き直る */
       if (same && !i) { var first = S.order.filter(function (k) { return S.figs[k][0].at === at && !S.figs[k][0].held; })[0], fh = first && headOf(first, new T.Vector3());
         if (fh) { var ta = Math.atan2(fh.x - f.root.position.x, fh.z - f.root.position.z), dd = ta - ry; while (dd > PI) dd -= PI * 2; while (dd < -PI) dd += PI * 2; f.root.rotation.y = ry + K.clamp(dd, -1.3, 1.3) * 0.6; } }
-      f.at = at; S.scene.add(f.root); list.push(f);
+      f.at = at; f.age = c.age; S.scene.add(f.root); list.push(f);
     }
     S.figs[id] = list; S.order.push(id);
     return list[0];
@@ -263,7 +263,7 @@
     var best = null, bid = null, bd = 1e9, fp = f.root.position, sc = f.root.scale.x || 1, k;
     for (k in S.figs) if (k !== id) S.figs[k].forEach(function (o, i) {
       if (o.held || i) return;
-      var kd = F.kindOf(k), child = kd === 'shojo' || kd === 'warawa' || kd === 'chigo';
+      var kd = F.kindOf(k, o.age), child = kd === 'shojo' || kd === 'warawa' || kd === 'chigo';
       var d = Math.sqrt(Math.pow(o.root.position.x - fp.x, 2) + Math.pow(o.root.position.z - fp.z, 2)) / sc + (child ? 0 : 0.8);
       if (d < bd) { bd = d; best = o; bid = k; }
     });
@@ -506,7 +506,7 @@
   function frame(now) {
     if (!S.running) return;
     S.raf = root.requestAnimationFrame(frame);
-    if (S.hidden || S.off || S.lost || !S.scene || !S.wrap.offsetParent && root.getComputedStyle(S.wrap).position !== 'fixed' && !S.wrap.offsetWidth) { S.last = 0; return; }
+    if (S.hold || S.hidden || S.off || S.lost || !S.scene || !S.wrap.offsetParent && root.getComputedStyle(S.wrap).position !== 'fixed' && !S.wrap.offsetWidth) { S.last = 0; return; }
     var elapsed = S.last ? (now - S.last) / 1000 : 0.016;
     S.last = now;
     draw(Math.min(0.05, elapsed), elapsed);
