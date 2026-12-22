@@ -184,3 +184,251 @@ test('結末：学習記録（コピー用の文）に読解率・読み・ふ�
   assert.match(t, /ふり返り/);
   assert.ok(w.document.querySelector('.gj-end [data-gj="copy"]') && w.document.querySelector('.gj-end [data-gj="print"]'));
 });
+
+test('自動歩行：描画が遅くても進み、途中の本文で止まってから自動で再開する', async () => {
+  const w = boot();
+  const G = w.GENJI, d = w.document, stage = d.createElement('div'), canvas = d.createElement('canvas');
+  const surface = { clearRect() {}, drawImage() {}, fillRect() {}, strokeRect() {}, setLineDash() {},
+    beginPath() {}, lineTo() {}, moveTo() {}, stroke() {}, arc() {}, fill() {} };
+  w.HTMLCanvasElement.prototype.getContext = () => surface;
+  const S = { ui: stage, cv: canvas, w: 390, h: 844, cam: { t: { set() {} } },
+    camera: { position: { set(x) { this.x = x; } }, lookAt() {} } };
+  const route = { len: 103.4, at: (x) => ({ x, z: 0, dx: 1, dz: 0 }), dir: () => [1, 0] };
+  G.S3K = { bx: () => ({ rotation: {} }), mat() {} };
+  G.S3S = { KEN: 2.2, PLAN: { halls: [], route: [[0, 0], [10, 0]] } };
+  w.THREE = {};
+  w.eval(fs.readFileSync(path.join(root, 'src/js/stage3d-activities.js'), 'utf8'));
+  const ctx = { S, load: () => ({ path: route, SC: 2, wd: 3, dynRoot: { remove() {} } }), resize() {},
+    div(cls, parent, tag = 'div') { const el = d.createElement(tag); el.className = cls; parent.appendChild(el); return el; },
+    say(cb, line) { return line ? cb.say(line) : Promise.resolve(); } };
+  const act = {};
+  const seen = [];
+  let next, ended = false;
+  G.S3A.wataru(ctx, act, { events: [{ at: .1, kind: 'door', x: '戸' }, { at: .15, x: '次の本文' }] }, {
+    say(line) { seen.push(line.x); return new Promise((resolve) => { next = resolve; }); }
+  }, () => { ended = true; });
+  await Promise.resolve();
+  const cap = () => stage.querySelector('.gj3-map-cap').textContent;
+  assert.match(cap(), /あと 47 間/);
+  stage.querySelector('[data-a3="auto"]').click();
+  const frame = () => act.frame(.05, 0, 1);
+  frame(); frame();
+  assert.deepEqual(seen, ['戸']);
+  const checkpoint = S.camera.position.x, caption = cap();
+  for (let i = 0; i < 5; i++) frame();
+  assert.equal(S.camera.position.x, checkpoint, '本文の表示中は経過時間ぶん進まない');
+  assert.equal(cap(), caption);
+  assert.match(stage.querySelector('.gj3-hint').textContent, /次へ/);
+  next();
+  await Promise.resolve();
+  frame();
+  assert.ok(S.camera.position.x > checkpoint && S.camera.position.x < .15 * route.len, '戸の手前で止まる');
+  for (let i = 0; i < 5 && seen.length < 2; i++) frame();
+  assert.deepEqual(seen, ['戸', '次の本文']);
+  next();
+  await Promise.resolve();
+  for (let i = 0; i < 20 && cap() !== '着いた'; i++) frame();
+  await Promise.resolve();
+  assert.equal(cap(), '着いた');
+  assert.equal(ended, true);
+  act.cleanup();
+  w.close();
+});
+
+test('結び：左と右を一度ずつ押して組を作り、番号を保ったまま組み替えられる', async () => {
+  const w = boot(null, ['tests/fixtures/chapter.js']), G = w.GENJI;
+  const cfg = G.chapters.tameshi.acts[1].nodes.find((n) => n.g === 'musubi').cfg;
+  const host = w.document.createElement('div');
+  w.document.body.appendChild(host);
+  const result = G.Games.run('musubi', cfg, host, { classroom: true, seed: 'test' });
+  const card = (side, id) => host.querySelector('[data-g="' + side + '"][data-id="' + id + '"]');
+  const badge = (side, id) => card(side, id).querySelector('.gj-ms-n').textContent;
+  const check = () => host.querySelector('[data-g="check"]');
+  assert.match(host.querySelector('.gj-ms-status').textContent, /札を押し/);
+  assert.equal(host.querySelector('.gj-ms-item.sel'), null);
+  card('left', 'l1').click();
+  card('left', 'l1').click();
+  assert.equal(card('left', 'l1').getAttribute('aria-pressed'), 'true', '同じ札を押しても選択を保つ');
+  card('right', 'r2').click();
+  assert.equal(badge('left', 'l1'), '1');
+  assert.equal(badge('right', 'r2'), '1');
+  card('left', 'l2').click();
+  card('right', 'r1').click();
+  assert.equal(badge('right', 'r1'), '2');
+  check().click();
+  assert.equal(host.querySelectorAll('.gj-ms-wrong').length, 4);
+  card('left', 'l1').click();
+  assert.equal(badge('left', 'l1'), '1', '組み替え先を選ぶまで今の組を保つ');
+  card('right', 'r1').click();
+  assert.equal(badge('right', 'r1'), '1');
+  assert.equal(check().disabled, true, '同じ右札が二組に入らない');
+  card('left', 'l2').click();
+  card('right', 'r2').click();
+  assert.equal(badge('right', 'r2'), '2');
+  // 右の札から先に選んでも組める
+  card('right', 'r2').click();
+  card('right', 'r2').click();
+  assert.equal(card('right', 'r2').getAttribute('aria-pressed'), 'true', '右の札も二度押しで外れない');
+  card('left', 'l2').click();
+  assert.equal(badge('right', 'r2'), '2', '右→左の順でも一度ずつで組める');
+  check().click();
+  assert.ok(host.querySelector('.gj-fb.ok'));
+  host.querySelector('[data-g="done"]').click();
+  const report = await result;
+  assert.equal(report.tries, 2);
+  assert.equal(report.ok, false, '一度目の成否を返す');
+  w.close();
+});
+
+test('復習：保存した誤答だけを出し、正解した問いを外して読解率としおりを維持する', () => {
+  const w = boot(null, ['tests/fixtures/chapter.js']), E = w.GENJI.Engine;
+  E.start('tameshi');
+  E._go('q-read');
+  E.pick(1);
+  E.pick(0);
+  E._go('q-subj');
+  E.pick(1);
+  E.pick(0);
+  const saved = JSON.parse(w.localStorage.getItem(KEY));
+  const w2 = boot(saved, ['tests/fixtures/chapter.js']), E2 = w2.GENJI.Engine, d = w2.document;
+  const click = (action, i) => d.querySelector('[data-gj="' + action + '"]' + (i == null ? '' : '[data-i="' + i + '"]')).click();
+  E2.chapter('tameshi');
+  click('review');
+  assert.match(d.querySelector('.gj-modal-body').textContent, /1／2問/);
+  click('review-hint');
+  assert.ok(d.querySelector('.gj-modal .gj-hint'));
+  click('review-pick', 0);
+  assert.ok(d.querySelector('.gj-modal .gj-fb.ok .gj-exp'));
+  click('review-next');
+  click('review-pick', 1);
+  assert.ok(d.querySelector('.gj-modal .gj-fb.ng .gj-fb-right'));
+  click('review-next');
+  assert.match(d.querySelector('.gj-modal-body').textContent, /2問中1問正解/);
+  d.querySelector('.gj-modal-body [data-gj="closemodal"]').click();
+  click('review');
+  assert.match(d.querySelector('.gj-modal-body').textContent, /1／1問.*主語は誰か/);
+  const record = JSON.parse(w2.localStorage.getItem(KEY)).ch.tameshi;
+  assert.deepEqual(record.missed, { 'q-subj': 1 });
+  const { missed, ...story } = record;
+  const { missed: oldMissed, ...oldStory } = saved.ch.tameshi;
+  assert.deepEqual(story, oldStory, '復習は物語の採点や進行に影響しない');
+  w.close();
+  w2.close();
+});
+
+test('壊れた遷移で読了・結末・読解率を更新せず、目次へ戻れる', () => {
+  const cases = [
+    { t: 'go', to: 'missing' },
+    { t: 'unknown' },
+    { t: 'end', e: 'missing' },
+    { id: 'bad', t: 'go', to: 'bad' },
+    { t: 'set', set: { x: true } }
+  ];
+  for (const broken of cases) {
+    const w = boot(null, ['tests/fixtures/chapter.js']), E = w.GENJI.Engine, d = w.document;
+    const ch = w.GENJI.chapters.tameshi;
+    w.GENJI.chapters.tameshi = { ...ch, acts: [
+      { id: 'good', title: '最初の段', nodes: [{ id: 'good', x: '最初の文', next: broken.id || 'bad#0' }] },
+      { id: 'bad', title: '壊れた段', nodes: [broken] }
+    ] };
+    const warnings = [];
+    w.console.warn = (...args) => warnings.push(args.join(' '));
+    E.start('tameshi');
+    E._state().q = E._state().ok = 2;
+    d.querySelector('.gj-panel .gj-next').click();
+    const record = E._meta().ch.tameshi;
+    assert.equal(d.querySelector('.gj-modal h3').textContent, '物語を進められません');
+    assert.ok(d.querySelector('.gj-chapter'));
+    assert.ok(!d.querySelector('.gj-end'));
+    assert.deepEqual(Object.keys(record.cleared), []);
+    assert.deepEqual(Object.keys(record.endings), []);
+    assert.equal(record.q, undefined);
+    assert.equal(record.ok, undefined);
+    assert.equal(record.save.node, 'good');
+    assert.match(warnings[0], /tameshi \/ good/);
+    w.close();
+  }
+});
+
+test('データ検証：next の参照切れを検出する', () => {
+  const { load, verify } = require('../tools/verify-data.cjs');
+  const G = load();
+  G.chapters.kiritsubo.acts[0].nodes[0].next = 'missing-target';
+  assert.ok(verify(G, ['kiritsubo']).errors.some((e) => e.includes('分岐先 missing-target がありません')));
+});
+
+test('文字送り：表示済みのルビとカーソルを残し、途中と最後で全文表示と一致する', () => {
+  const w = boot(), G = w.GENJI, d = w.document;
+  const pending = new Map();
+  let serial = 0;
+  w.setTimeout = (fn, ms) => { pending.set(++serial, { fn, ms }); return serial; };
+  w.clearTimeout = (id) => { pending.delete(id); };
+  function stepTimer(delay) {
+    const [id, task] = pending.entries().next().value;
+    assert.equal(task.ms, delay);
+    pending.delete(id);
+    task.fn();
+  }
+
+  const x = '【{御時|おほんとき}】、\n<&𠮷。';
+  G.UI.say({ x, instant: true });
+  const text = () => d.querySelector('.gj-text');
+  const expected = text().innerHTML;
+  G.UI.say({ x });
+  assert.equal(text().textContent, '');
+  stepTimer(60);
+  const firstRuby = text().querySelector('em ruby'), caret = text().querySelector('.gj-caret');
+  assert.equal(firstRuby.querySelector('rt').textContent, 'おほんとき');
+  stepTimer(54);
+  assert.equal(text().querySelector('em ruby'), firstRuby);
+  assert.equal(text().querySelector('.gj-caret'), caret);
+  stepTimer(184);
+  assert.ok(text().querySelector('br'));
+  assert.equal(G.UI.finishTyping(), true);
+  assert.equal(text().querySelector('em ruby'), firstRuby);
+  assert.equal(text().innerHTML, expected);
+  assert.equal(pending.size, 0);
+  assert.equal(G.UI.finishTyping(), false);
+
+  G.UI.say({ x });
+  assert.equal(G.UI.finishTyping(), true, '最初の一字が出る前でも全文を表示できる');
+  assert.equal(text().innerHTML, expected);
+  G.UI.say({ x });
+  [60, 54, 184, 34, 34, 34, 34].forEach(stepTimer);
+  assert.equal(pending.size, 0);
+  assert.equal(text().innerHTML, expected, '最後まで待っても同じ本文になる');
+
+  G.UI.say({ x });
+  stepTimer(60);
+  G.UI.panel(false);
+  assert.equal(pending.size, 0);
+  assert.equal(text().querySelector('.gj-caret'), null, '本文の窓を閉じたらタイマーとカーソルを片づける');
+  w.close();
+});
+
+test('並べ替え：▲▼で一つずつ動き、押したボタンにフォーカスが残る。札を二枚押すと入れ替わる', async () => {
+  const w = boot(null, ['tests/fixtures/chapter.js']), G = w.GENJI, d = w.document;
+  const node = G.chapters.tameshi.acts.flatMap((a) => a.nodes).find((n) => n.g === 'narabe');
+  const host = d.createElement('div');
+  d.body.appendChild(host);
+  const result = G.Games.run('narabe', node.cfg, host, { classroom: true, seed: 'test' });
+  const order = () => [...host.querySelectorAll('.gj-nb-item')].map((li) => li.getAttribute('data-id'));
+  const start = order();
+  host.querySelector('.gj-nb-mv[data-g="up"][data-id="' + start[1] + '"]').click();
+  assert.deepEqual(order().slice(0, 2), [start[1], start[0]], '▲で一つ上へ');
+  assert.equal(d.activeElement.getAttribute('data-id'), start[1], '動かした札のボタンにフォーカスが残る');
+  host.querySelector('.gj-nb-mv[data-g="down"][data-id="' + start[1] + '"]').click();
+  assert.deepEqual(order(), start, '▼で元へ');
+  const a = start[0], b = start[start.length - 1];
+  host.querySelector('.gj-nb-main[data-id="' + a + '"]').click();
+  host.querySelector('.gj-nb-main[data-id="' + b + '"]').click();
+  assert.equal(order()[0], b, '二枚押すと入れ替わる');
+  assert.equal(order()[start.length - 1], a);
+  // 正しい順に並べて確かめる
+  node.cfg.order.forEach((id, i) => { while (order().indexOf(id) > i) host.querySelector('.gj-nb-mv[data-g="up"][data-id="' + id + '"]').click(); });
+  host.querySelector('[data-g="check"]').click();
+  assert.ok(host.querySelector('.gj-fb.ok'));
+  host.querySelector('[data-g="done"]').click();
+  assert.equal((await result).ok, true);
+  w.close();
+});

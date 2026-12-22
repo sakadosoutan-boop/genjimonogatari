@@ -81,7 +81,11 @@ function verify(G, only) {
     };
     let stage = null, cast = [];
     all.forEach(({ n, where }) => {
-      const t = n.t || 'say';
+      const t = n.t === undefined ? 'say' : n.t;
+      if (n.next !== undefined) {
+        if (typeof n.next !== 'string' || !n.next) E(`${where}: next は空でないノード id を指定する`);
+        else target(n.next, where);
+      }
       count[t] = (count[t] || 0) + 1;
       if (t === 'scene') {
         if (!S.stages[n.stage]) E(`${where}: 舞台 ${n.stage} がありません`);
@@ -93,11 +97,11 @@ function verify(G, only) {
           const id = typeof c === 'string' ? c : c.id;
           if (!isChar(id)) E(`${where}: 人物 ${id} がありません`);
           cast.push(id);
-          if (typeof c === 'object') { slotOk(stage, c.at, where); if (c.pose && !S.poses.includes(c.pose)) E(`${where}: 姿勢 ${c.pose} が不正`); }
+          if (typeof c === 'object') { slotOk(stage, c.at, where); if (c.pose && !S.poses.includes(c.pose)) E(`${where}: 姿勢 ${c.pose} が不正`); if (c.age && !(S.ages || []).includes(c.age)) E(`${where}: 年ごろ ${c.age} が不正`); }
         });
         /* 触れ合う姿勢：抱かれた幼子は抱く人と同じ立ち位置に。撫でる人には相手がいる（docs/CONTRACT.md「姿勢」） */
         const cs = (n.cast || []).map((c) => (typeof c === 'string' ? { id: c } : c));
-        cs.filter((c) => G.chars[c.id] && G.chars[c.id].look && G.chars[c.id].look.kind === 'chigo').forEach((c) => {
+        cs.filter((c) => G.chars[c.id] && G.chars[c.id].look && (c.age || G.chars[c.id].look.kind) === 'chigo').forEach((c) => {
           const hd = cs.filter((h) => h.pose === 'hold');
           if (hd.length && !hd.some((h) => h.at === c.at)) W(`${where}: 幼子 ${c.id} は hold の人（${hd.map((h) => h.id).join('・')}）と同じ立ち位置に置くと腕の中に抱かれる`);
         });

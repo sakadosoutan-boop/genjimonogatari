@@ -42,6 +42,7 @@
   }
   function dollInner(id, pose, dir) {
     var c = charOf(id), look = c.look || { kind: 'juni', colors: ['#b9a7c9', '#e6dcee', '#f6f2f8'] };
+    if (S.age && S.age[id] && S.age[id] !== look.kind) look = { kind: S.age[id], colors: look.colors };   /* 場面での年ごろ（cast の age） */
     var col = look.colors && look.colors.length ? look.colors : ['#b9a7c9'];
     var kind = look.kind || 'juni', k = '', i;
     var female = /juni|kouchiki|shojo|ama/.test(kind), small = { shojo: .8, warawa: .68, chigo: .5 }[kind] || 1;
@@ -99,7 +100,10 @@
     // 撫でる：子の側（dir）へ袖をのばし、手を子の頭に
     if (pose === 'stroke') { var sd = dir || 1; k += '<path d="M' + (sd * 1.5) + ' ' + (hy + 4.6) + ' Q' + (sd * 6) + ' ' + (hy + 1) + ' ' + (sd * 10.5) + ' ' + (hy + 2.4) + ' L' + (sd * 10.4) + ' ' + (hy + 4.4) + ' Q' + (sd * 6) + ' ' + (hy + 3.6) + ' ' + (sd * 2.4) + ' ' + (hy + 7.4) + ' Z" fill="' + col[0] + '"' + ink + '/><ellipse cx="' + (sd * 11.6) + '" cy="' + (hy + 2.6) + '" rx="1.2" ry=".7" fill="#f6ecdc" stroke="rgba(60,40,30,.4)" stroke-width=".15"/>'; }
     // 印（seal）：誰かが一目で分かる小さな名札
-    k += '<circle cx="0" cy="-4.2" r="2.5" fill="#fbf5e6" stroke="' + col[0] + '" stroke-width=".55"/><circle cx="0" cy="-4.2" r="2.05" fill="none" stroke="' + col[0] + '" stroke-width=".18"/><text x="0" y="-3.05" text-anchor="middle" font-size="3.1" font-weight="700" fill="#3a2a3c">' + esc(c.seal || '?') + '</text>';
+    // 臥す・平伏で体を回しても、印の字は立てたまま（体の外に置く）
+    var flat = pose === 'lie' || pose === 'bow', sy = flat ? (pose === 'lie' ? -6.2 : -7.4) : -4.2, sx = pose === 'lie' ? -5.5 : 0;
+    var seal = '<circle cx="' + sx + '" cy="' + sy + '" r="2.5" fill="#fbf5e6" stroke="' + col[0] + '" stroke-width=".55"/><circle cx="' + sx + '" cy="' + sy + '" r="2.05" fill="none" stroke="' + col[0] + '" stroke-width=".18"/><text x="' + sx + '" y="' + (sy + 1.15) + '" text-anchor="middle" font-size="3.1" font-weight="700" fill="#3a2a3c">' + esc(c.seal || '?') + '</text>';
+    if (!flat) k += seal;
     var tf = 'scale(' + small + ')';
     if (standing && female) tf += ' scale(.86,1.2)';
     if (standing && !female) tf += ' scale(.95,1.12)';
@@ -108,7 +112,7 @@
     if (pose === 'peek') tf += ' rotate(-13)';
     if (pose === 'run') tf += ' rotate(11)';
     if (pose === 'turn') tf += ' scale(-1,1) rotate(-7)';
-    return '<g class="gj-s2-body' + (pose === 'run' ? ' gj-s2-run' : '') + '" transform="' + tf + '">' + k + '</g>';
+    return '<g class="gj-s2-body' + (pose === 'run' ? ' gj-s2-run' : '') + '" transform="' + tf + '">' + k + '</g>' + (flat ? '<g transform="scale(' + small + ')">' + seal + '</g>' : '');
   }
   /** 人物一覧などで使う、単体の人形の SVG 文字列。 */
   function dollSVG(id, pose) {
@@ -341,14 +345,15 @@
       (light === 'night' ? '<circle cx="24" cy="30" r="9" fill="#f2c56a" opacity=".22"/>' : '');
     S.layer.arrows.innerHTML = '';
     S.layer.cast.innerHTML = '';
-    S.cast = {}; S.order = [];
+    S.cast = {}; S.order = []; S.age = {};
+    (n.cast || []).forEach(function (c) { if (c && c.age) S.age[c.id] = c.age; });
     var used = {};
     (n.cast || []).forEach(function (c) {
       var id = typeof c === 'string' ? c : c.id, at = typeof c === 'object' ? c.at : null;
       if (!id || S.cast[id]) return;
       if (!at || !slotXY(n.stage, at)) { at = AUTO.filter(function (a) { return !used[a]; })[0] || 'naka'; }
       /* 幼子（chigo）を hold の人と同じ立ち位置に置いたとき：抱かれた嬰児として、その人の胸に（別の人形は立てない） */
-      var hk = /chigo/.test((charOf(id).look || {}).kind || '') && S.order.filter(function (k) { return S.cast[k].at === at && S.cast[k].pose === 'hold'; })[0];
+      var hk = /chigo/.test(S.age[id] || (charOf(id).look || {}).kind || '') && S.order.filter(function (k) { return S.cast[k].at === at && S.cast[k].pose === 'hold'; })[0];
       if (hk) { S.cast[id] = { el: g(), x: S.cast[hk].x + 1, y: S.cast[hk].y - 2, at: at, pose: 'held', held: hk }; return; }
       var xy = slotXY(n.stage, at).slice();
       var lieAt = used[at] && S.order.some(function (k) { return S.cast[k].at === at && S.cast[k].pose === 'lie'; });

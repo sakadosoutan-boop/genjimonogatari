@@ -59,7 +59,7 @@ GENJI.registerChapter({
 
 | t | 中身 |
 |---|---|
-| `scene` | `stage`, `light`, `season?`, `cast: ['id' | {id, at, pose?}]`, `card?: {title, sub}`（段の題）, `caption?`, `fade?` |
+| `scene` | `stage`, `light`, `season?`, `cast: ['id' | {id, at, pose?, age?}]`（`age`＝その場面での見た目の年ごろ。stage-spec の `ages`。年月がたって育った子を、帖の人物表の姿と別の年ごろで出すとき）, `card?: {title, sub}`（段の題）, `caption?`, `fade?` |
 | `say` | `w?`（話し手。省くと地の文）, `x`, `b?`（吹き出し）, `at?`（カメラ）, `pose?: {id: 姿勢}`, `fx?`, `sfx?`, `src?: 'gen'`（原文そのままの引用。画面で区別して出す） |
 | `gen` | `g`（原文の段 id）。原文・現代語訳・語注を出し、原文帳に綴じる |
 | `ask` | `k`, `w?`, `q`（問い）, `stem?`（問う原文。【】で語を強調）, `o: [選択肢]`, `hint?`, `exp?`（解説）, `bunpo?`（図鑑 id）, `arrows?` |
@@ -113,7 +113,7 @@ GENJI.registerChapter({
 | `wataru` | 3D | 渡殿を歩いて渡る。`{ stage: 'kokyu'|'watadono', from, to, intro, outro, events: [{ at: 0〜1（道のり）, w?, x, fx?, kind?: 'whisper'|'block'|'dirt'|'door' }] }` |
 | `kaimami` | 3D | 垣間見。`{ stage: 'soubou', intro, outro, targets: [{ id: 人物id, label, x: 見つけたときに出す原文の描写, yaku, gen? }] }` |
 | `narabe` | DOM | 並べ替え。`{ q, items: [{id, x, sub?}], order: [正しい順の id], top, bottom, exp }` |
-| `musubi` | DOM | 線で結ぶ。`{ q, left: [{id, x}], right: [{id, x}], pairs: {左id: 右id}, exp }` |
+| `musubi` | DOM | 左右の札で組を作り、同じ番号を添える。`{ q, left: [{id, x}], right: [{id, x}], pairs: {左id: 右id}, exp }` |
 
 授業モードでは遊びに失敗はない（`go` へ進む）。
 
@@ -159,7 +159,7 @@ activity(kind, cfg, cb)         // 3D の遊びを始める。→ { stop() }
 
 ## 3D の遊びの差し込み口（実装メモ）
 
-- 3D の遊びは `GENJI.S3A[kind] = function (ctx, act, cfg, cb, finish)`（`stage3d-activities.js`）。`act.frame(dt, t)` を置くと、その間のカメラは遊び側が動かす。`act.cleanup` で後始末。終わりは `finish(result)`。
+- 3D の遊びは `GENJI.S3A[kind] = function (ctx, act, cfg, cb, finish)`（`stage3d-activities.js`）。`act.frame(dt, t, elapsed)` を置くと、その間のカメラは遊び側が動かす。`act.cleanup` で後始末。終わりは `finish(result)`。
 - 遊びの補助ボタン（自動で歩く・手がかり）には `data-a3="auto"` をつける（タッチやキーボードが使いにくい生徒のための道でもあり、自動テストもこれを押す）。
 - `wataru` は `cfg.stage` が `kokyu` なら桐壺から清涼殿まで全行程、`watadono` なら途中の廊ひとつ分を歩く。
 - `kaimami` は小柴垣から一歩さがった所（垣の外）から望む。手前の柴は前ぼけ（`gj3-kaki`）として画面に掛け、部屋は垣の向こうに遠く見せる。

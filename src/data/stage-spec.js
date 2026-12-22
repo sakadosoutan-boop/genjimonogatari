@@ -35,6 +35,8 @@
      *   peek のぞく / run 走る / write 書く / pray 手を合わせる・経を読む / turn 顔をそむける / hold 幼子を抱く
  *   stroke そばに座る子の髪をなでる（いちばん近い子の頭へ手をのばす）
  *   hold の人と同じ立ち位置に幼子（chigo の人物）を置くと、その幼子は抱かれた嬰児として腕の中に描く（別の人形は立てない） */
+    /* 年ごろ（cast の age）：人物表の姿とは別の年ごろで出す。chigo＝幼子（三つほどまで）／warawa＝童（七〜十二ほど。元服前） */
+    ages:    ['chigo', 'warawa'],
     /* カメラの寄り先（at）：'wide'、人物 id、立ち位置の名前のどれか */
     fx:      ['shake', 'petals', 'leaves', 'rain', 'mist', 'dim', 'flash', 'wind'],
     sfx:     ['koto', 'fue', 'kane', 'suzume', 'kaze', 'ame', 'mushi', 'ashioto', 'to', 'namida'],

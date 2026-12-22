@@ -16,6 +16,36 @@
     night: { bg: '#20263c', hemi: ['#6f7ba6', '#262637', 0.62], sun: ['#93a4d6', 0.22, [3, 9, 5]], amb: 0.06, dark: 1, lamp: 1.1, exp: 0.95 },
     moon:  { bg: '#313c5c', hemi: ['#97a8d0', '#2e3046', 0.72], sun: ['#d3deff', 0.5, [-6, 9, 3]], amb: 0.06, dark: 1, lamp: 0.7, moon: 1, exp: 1.0 }
   };
+  // カメラを回しても稜線がつながる遠景。水平方向は周期関数で閉じる。
+  function horizon(sc, env) {
+    var night=env.light==='night'||env.light==='moon', autumn=env.season==='autumn', winter=env.season==='winter';
+    var sky={day:'#83b2cb',dawn:'#aa9eb4',dusk:'#865f89',night:'#10162e',moon:'#182344'}[env.light];
+    var canvas=K.canvas(env.low?1024:2048,512,function(g,w,h){
+      var rand=K.rng(417), grad=g.createLinearGradient(0,0,0,h);
+      grad.addColorStop(0,sky);grad.addColorStop(.49,LIGHTS[env.light].bg);
+      grad.addColorStop(.75,night?'#242b40':winter?'#c5cddd':autumn?'#ad8957':'#84935f');
+      g.fillStyle=grad;g.fillRect(0,0,w,h);
+      if(night) for(var j=0;j<370;j++){
+        g.fillStyle='rgba(255,246,221,'+(.2+rand()*.62)+')';g.fillRect(rand()*w,rand()*215,1.2,1.2);
+      }
+      for(var i=0;i<3;i++){
+        g.beginPath();g.moveTo(0,h);
+        for(var x=0;x<=w;x++){
+          var a=x*2*PI/w, y=209+i*21+(16-i*3)*Math.sin(a*9+i*4)+7*Math.cos(a*19+i)+3*Math.sin(a*47+2*i);
+          g.lineTo(x,y+rand()*(i+1));
+        }
+        var mist=g.createLinearGradient(0,185+i*21,0,266+i*21);
+        mist.addColorStop(0,night?'#101a32':winter?'#9bafc4':autumn?'#8b6656':'#527776');
+        mist.addColorStop(1,LIGHTS[env.light].bg);g.globalAlpha=.42+.16*i;
+        g.lineTo(w,h);g.fillStyle=mist;g.fill();
+      }
+    });
+    var map=new T.CanvasTexture(canvas);map.encoding=T.sRGBEncoding;
+    var mat=new T.MeshBasicMaterial({map:map,side:T.BackSide,fog:false,depthWrite:false,toneMapped:false});
+    mat.addEventListener('dispose',function(){map.dispose();});
+    var hills=new T.Mesh(new T.CylinderGeometry(165,165,240,96,1,true),mat);
+    hills.renderOrder=-5;sc.add(hills);
+  }
   var KEIGO = { sonkei: '尊敬', kenjo: '謙譲', teinei: '丁寧' };
   /* 映り込み用の環境（外部の HDRI は使わず、紙の色の箱に明るい窓を描いたもの。鴻門の会 koumon-lighting.js と同じ考え） */
   var ENV = {};
@@ -61,6 +91,7 @@
     S.el = el;
     S.wrap = div('gj3-root', el);
     S.cv = div('gj3-canvas', S.wrap, 'canvas');
+    S.cv.setAttribute('aria-hidden', 'true');
     try {
       S.renderer = new T.WebGLRenderer({ canvas: S.cv, antialias: S.q === 'high', alpha: false, powerPreference: 'high-performance' });
     } catch (e) { S.sup = false; el.removeChild(S.wrap); S.el = null; return false; }
@@ -71,13 +102,13 @@
     S.camera = new T.PerspectiveCamera(30, 1, 0.3, 400);
     S.cam = { t: new T.Vector3(), az: 0.4, el: 0.85, dist: 20 }; S.goal = { t: new T.Vector3(), az: 0.4, el: 0.85, dist: 20 };
     S.kumo = div('gj3-kumo', S.wrap); S.moon = div('gj3-moon', S.wrap); S.veil = div('gj3-veil', S.wrap);
-    S.svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'); S.svg.setAttribute('class', 'gj3-arrows'); S.wrap.appendChild(S.svg);
+    S.svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'); S.svg.setAttribute('class', 'gj3-arrows'); S.svg.setAttribute('aria-hidden', 'true'); S.wrap.appendChild(S.svg);
     S.legend = div('gj3-legend', S.wrap); S.legend.hidden = true;
     S.ui = div('gj3-act', S.wrap);
     S.onRes = function () { resize(); };
     root.addEventListener('resize', S.onRes);
     if (root.ResizeObserver) { S.ro = new root.ResizeObserver(S.onRes); S.ro.observe(el); }
-    S.onVis = function () { S.hidden = doc.hidden; };
+    S.onVis = function () { S.hidden = doc.hidden; S.last = 0; };
     doc.addEventListener('visibilitychange', S.onVis);
     if (root.IntersectionObserver) { S.io = new root.IntersectionObserver(function (es) { S.off = !es[0].isIntersecting; }); S.io.observe(S.wrap); }
     S.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); S.lost = true; });
@@ -146,6 +177,7 @@
     var set = S.set = opt.custom ? opt.custom(env) : SETS.build(node.stage, env, opt);
     var sc = S.scene = new T.Scene();
     sc.background = K.col(L.bg);
+    if (!opt.custom) horizon(sc, env);
     sc.fog = new T.Fog(K.col(L.bg), 60, 240);
     sc.add(set.g);
     /* 高画質では映り込みの環境が回り込む光を担うので、半球光は弱める */
@@ -195,10 +227,10 @@
     var k;
     for (k in S.figs) S.figs[k] = S.figs[k].map(function (f, i) {
       if (f.hd) return f;
-      var n = F.make(k, { variant: i, seed: f.seed, pose: f.pose, quality: S.q, far: (S.set.figScale || 1) > 1.6 || S.figs[k].length > 1 && (S.set.figScale || 1) > 1.3 });
+      var n = F.make(k, { variant: i, seed: f.seed, pose: f.pose, age: f.age, quality: S.q, far: (S.set.figScale || 1) > 1.6 || S.figs[k].length > 1 && (S.set.figScale || 1) > 1.3 });
       if (!n.hd) return f;
       n.root.position.copy(f.root.position); n.root.rotation.copy(f.root.rotation); n.root.scale.multiplyScalar(S.set.figScale || 1);
-      n.root.visible = f.root.visible; n.at = f.at; n.speak(k === S.speaker && i === 0);
+      n.root.visible = f.root.visible; n.at = f.at; n.age = f.age; n.speak(k === S.speaker && i === 0);
       S.scene.add(n.root); f.dispose();
       return n;
     });
@@ -217,7 +249,7 @@
     at = at || 'naka';
     var sl = c.pos || set.slots[at] || [0, 0, 0, 0], same = 0;
     S.order.forEach(function (k) { if (S.figs[k][0].at === at) same++; });
-    var kind = F.kindOf(id), pose = c.pose || ((set.standing || STANDS[at]) ? 'stand' : 'sit');
+    var kind = F.kindOf(id, c.age), pose = c.pose || ((set.standing || STANDS[at]) ? 'stand' : 'sit');
     /* 幼子（chigo）を、hold の人と同じ立ち位置に置いたとき：その人の腕の中の嬰児として扱い、別の人形は立てない */
     if (kind === 'chigo') for (i = 0; i < S.order.length; i++) {
       var hf = S.figs[S.order[i]][0];
@@ -225,7 +257,7 @@
     }
     var n = F.GROUPS[id] || 1, list = [], fs = set.figScale || 1;
     for (i = 0; i < n; i++) {
-      var f = F.make(id, { variant: i, seed: i * 3.1 + S.order.length, pose: pose, quality: S.q, lite: S.q === 'lite', far: fs > 1.6 || n > 1 && fs > 1.3 });
+      var f = F.make(id, { variant: i, seed: i * 3.1 + S.order.length, pose: pose, age: c.age, quality: S.q, lite: S.q === 'lite', far: fs > 1.6 || n > 1 && fs > 1.3 });
       f.root.scale.multiplyScalar(fs);
       var off = (i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.95 : 0) + same * 1.15, ry = sl[2] || 0, back = i ? 0.45 : 0;
       f.root.position.set(sl[0] + (Math.cos(ry) * off - Math.sin(ry) * back) * fs, sl[3] || 0, sl[1] + (-Math.sin(ry) * off - Math.cos(ry) * back) * fs);
@@ -233,7 +265,7 @@
       /* 同じ立ち位置の二人目以降（枕もと・連れ立つ人）は、その立ち位置の一人目の方へ半ば向き直る */
       if (same && !i) { var first = S.order.filter(function (k) { return S.figs[k][0].at === at && !S.figs[k][0].held; })[0], fh = first && headOf(first, new T.Vector3());
         if (fh) { var ta = Math.atan2(fh.x - f.root.position.x, fh.z - f.root.position.z), dd = ta - ry; while (dd > PI) dd -= PI * 2; while (dd < -PI) dd += PI * 2; f.root.rotation.y = ry + K.clamp(dd, -1.3, 1.3) * 0.6; } }
-      f.at = at; S.scene.add(f.root); list.push(f);
+      f.at = at; f.age = c.age; S.scene.add(f.root); list.push(f);
     }
     S.figs[id] = list; S.order.push(id);
     return list[0];
@@ -262,7 +294,7 @@
     var best = null, bid = null, bd = 1e9, fp = f.root.position, sc = f.root.scale.x || 1, k;
     for (k in S.figs) if (k !== id) S.figs[k].forEach(function (o, i) {
       if (o.held || i) return;
-      var kd = F.kindOf(k), child = kd === 'shojo' || kd === 'warawa' || kd === 'chigo';
+      var kd = F.kindOf(k, o.age), child = kd === 'shojo' || kd === 'warawa' || kd === 'chigo';
       var d = Math.sqrt(Math.pow(o.root.position.x - fp.x, 2) + Math.pow(o.root.position.z - fp.z, 2)) / sc + (child ? 0 : 0.8);
       if (d < bd) { bd = d; best = o; bid = k; }
     });
@@ -513,11 +545,12 @@
   function frame(now) {
     if (!S.running) return;
     S.raf = root.requestAnimationFrame(frame);
-    if (S.hidden || S.off || S.lost || !S.scene || !S.wrap.offsetParent && root.getComputedStyle(S.wrap).position !== 'fixed' && !S.wrap.offsetWidth) { S.last = 0; return; }
-    var dt = S.last ? Math.min(0.05, (now - S.last) / 1000) : 0.016; S.last = now;
-    draw(dt);
+    if (S.hold || S.hidden || S.off || S.lost || !S.scene || !S.wrap.offsetParent && root.getComputedStyle(S.wrap).position !== 'fixed' && !S.wrap.offsetWidth) { S.last = 0; return; }
+    var elapsed = S.last ? (now - S.last) / 1000 : 0.016;
+    S.last = now;
+    draw(Math.min(0.05, elapsed), elapsed);
   }
-  function draw(dt) {
+  function draw(dt, elapsed) {
     var t0 = root.performance ? performance.now() : 0, k, set = S.set;
     S.t += dt; var t = S.t;
     if (S.windT > 0) S.windT -= dt;
@@ -532,7 +565,7 @@
     });
     (set.drift || []).forEach(function (d) { d.o.position.x = d.x + Math.sin(t * d.sp * 0.5 + d.x) * 2.5; d.o.material.opacity = 0.8; });
     (set.lamps || []).forEach(function (l) { var fl = 0.9 + Math.sin(t * 11 + l.x) * 0.06 + Math.sin(t * 23) * 0.04; l.s.scale.set(0.7 * fl, 0.7 * fl, 1); if (l.light) l.light.intensity = S.L.lamp * fl; });
-    if (S.act && S.act.frame) S.act.frame(dt, t); else applyCam(dt);
+    if (S.act && S.act.frame) S.act.frame(dt, t, elapsed === undefined ? dt : elapsed); else applyCam(dt);
     if (S.shake > 0) { S.shake -= dt; var a = S.shake * 0.16 * (set.figScale || 1); S.camera.position.x += Math.sin(t * 61) * a; S.camera.position.y += Math.cos(t * 53) * a * 0.7; }
     /* 話し手の光の輪 */
     var sp = S.speaker && S.figs[S.speaker] && S.figs[S.speaker][0], rm = S.ring.material;
@@ -592,9 +625,63 @@
     return { ms: ms, mean: sum / c, sd: Math.sqrt(Math.max(0, sq / c - sum * sum / c / c)), min: mn, max: mx, calls: info.render.calls, tris: info.render.triangles, geos: info.memory.geometries, texs: info.memory.textures, figs: S.order.length };
   }
 
+  /* 確認用：カメラを目標へ寄せきって（動きの途中を飛ばして）1 コマ描く（tools/walkthrough.cjs が使う） */
+  function settle(n) {
+    if (!S.scene || S.act) return;
+    n = n || 40;
+    for (var i = 0; i < n; i++) { S.t += 0.05; for (var k in S.figs) S.figs[k].forEach(function (f) { f.update(0.05, S.t); }); }
+    if (S.settleHook) S.settleHook(); else snapCam();
+    draw(0.016);
+  }
+  /* 確認用：いまの構図の診断。主な人物（寄り先・話し手）の画面上の箱、見える範囲（文字の窓などを除く）、
+   * 主な人物の手前を遮る物の割合、画面の手前を大きくふさぐ物の割合 */
+  function frameReport() {
+    if (!S.scene || !S.set) return null;
+    var cam = S.camera, box = new T.Box3(), v = new T.Vector3(), rc = new T.Raycaster(), out = { figs: [] };
+    cam.updateMatrixWorld(true);
+    var sr = S.safeRect ? S.safeRect() : { x0: 0, y0: 0, x1: S.w, y1: S.h * (1 - S.panel) };
+    out.safe = sr; out.w = S.w; out.h = S.h;
+    function sbox(o) {
+      box.setFromObject(o); if (box.isEmpty()) return null;
+      var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i;
+      for (i = 0; i < 8; i++) { v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z); var p = scr(v); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+      return [x0, y0, x1, y1];
+    }
+    var subj = S.focusFig || S.speaker;
+    S.order.forEach(function (k) {
+      var f = S.figs[k][0]; if (f.held) return;
+      f.root.updateMatrixWorld(true);
+      var b = sbox(f.root), hb = f.headG ? sbox(f.headG) : null, hw = f.headWorld(new T.Vector3()), hp = scr(hw.clone());
+      out.figs.push({ id: k, pose: f.pose, box: b, head: hb, hp: hp, subj: k === subj });
+    });
+    out.subj = subj || null; out.mode = S.focusFig ? 'fig' : S.focusAt ? 'slot' : 'wide';
+    var setObjs = [S.set.g];
+    /* 主な人物の頭と胸のあたりの 9 点へ、カメラから線を引いて、人物より手前で舞台の物に当たる割合 */
+    if (subj && S.figs[subj]) {
+      var f = S.figs[subj][0], h = f.headWorld(new T.Vector3()), sc = f.root.scale.x, blk = 0, n = 0;
+      [[0, 0.04], [0, -0.12], [0, -0.3], [-0.12, -0.2], [0.12, -0.2], [-0.07, 0.02], [0.07, 0.02], [-0.18, -0.36], [0.18, -0.36]].forEach(function (o) {
+        var p = new T.Vector3(o[0] * sc, o[1] * sc, 0).applyQuaternion(cam.quaternion).add(h), d = p.clone().sub(cam.position), L = d.length();
+        rc.set(cam.position, d.normalize()); rc.far = L - 0.12 * sc;
+        var hit = rc.intersectObjects(setObjs, true).filter(function (x) { return x.object.visible && !(x.object.material && x.object.material.opacity < 0.3); })[0];
+        n++; if (hit) blk++;
+      });
+      out.occl = blk / n;
+    }
+    /* 画面（見える範囲）の 7×7 点のうち、カメラのすぐ手前（目標までの 45% より近く）で物に当たる割合 */
+    var near = 0, tot = 0, lim = S.cam.dist * 0.45, i, j;
+    for (j = 0; j < 7; j++) for (i = 0; i < 7; i++) {
+      var sx = sr.x0 + (sr.x1 - sr.x0) * (i + 0.5) / 7, sy = sr.y0 + (sr.y1 - sr.y0) * (j + 0.5) / 7;
+      v.set(sx / S.w * 2 - 1, -(sy / S.h * 2 - 1), 0.5); rc.setFromCamera(v, cam); rc.far = lim;
+      tot++; if (rc.intersectObjects(setObjs, true).some(function (x) { return x.object.visible && x.object.isMesh && !x.object.material.transparent; })) near++;
+    }
+    out.near = near / tot;
+    out.cam = { az: S.cam.az, el: S.cam.el, dist: S.cam.dist };
+    return out;
+  }
+
   G.Stage3D = {
     supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel,
     setScene: setScene, focus: focusNode, speak: speak, pose: pose, fx: fx, arrows: arrows, activity: activity,
-    _probe: probe, _state: S
+    _probe: probe, _state: S, _settle: settle, _frame: frameReport
   };
 })(typeof window !== 'undefined' ? window : globalThis);

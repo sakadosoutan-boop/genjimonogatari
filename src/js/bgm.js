@@ -1,12 +1,22 @@
-/* 表紙（タイトル画面）の BGM。再生素材は src/audio/title-bgm.b64（MP3 を Base64 化したテキスト）。
-   初回読み込みを軽く保つため、必要なとき（音 入 かつ表紙表示中）にだけ読み込む。
+/* 音楽（BGM）。再生素材は src/audio/title-bgm.b64（MP3 を Base64 化したテキスト）。
+   初回読み込みを軽く保つため、音楽を「入」にしたときにだけ読み込む。
    一枚 HTML（dist）では、データが <script type="text/plain" id="gj-bgm-data"> に埋め込まれている。
-   曲：Suno で生成した「Dusk at the Imperial Court」（非商用・個人利用）。 */
+   曲：Suno で生成した「Dusk at the Imperial Court」（非商用・個人利用）。
+
+   確実に鳴らすための作り：
+   - WebAudio（効果音と同じ AudioContext）で鳴らす。最初の操作（タップ・キー）の中で AudioContext を resume しておけば、
+     そのあと非同期で読み込み・復号が終わってからでも、どのブラウザでも鳴らせる（<audio>.play() は Safari で拒まれやすい）。
+   - 表紙・目次では普通の音量、読んでいる間は文字の邪魔をしない小さな音量（duck）。切り替えはゆっくりフェード。
+   - WebAudio が無い環境では <audio> で代わりに鳴らす。
+   GJ_BGM.sync(on, where)：where は 'title'（表紙・目次）／'read'（読書中）／'off'（鳴らさない）。 */
 (function () {
   'use strict';
-  var root = window, doc = document;
-  var audio = null, loading = false, want = false;
+  var root = window, doc = document, G = root.GENJI = root.GENJI || {};
+  var VOL = { title: 0.42, read: 0.16, off: 0 };
+  var on = false, where = 'title', buf = null, loading = false, failed = false;
+  var src = null, gain = null, el = null, startedAt = 0;
 
+  function ctx() { return G.UI && G.UI.audio ? G.UI.audio() : null; }
   function dataText(cb) {
     var inl = doc.getElementById('gj-bgm-data');
     if (inl && inl.textContent) { cb(inl.textContent.replace(/\s+/g, '')); return; }
@@ -15,47 +25,91 @@
       .then(function (t) { cb(t ? t.replace(/\s+/g, '') : null); })
       .catch(function () { cb(null); });
   }
-  function ensure() {
-    if (audio || loading) return;
+  function bytesOf(b64) {
+    var bin = atob(b64), bytes = new Uint8Array(bin.length), i;
+    for (i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function load() {
+    if (buf || el || loading || failed) return;
     loading = true;
     dataText(function (b64) {
-      loading = false;
-      if (!b64) return;
-      try {
-        var bin = atob(b64), bytes = new Uint8Array(bin.length), i;
-        for (i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        audio = new Audio();
-        audio.src = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
-        audio.loop = true;
-        audio.volume = 0.5;
-        audio.preload = 'auto';
-        if (want) tryPlay();
-      } catch (e) { audio = null; }
+      if (!b64) { loading = false; failed = true; return; }
+      var bytes;
+      try { bytes = bytesOf(b64); } catch (e) { loading = false; failed = true; return; }
+      var a = ctx();
+      if (a && a.decodeAudioData) {
+        var ok = function (b) { loading = false; buf = b; apply(); };
+        var ng = function () { loading = false; htmlAudio(bytes); };
+        try { var p = a.decodeAudioData(bytes.buffer.slice(0), ok, ng); if (p && p.catch) p.catch(ng); } catch (e) { ng(); }
+      } else { loading = false; htmlAudio(bytes); }
     });
   }
-  function tryPlay() {
-    if (audio && audio.paused) { var p = audio.play(); if (p && p.catch) p.catch(function () {}); }
+  /* WebAudio が無い（または復号できない）とき */
+  function htmlAudio(bytes) {
+    try {
+      el = new Audio();
+      el.src = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+      el.loop = true; el.preload = 'auto'; el.volume = 0;
+      apply();
+    } catch (e) { el = null; failed = true; }
   }
-  function play() {
-    want = true;
-    if (!audio) { ensure(); return; }
-    tryPlay();
+  function target() { return on ? (VOL[where] || 0) : 0; }
+  /** いまの設定・場所に合わせて、鳴らす・音量を変える・止める。 */
+  function apply() {
+    var v = target(), a = ctx();
+    if (v > 0 && !buf && !el) { load(); return; }
+    if (buf && a) {
+      if (a.state === 'suspended' && a.resume) { try { a.resume(); } catch (e) {} }
+      if (v > 0 && !src) {
+        gain = a.createGain(); gain.gain.value = 0.0001;
+        gain.connect(G.UI && G.UI.audioOut ? G.UI.audioOut() : a.destination);
+        src = a.createBufferSource(); src.buffer = buf; src.loop = true;
+        src.connect(gain);
+        try { src.start(0, startedAt % buf.duration); } catch (e) { try { src.start(0); } catch (e2) {} }
+        src._t0 = a.currentTime - (startedAt % buf.duration);
+      }
+      if (gain) {
+        var t = a.currentTime;
+        try {
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
+          gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), t + (v > gain.gain.value ? 1.6 : 1.1));
+        } catch (e) { gain.gain.value = v; }
+      }
+      if (v === 0 && src) {
+        var old = src, og = gain; src = null; gain = null;
+        startedAt = (a.currentTime - (old._t0 || 0));
+        setTimeout(function () { try { old.stop(); } catch (e) {} try { og.disconnect(); } catch (e) {} }, 1300);
+      }
+      return;
+    }
+    if (el) {
+      el.volume = Math.min(1, v);
+      if (v > 0 && el.paused) { var p = el.play(); if (p && p.catch) p.catch(function () {}); }
+      if (v === 0 && !el.paused) el.pause();
+    }
   }
-  function stop() {
-    want = false;
-    if (audio && !audio.paused) audio.pause();
+  /* 自動再生が止められている場合に備え、操作のたびに（操作の中で）音の出口を起こしておく */
+  function wake() {
+    var a = ctx();
+    if (a && a.state === 'suspended' && a.resume) { try { a.resume(); } catch (e) {} }
+    if (on && target() > 0) {
+      if (el && el.paused) { var p = el.play(); if (p && p.catch) p.catch(function () {}); }
+      apply();
+    }
   }
-  /* 自動再生が止められた場合に備え、最初の操作で再生を試し直す */
-  ['pointerdown', 'keydown'].forEach(function (ev) {
-    doc.addEventListener(ev, function () { if (want) { if (audio) tryPlay(); else ensure(); } }, { passive: true });
-  });
+  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { doc.addEventListener(ev, wake, { passive: true, capture: true }); });
 
   root.GJ_BGM = {
-    play: play,
-    stop: stop,
-    /** 音設定と表紙表示に合わせて、鳴らす／止める */
-    sync: function (on) { if (on) play(); else stop(); },
-    /** テスト用：読み込み済みかどうか */
-    loaded: function () { return !!audio; }
+    /** on：音楽の設定。w：'title' | 'read' | 'off'（省略時はいまのまま） */
+    sync: function (o, w) { on = !!o; if (w) where = w; apply(); },
+    play: function () { on = true; apply(); },
+    stop: function () { on = false; apply(); },
+    where: function (w) { where = w; apply(); },
+    /** テスト用 */
+    loaded: function () { return !!(buf || el); },
+    playing: function () { return !!(src || (el && !el.paused)); },
+    level: function () { return target(); }
   };
 })();

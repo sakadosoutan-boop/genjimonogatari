@@ -6,6 +6,7 @@
   var PI = Math.PI, cache = {};
   // 頬の半幅、顎先の高さ、目の高さ、片目の半幅、開き、目尻、眉の弧、鼻の高さ、口幅、髪際
   var roles = {
+    youngGenji: [67,-64,11,15.2,5.8,1.4,3,11,17,64],
     genji:      [68,-78,15,16.5,5.35,2.2,3.6,17,22,65],
     sozu:       [74,-76,13,14.7,4.1,-1.0,3,16,23,80],
     infant:     [73,-51,1,12,5,0,1.8,5,12,65],
@@ -33,6 +34,7 @@
   function gauss(x, y) { return Math.exp(-x*x-y*y); }
   // 顎下から頬に至る三つの断面の半幅、目の間隔、眉の高さと太さ、分け目、鬢の長さ。
   var contours = {
+    youngGenji: [28,42,53,29,15,1.24,4,-37],
     genji:      [30,43,54,29,14,1.7,  4,-20],
     sozu:       [35,49,62,30,16,1.8,  0,0],
     koui:       [25,38,50,28,18,.95,-2,-124],
@@ -58,6 +60,7 @@
   // 上・下瞼の曲率と頂点の偏り、虹彩半径、折れ込み、眼窩の深さ、
   // 鼻根幅、小鼻の間隔、鼻先の高さ、口角、唇の厚み、耳の半高、頬骨の位置。
   var features = {
+    youngGenji: [.78,.65,-.16,.18,6.61,2.3,3.5,7.9,6.1,-14,-1.9,4.4,18,34],
     genji:      [.91,.64,-.23,.19,6.25,2.4,4.9,8.2,7,-16,-2.1,4.6,20,36],
     sozu:       [.58,.91,-.13,.23,5.8,4.6,5.5,11,8.1,-18,-1.1,4,23,38],
     infant:     [.47,.48,.1,-.08,7.2,1.3,1.2,6.8,4.4,-10,-.3,5,12,29],
@@ -89,7 +92,7 @@
     var name=look.person || 'infant', v=look.variant || 0;
     var id=(v && roles[name+v]) ? name+v : name;
     var r=roles[id] || roles.kata, c=contours[id] || contours.kata;
-    var kid=r[1]>=-63, infant=id==='infant', baby=id==='wakamiya'||infant;
+    var kid=r[1]>=-64, infant=id==='infant', baby=id==='wakamiya'||infant;
     return {id:id,f:features[id]||features.kata,w:r[0],chin:r[1],ey:r[2],ex:c[3],ew:r[3],eh:r[4],tilt:r[5],arch:r[6],
       nose:r[7],lip:r[8],hair:r[9],kid:kid,baby:baby,infant:infant,genji:id==='genji',monk:id==='sozu',
       old:look.role==='ama'||look.role==='matron'||id==='sozu',contour:c,part:c[6],cut:c[7],
@@ -293,7 +296,7 @@
   }
   // 髪の表面。額から後頭部に回るにつれ分け目が閉じ、襟足へ流れる。
   function hairPoint(p,a,v) {
-    var b=Math.abs(a),c=Math.cos(a), short=p.baby||p.id==='ichinomiya'||p.genji;
+    var b=Math.abs(a),c=Math.cos(a), short=p.baby||(p.id==='ichinomiya'||p.id==='youngGenji')||p.genji;
     var length=p.infant?9:p.genji?19:short?36:p.id==='amagimi'?153:p.id==='murasaki'?225:p.kid?160:215;
     var hairline=p.hair-39*b*b-4*Math.exp(-Math.pow((a-p.part/67)/.14,2));
     if(p.kid&&!short) hairline=p.id==='murasaki'?60:47;
@@ -338,7 +341,7 @@
       }));
     }
     [-1,1].forEach(function(sd){
-      var cut=p.cut, short=p.baby||p.genji||p.id==='ichinomiya';
+      var cut=p.cut, short=p.baby||p.genji||(p.id==='ichinomiya'||p.id==='youngGenji');
       if(!p.infant&&!short){
         // 後ろへ抜ける大きい流れ。分け目の左右で異なる弧を描く。
         for(var i=0;i<(high?18:10);i++){
@@ -362,7 +365,7 @@
           tuft(lock,l<3?12:.75+rand()*2.5,rand()*.88,l>=3);
         }
       }
-      if(p.kid&&p.id!=='ichinomiya'){
+      if(p.kid&&p.id!=='ichinomiya'&&p.id!=='youngGenji'){
         var count=p.infant?7:p.baby?9:11;
         for(var j=0;j<count;j++){
           var a=(j+.35)/count, shift=p.baby?15:sd*5;
