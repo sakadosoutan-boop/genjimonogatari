@@ -100,3 +100,22 @@
 .gj3-map { top: calc(max(8px, env(safe-area-inset-top)) + 46px); }
 .gj3-note { top: calc(max(8px, env(safe-area-inset-top)) + 46px); }
 .gj3-hint { bottom: 62px; white-space: normal; text-align: center; }
+/* ---- 仕上げ（UI）：遊びの手がかり ---- */
+.gj3-kaimami-controls .gj3-hint { max-width: min(560px, calc(100% - 120px)); font-size: 14px; transition: background-color .25s, color .25s; }
+.gj3-hint.gj3-hint-on { background: #7d4f9e; color: #fff8ea; border-color: #f0c36a; }
+.gj3-chev { cursor: pointer; transition: background-color .2s, box-shadow .2s; }
+.gj3-chev:hover { background: rgba(93,58,122,.85); }
+.gj3-chev.gj3-show { background: rgba(176,125,26,.92); box-shadow: 0 0 0 3px rgba(255,236,170,.75), 0 0 18px rgba(240,195,106,.9); animation: gj3-nudge 1s ease-in-out infinite; }
+.gj3-chev.gj3-l.gj3-show { animation-name: gj3-nudge-l; }
+@keyframes gj3-nudge { 50% { transform: translate(4px, -50%); } }
+@keyframes gj3-nudge-l { 50% { transform: translate(-4px, -50%); } }
+.gj3-reticle { cursor: pointer; }
+.gj3-reticle.gj3-hit { filter: drop-shadow(0 0 10px rgba(240,195,106,.95)); }
+.gj3-reticle:not(.gj3-hit) svg { opacity: .85; }
+.gj3-reticle::after { content: ""; position: absolute; inset: 22%; border-radius: 50%; border: 1px dashed rgba(255,250,232,.5); pointer-events: none; }
+/* 歩く：自動で歩くボタンを目立たせ、地図の「あと何間」を大きく */
+.gj3-map-cap b { font-size: 1.3em; color: #b5432e; }
+.gj3-auto[data-a3="auto"]:not(.gj3-on) { box-shadow: 0 0 0 2px rgba(240,195,106,.8), 0 2px 8px rgba(40,24,10,.18); }
+@media (prefers-reduced-motion: reduce) { .gj3-chev.gj3-show { animation: none; } }
+/* 歩きながら読む文の札 */
+.gj-tag.flow { background: rgba(93,122,74,.14); color: #3d5a2e; border: 1px solid rgba(93,122,74,.4); }

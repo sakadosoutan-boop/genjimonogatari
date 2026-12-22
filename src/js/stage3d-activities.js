@@ -9,11 +9,15 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   /* 画面をなぞって見回す。返り値の off() で外す。onDrag(dx, dy) は画面の幅に対する割合 */
-  function dragLook(S, onDrag) {
-    var cv = S.cv, id = null, lx = 0, ly = 0;
-    function down(e) { id = e.pointerId; lx = e.clientX; ly = e.clientY; try { cv.setPointerCapture(id); } catch (x) {} }
-    function move(e) { if (e.pointerId !== id) return; onDrag((e.clientX - lx) / Math.max(1, S.w), (e.clientY - ly) / Math.max(1, S.h)); lx = e.clientX; ly = e.clientY; e.preventDefault(); }
-    function up(e) { if (e.pointerId === id) id = null; }
+  function dragLook(S, onDrag, onTap) {
+    var cv = S.cv, id = null, lx = 0, ly = 0, sx = 0, sy = 0, st = 0, far = false;
+    function down(e) { id = e.pointerId; lx = sx = e.clientX; ly = sy = e.clientY; st = Date.now(); far = false; try { cv.setPointerCapture(id); } catch (x) {} }
+    function move(e) { if (e.pointerId !== id) return; if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10) far = true; onDrag((e.clientX - lx) / Math.max(1, S.w), (e.clientY - ly) / Math.max(1, S.h)); lx = e.clientX; ly = e.clientY; e.preventDefault(); }
+    /* 動かさずに押して離したら「押した」（その場所を onTap へ。キャンバスの中の座標） */
+    function up(e) {
+      if (e.pointerId !== id) return; id = null;
+      if (onTap && !far && Date.now() - st < 900) { var r = cv.getBoundingClientRect(); onTap(e.clientX - r.left, e.clientY - r.top); }
+    }
     cv.style.touchAction = 'none';
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     return function () { cv.style.touchAction = ''; cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); };
@@ -34,7 +38,10 @@
     var P = set.path, s0 = narrow ? P.len * 0.40 : 0, s1 = narrow ? P.len * 0.74 : P.len, span = s1 - s0;
     var s = s0, yaw = 0, pitch = 0, bob = 0, blockT = 0, hold = false, auto = false, busy = true, ended = false;
     var events = (cfg.events || []).slice().sort(function (a, b) { return a.at - b.at; }), ei = 0, doors = [];
-    var speed = span / (narrow ? 22 : 30), autoSpeed = span / (narrow ? 14 : 18);
+    /* 速さ：自動なら全行程を十数秒で歩く（本文を読む間は少しゆるめ、読み終える前に次の出来事へは進まない）。全体で 1 分を大きく下回る */
+    var speed = span / (narrow ? 11 : 15), autoSpeed = span / (narrow ? 10 : 14);
+    var readLeft = 0, standLeft = 0;   // いま出ている文を読む残り時間・立ち止まる残り時間（秒）
+    function readTime(x) { return clamp(String(x || '').replace(/[{}|【】「」]/g, '').length * 0.085, 2.2, 6); }
     var destination = narrow ? '奥の戸口まで' : '清涼殿まで';
     S.fovOver = S.w / S.h < 0.8 ? 62 : 50; ctx.resize();
 
@@ -60,6 +67,10 @@
         mapAt = s;
         g2.clearRect(0, 0, mc.width, mc.height);
         g2.drawImage(background, 0, 0);
+        /* 歩いたところは濃い実線で（残りは点線のまま）。数字の「あと何間」と同じ s から描く */
+        g2.strokeStyle = '#b5432e'; g2.lineWidth = 3.5; g2.lineCap = 'round'; g2.beginPath();
+        for (var ss = s0, first = true; ss <= s + 0.01; ss += Math.max(0.5, span / 80)) { var pq = P.at(Math.min(ss, s)); if (first) { g2.moveTo(mx(pq.x / set.SC), mz(pq.z / set.SC)); first = false; } else g2.lineTo(mx(pq.x / set.SC), mz(pq.z / set.SC)); }
+        g2.stroke();
         var q = P.at(s); g2.fillStyle = '#b5432e'; g2.beginPath(); g2.arc(mx(q.x / set.SC), mz(q.z / set.SC), 6, 0, PI * 2); g2.fill();
         g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.stroke();
       }
@@ -75,8 +86,8 @@
     au.setAttribute('aria-pressed', 'false');
     var hint = ctx.div('gj3-hint gj3-plate', ui);
     function hintText() {
-      hint.textContent = auto ? (busy ? '「次へ」で自動歩行を再開' : '本文が出るところで立ち止まります') :
-        '「進む」を押し続けて歩く。画面をなぞると見回せる';
+      hint.textContent = auto ? '自動で歩いています。本文は歩きながら読めます（「止まる」で立ち止まる）' :
+        '「進む」を押し続けて歩く（↑キー・W でも）。「自動で歩く」なら手を離して読めます';
     }
     hintText();
     var shade = ctx.div('gj3-shade', ui);
@@ -111,30 +122,32 @@
       else if (k === 'whisper') { yaw = (ei % 2 ? 1 : -1) * 1.1; ctx.fx('dim'); }
       else if (doors.length) { clearDoors(); yaw = 0; }
     }
+    /* 出来事：文は「歩きながら」窓に流す（次へは要らない）。振り返った（block）ときだけ、読むあいだ立ち止まる */
+    var lookBackT = 0;
     function fire(ev) {
-      busy = true; setHold(false); go.disabled = true;
-      if (auto) { hint.style.opacity = 1; hintText(); }
       stage(ev);
       if (ev.fx && cb.meter) try { cb.meter(ev.fx); } catch (x) {}
-      ctx.say(cb, { w: ev.w, x: ev.x }).then(function () {
-        if (act.dead) return;
-        if (ev.kind === 'whisper' || ev.kind === 'dirt') { yaw = 0; pitch = 0; }
-        busy = false; go.disabled = false; hintText();
-      });
+      readLeft = readTime(ev.x);
+      if (ev.kind === 'block') standLeft = readLeft;
+      lookBackT = (ev.kind === 'whisper' || ev.kind === 'dirt') ? Math.min(readLeft, 2.4) : 0;
+      ctx.say(cb, { w: ev.w, x: ev.x, flow: true });
     }
     act.frame = function (dt, t, elapsed) {
+      var real = Math.min(elapsed === undefined ? dt : elapsed, 1);   // 描画が重い端末でも、歩く速さは実時間で
+      if (!busy) { readLeft = Math.max(0, readLeft - real); standLeft = Math.max(0, standLeft - real); }
+      if (lookBackT > 0 && !busy) { lookBackT -= real; if (lookBackT <= 0) { yaw = 0; pitch = 0; } }
       var nextEvent = events[ei], limit = nextEvent ? s0 + span * nextEvent.at : s1;
-      var moving = !busy && !ended && (hold || auto), doorStop = s1;
+      var moving = !busy && !ended && (hold || auto) && standLeft <= 0, doorStop = s1;
       doors.forEach(function (door) { if (door.at >= s) doorStop = Math.min(doorStop, door.at - 1.2); });
-      // 自動歩行だけ実時間で進め、描画が重い端末でも歩行だけが遅くならないようにする。
-      var walkDt = auto ? Math.min(elapsed, 1) : dt;
       if (doorStop <= s && doorStop < limit && !busy) {
-        blockT += Math.min(elapsed, 1);
-        if (blockT >= 1.25) { clearDoors(); blockT = 0; }
+        // 戸の前：読み終えるまで待つと、戸は何事もなかったように開く（進めなくならない）
+        blockT += real;
+        if (blockT >= Math.max(1.6, readLeft)) { clearDoors(); blockT = 0; }
       } else {
         blockT = 0;
         if (moving) {
-          s = Math.min(limit, doorStop, s + (auto ? autoSpeed : speed) * walkDt);
+          var v = (auto ? autoSpeed : speed) * (readLeft > 0 ? 0.6 : 1);
+          s = Math.min(limit, doorStop, s + v * real);
           bob += dt * 7;
         }
       }
@@ -145,8 +158,8 @@
       S.cam.t.set(q.x, 1, q.z); S.cam.dist = 8;
       drawMap();
       if (busy || ended) return;
-      if (nextEvent && s >= limit) { ei++; fire(nextEvent); return; }
-      if (s >= s1 - 0.001 && ei >= events.length) {
+      if (nextEvent && s >= limit - 0.001 && readLeft <= 0) { ei++; fire(nextEvent); return; }
+      if (s >= s1 - 0.001 && ei >= events.length && readLeft <= 0) {
         ended = true; busy = true; go.disabled = au.disabled = true; hint.style.opacity = 0; clearDoors(); drawMap();
         ctx.say(cb, cfg.outro).then(function () { finish({ ok: true, kind: 'wataru' }); });
       }
@@ -210,7 +223,15 @@
     cl.setAttribute('aria-label', '左を見る'); cr.setAttribute('aria-label', '右を見る');
     var au = button(ctx, 'gj3-auto gj3-plate', '手がかり', controls); au.setAttribute('data-a3', 'auto');
     hint.id = 'gj3-kaimami-hint';
-    hint.textContent = 'なぞるか〈 〉で見回す。輪が光ったら、輪を押すか、そのまま待つ。';
+    var HINT = {
+      look: '人の顔を輪の中に入れ、輪が金色に満ちるまでそのまま。見回すには画面をなぞるか〈 〉、人を押すとその人へ向きます',
+      hold: 'とらえました。輪が満ちるまで、そのまま……（輪を押してもよい）',
+      lost: '光っている〈 〉の方に、まだ人がいます。「手がかり」を押すと、その人へ向きます',
+      miss: 'そこには人がいません。人の顔のあたりを押すか、〈 〉で見回しましょう'
+    }, hintNow = '';
+    function setHint(k) { if (hintNow === k) return; hintNow = k; hint.textContent = HINT[k]; hint.classList.toggle('gj3-hint-on', k === 'hold'); }
+    setHint('look');
+    var idle = 0, missT = 0;
     function upNote() { note.innerHTML = 'あと <b>' + (targets.length - nFound) + '</b>'; }
     upNote();
     function nearest() { var best = null, bd = 1e9; targets.forEach(function (t) { if (!avail(t)) return; var p = S.figs[t.id][0].root.position, d = Math.abs(p.x - x); if (d < bd) { bd = d; best = t; } }); return best; }
@@ -218,13 +239,26 @@
       if (busy || done) return;
       tx = clamp(tx + dx, -4.2, 5.6);
       tp = clamp(tp + dy, -0.3, 0.4);
-      autoT = null;
+      autoT = null; idle = 0;
+    }
+    /* 画面の人を押したら、その人の顔が輪の真ん中に来るよう向く（あとは輪が満ちるのを待つだけ） */
+    function tapAt(px, py) {
+      if (busy || done) return;
+      var best = null, bd = Math.max(56, Math.min(S.w, S.h) * 0.14);
+      targets.forEach(function (t) {
+        if (!avail(t)) return;
+        var p = ctx.headOf(t.id, v); if (!p) return; var q = ctx.scr(p);
+        if (q[2] > 1) return;
+        var d = Math.sqrt(Math.pow(q[0] - px, 2) + Math.pow(q[1] - (py + S.h * 0.04), 2));   // 顔から胸のあたりまでを当たりにする
+        if (d < bd) { bd = d; best = t; }
+      });
+      if (best) { autoT = best; idle = 0; } else { missT = 2.4; setHint('miss'); }
     }
     cl.addEventListener('click', function () { look(-1.1, 0); });
     cr.addEventListener('click', function () { look(1.1, 0); });
     ret.addEventListener('click', function () { if (cur && !busy && !done) discover(cur); });
     au.addEventListener('click', function () { if (!busy && !done) autoT = nearest(); });
-    var offDrag = dragLook(S, function (dx, dy) { look(-dx * 7.5, -dy * 0.8); });
+    var offDrag = dragLook(S, function (dx, dy) { look(-dx * 7.5, -dy * 0.8); }, tapAt);
     var offKeys = keys({
       ArrowLeft: function (d) { if (d) look(-1.1, 0); }, ArrowRight: function (d) { if (d) look(1.1, 0); },
       ArrowUp: function (d) { if (d) look(0, 0.08); }, ArrowDown: function (d) { if (d) look(0, -0.08); }
@@ -247,7 +281,7 @@
           if (act.dead) return;
           if (nFound >= targets.length) { done = true; return ctx.say(cb, cfg.outro).then(function () { finish({ ok: true, kind: 'kaimami', found: nFound }); }); }
           if (runner && runT < 0 && targets.every(function (q) { return q.id === 'murasaki' || found[q.id]; })) { runT = 0; runner.root.visible = true; runner.setPose('run'); }
-          busy = false; controls.hidden = false;
+          busy = false; controls.hidden = false; idle = 0; setHint('look');
         });
     }
     act.frame = function (dt) {
@@ -270,6 +304,7 @@
       cam.updateMatrixWorld();
       S.cam.t.set(x, 1, 0); S.cam.dist = 7;
       if (busy || done) return;
+      if (missT > 0) missT -= dt;
       /* 輪の中にとらえているか */
       var cx = S.w / 2, cy = S.h * (1 - S.panel) / 2, r = ret.offsetWidth * 0.62, hit = null, hd = 1e9;
       targets.forEach(function (t) {
@@ -286,15 +321,21 @@
         ring.setAttribute('stroke-dashoffset', 289);
       }
       if (hit) {
+        idle = 0;
         var progress = Math.min(1, (now - dwellSince) / 900);
         ring.setAttribute('stroke-dashoffset', 289 * (1 - progress));
-        if (progress === 1) discover(hit);
-      }
+        setHint('hold');
+        if (progress === 1) { cl.classList.remove('gj3-show'); cr.classList.remove('gj3-show'); discover(hit); return; }
+      } else idle += dt;
+      /* しばらく誰も輪に入らなければ、人のいる側の〈 〉を光らせる */
+      var nb = idle > 4 ? nearest() : null, px = nb ? S.figs[nb.id][0].root.position.x : x;
+      cl.classList.toggle('gj3-show', !!nb && px < x - 0.3); cr.classList.toggle('gj3-show', !!nb && px > x + 0.3);
+      if (!hit && missT <= 0) setHint(nb ? 'lost' : 'look');
     };
     ctx.say(cb, cfg.intro).then(function () {
       if (act.dead) return;
       if (!targets.length) return finish({ ok: true, kind: 'kaimami', found: 0 });
-      busy = false; controls.hidden = false;
+      busy = false; controls.hidden = false; idle = 0; setHint('look');
     });
   };
 })(typeof window !== 'undefined' ? window : globalThis);
