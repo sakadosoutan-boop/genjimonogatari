@@ -746,7 +746,10 @@
 
   /* 頭 1 つを組み立てる。look: { role, tone, paint, lip, child, hair, brow, beard } → { g, skin, lids, jaw, mouth } */
   function buildHead(look, q) {
-    if ((isHeian(look.role) || look.person === 'sozu') && G.buildPortrait) return G.buildPortrait(look, q);
+    if ((isHeian(look.role) || look.person === 'sozu') && G.buildPortrait) {
+      var woman = isHeian(look.role) && look.role !== 'girl' && !look.child;
+      return G.buildPortrait(look, q, woman ? rawPart('female', q, 'skin') : null);
+    }
     var role = look.role, A = root.GJ3_HD_ASSETS.heads[role], g = new T.Group(), mats = [], hz = isHeian(role), fem = femRole(role);
     var sm = hz ? skinMat(0.52, A.anchors.mouth[1], headTex(role, q)) : skinMat(look.paint === 'oshiroi' ? 0.5 : 0.68, mouthHeight(role, look), null, role, look.person, featuresOf(look)); mats.push(sm);
     var skin = new T.Mesh(hz ? heianGeo(role, q, look) : headGeo(role, q, look), sm); skin.castShadow = true; skin.receiveShadow = true; g.add(skin);

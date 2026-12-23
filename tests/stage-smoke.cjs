@@ -162,6 +162,26 @@ async function heian(browser) {
         }
         return { connected, blink, posture, back, tip, role: f.headLook.role, anatomy: !!(h.anchors && h.jaw && skin.geometry.attributes.color), sd: window.GENJI.Stage3D._probe().sd };
       }
+      if (['lady','woman','matron','ama'].includes(f.headLook.role)) {
+        // 成人女性は両解像度で虞美人の頂点・三角形を使い、配役別の目鼻を同じ座標に投影する。
+        for (const q of ['low','high']) {
+          f._setHead(q);
+          const geo = f.head.skin.geometry, raw = window.GJ3_HD_ASSETS.heads.female.lod[q].skin;
+          const {position,uv,normal} = geo.attributes;
+          if (position.count !== raw.v || geo.index.count !== raw.t*3 || !normal.array.every(Number.isFinite))
+            throw new Error(id+' '+q+' 人体メッシュの形状が不正');
+          let samples = 0;
+          for (let i=0;i<position.count;i++) {
+            if (position.getZ(i) < .052 || Math.abs(position.getY(i)) > .048) continue;
+            if (Math.abs(uv.getX(i)*180-90-position.getX(i)*1000) > .01 ||
+                Math.abs(uv.getY(i)*220-90-position.getY(i)*1000) > .01)
+              throw new Error(id+' '+q+' 顔の表情と頂点の位置がずれている');
+            samples++;
+          }
+          if (samples < 100) throw new Error(id+' '+q+' 顔の前面を検出できない');
+        }
+        f._setHead(h === f.heads.high ? 'high' : 'low');
+      }
       const atlas = h.eyeAtlas.image;
       const connected = box.min.y < -.1 && box.max.y > .1 && parent.every((_,i) => root(i) === root(0));
       // 左右別に、開眼時と閉眼時の不透明な画素数を比較する。
