@@ -120,7 +120,7 @@
 /* ---------- 並べ替え ---------- */
 .gj-nb-end { font-size: .76em; color: var(--gj-suou); letter-spacing: .1em; }
 .gj-nb-list { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
-.gj-nb-item { display: grid; grid-template-columns: 1fr 46px 46px; gap: 4px; }
+.gj-nb-item { display: grid; gap: 4px; }
 .gj-nb-main { min-height: 48px; padding: 4px 12px; border: 1px solid var(--gj-line); border-left: 5px solid var(--gj-fuji); border-radius: 4px; background: rgba(255, 255, 255, .65); text-align: left; line-height: 1.4; }
 .gj-nb-main b { font-weight: 600; }
 .gj-nb-main small { display: block; font-size: .74em; color: var(--gj-usuzumi); }
@@ -138,9 +138,37 @@
 .gj-ms-wrong { flex: none; color: var(--gj-suou); font-weight: 700; }
 .gj-ms-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 48px; padding: 4px 10px; border: 1px solid var(--gj-line); border-radius: 6px; background: rgba(255, 255, 255, .65); text-align: left; line-height: 1.4; }
 .gj-ms-item > span { overflow-wrap: anywhere; }
-.gj-ms-item.sel { border-color: var(--gj-murasaki); background: var(--gj-usuyo); box-shadow: 0 0 0 2px var(--gj-murasaki); }
-.gj-ms-item.linked { border-color: var(--gj-fuji); }
 .gj-ms-item.ng { border-color: var(--gj-suou); background: rgba(142, 53, 72, .1); }
 .gj-ms-item:disabled { color: var(--gj-sumi); }
 .gj-ms-n { flex: none; width: 1.6em; height: 1.6em; display: grid; place-items: center; border-radius: 50%; background: var(--gj-murasaki); color: #fff; font-style: normal; font-size: .76em; }
 .gj-ms-n.empty { background: transparent; border: 1px dashed var(--gj-line); }
+
+/* ---------- 並べ替え：順番の数字・動いた札の光・選んだ札 ---------- */
+.gj-nb-item { grid-template-columns: 30px minmax(0, 1fr) 48px 48px; align-items: stretch; position: relative; will-change: transform; }
+.gj-nb-no { display: grid; place-items: center; font-size: .9em; font-weight: 600; color: var(--gj-murasaki); border-radius: 4px; background: rgba(165, 139, 192, .18); }
+.gj-nb-mv { font-size: 1em; cursor: pointer; }
+.gj-nb-mv:hover:not(:disabled) { background: #fff; border-color: var(--gj-fuji); }
+.gj-nb-mv:active:not(:disabled) { transform: scale(.94); }
+.gj-nb-item.moved .gj-nb-main { animation: gj-moved .9s ease-out; }
+@keyframes gj-moved { 0% { box-shadow: 0 0 0 3px rgba(184, 146, 58, .9); background: #fff7df; } 100% { box-shadow: 0 0 0 0 rgba(184, 146, 58, 0); } }
+.gj-narabe.picking .gj-nb-item:not(.sel) .gj-nb-main { border-style: dashed; }
+.gj-nb-end.top, .gj-nb-end.bottom { margin-left: 34px; }
+
+/* 遊びの窓：中身が窓より長いときも、「確かめる」「次へ」は窓の下の端にいつも見せる */
+.gj-panel.gj-p-game .gj-panel-body { padding-bottom: 0; }
+.gj-game > .gj-nav { position: sticky; bottom: 0; z-index: 2; margin-top: 6px; padding: 6px 0 10px; background: linear-gradient(180deg, rgba(248, 243, 231, 0), rgba(248, 243, 231, .96) 10px); }
+.gj-game .gj-nb-item { scroll-margin-bottom: 72px; }
+@media (max-width: 719px) { .gj-nb-item { grid-template-columns: 24px minmax(0, 1fr) 44px 44px; } .gj-nb-main { padding: 3px 8px; line-height: 1.3; } .gj-nb-main small { font-size: 12px; } .gj-game .gj-ask-q { line-height: 1.5; } }
+@media (min-width: 720px) { .gj-nb-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; } }
+
+/* ---------- 結ぶ：組ごとに色と番号をそろえる（線は引かない） ---------- */
+.gj-ms-item { cursor: pointer; transition: border-color .15s, box-shadow .15s, background-color .15s; }
+.gj-ms-item.linked { border-color: var(--p); background: linear-gradient(90deg, color-mix(in srgb, var(--p) 10%, #fff 90%), rgba(255, 255, 255, .7)); box-shadow: inset 4px 0 0 var(--p); }
+.gj-ms-item.R.linked { box-shadow: inset -4px 0 0 var(--p); background: linear-gradient(270deg, color-mix(in srgb, var(--p) 10%, #fff 90%), rgba(255, 255, 255, .7)); }
+.gj-ms-n { background: var(--p, var(--gj-murasaki)); font-weight: 600; box-shadow: 0 0 0 2px #fff, 0 1px 3px rgba(0, 0, 0, .25); }
+.gj-ms-item.sel { border-color: var(--gj-murasaki); background: var(--gj-usuyo); box-shadow: 0 0 0 3px var(--gj-murasaki); }
+.gj-musubi.picking-L .gj-ms-item.R:not(:disabled), .gj-musubi.picking-R .gj-ms-item.L:not(:disabled) { border-style: dashed; border-color: var(--gj-murasaki); animation: gj-beckon 1.4s ease-in-out infinite; }
+@keyframes gj-beckon { 50% { background-color: rgba(243, 233, 241, .9); } }
+.gj-ms-item.flash { animation: gj-moved .9s ease-out; }
+.gj-ms-status { font-weight: 600; color: var(--gj-murasaki); }
+@media (prefers-reduced-motion: reduce) { .gj-musubi .gj-ms-item, .gj-nb-item.moved .gj-nb-main, .gj-ms-item.flash { animation: none !important; } }

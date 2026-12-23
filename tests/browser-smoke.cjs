@@ -305,6 +305,48 @@ async function reach(browser, name, viewport, url) {
   console.log('✔ ' + name + '（' + checked + ' 手）');
 }
 
+/** 遊びの窓（並べ替え・結ぶ）：本物の帖のすべてで、札が折れずに読めて、「確かめる」が窓を送らなくても見える。
+ *  （CSS の読み込み順で札の幅が 46px に潰れたことがある。架空の帖の短い札では気づけないので、本物の帖で幅を測る） */
+async function games(browser, name, viewport, big) {
+  const { p, errors } = await open(browser, viewport, '2d');
+  if (big) await p.evaluate(() => document.documentElement.classList.add('gj-big'));
+  const list = await p.evaluate(() => window.GENJI.chapterOrder.filter((id) => id !== 'tameshi').flatMap((ch) => window.GENJI.chapters[ch].acts.flatMap((a) => a.nodes.map((n, i) => ({ ch, act: a.id, key: n.id || a.id + '#' + i, g: n.t === 'game' && n.g })).filter((x) => x.g === 'narabe' || x.g === 'musubi'))));
+  for (const x of list) {
+    const at = name + ': ' + x.ch + ' ' + x.key + ' ' + x.g;
+    await p.evaluate((x) => { const E = window.GENJI.Engine; E.start(x.ch, x.act); window.GENJI.UI.card(null); E._go(x.key); }, x);
+    await p.waitForSelector('.gj-panel .gj-game');
+    const m = await p.evaluate(() => {
+      const R = (e) => e.getBoundingClientRect(), pn = document.querySelector('.gj-panel'), P = R(pn), c = document.querySelector('.gj-game [data-g="check"]'), C = R(c);
+      return { w: R(document.querySelector('.gj-game')).width, sw: pn.scrollWidth - pn.clientWidth,
+        nb: [...document.querySelectorAll('.gj-nb-item')].map((li) => { const k = [...li.children].map(R); return { w: k[1].width, h: k[1].height, row: Math.max(...k.map((r) => r.top)) - Math.min(...k.map((r) => r.top)) }; }),
+        ms: [...document.querySelectorAll('.gj-ms-item')].map((e) => ({ w: R(e).width })),
+        check: C.top >= P.top && C.bottom <= Math.min(P.bottom, innerHeight) + 1 && C.width > 60 && (c.disabled || c.contains(document.elementFromPoint(C.left + C.width / 2, C.top + C.height / 2))) };
+    });
+    m.nb.forEach((r, i) => {
+      assert.ok(r.w >= m.w * 0.5, at + ' 札' + (i + 1) + ' の幅（' + Math.round(r.w) + '／窓 ' + Math.round(m.w) + 'px）');
+      assert.ok(r.row < 2, at + ' 札' + (i + 1) + ' の番号・札・▲▼ が一行に並ぶ');
+      assert.ok(r.h <= (big ? 130 : 96), at + ' 札' + (i + 1) + ' が縦に折れない（高さ ' + Math.round(r.h) + 'px）');
+    });
+    m.ms.forEach((r) => assert.ok(r.w >= m.w * 0.4, at + ' 札の幅（' + Math.round(r.w) + 'px）'));
+    assert.ok(m.check, at + ' 「確かめる」が窓の中に見える');
+    assert.ok(m.sw <= 1, at + ' 横にはみ出さない');
+    if (x.g === 'musubi') {
+      // 「同じ番号・同じ色が一組」：二組結ぶと、番号の丸は組ごとに違う色・左右で同じ色
+      const cols = await p.evaluate(() => {
+        const ids = (s) => [...document.querySelectorAll('.gj-ms-item.' + s)].map((e) => e.getAttribute('data-id')), L = ids('L'), R = ids('R');
+        [0, 1].forEach((i) => { document.querySelector('.gj-ms-item.L[data-id="' + L[i] + '"]').click(); document.querySelector('.gj-ms-item.R[data-id="' + R[i] + '"]').click(); });
+        const c = (s, id) => getComputedStyle(document.querySelector('.gj-ms-item.' + s + '[data-id="' + id + '"] .gj-ms-n')).backgroundColor;
+        return [0, 1].map((i) => [c('L', L[i]), c('R', R[i])]);
+      });
+      assert.ok(cols[0][0] === cols[0][1] && cols[1][0] === cols[1][1] && cols[0][0] !== cols[1][0], at + ' 番号の丸が組ごとに色分けされる（' + JSON.stringify(cols) + '）');
+    }
+  }
+  assert.ok(list.length >= 5, name + ': 本物の帖の遊びを確かめた（' + list.length + '）');
+  assert.deepEqual(errors, [], name + ': エラーなし');
+  await p.close();
+  console.log('✔ ' + name + '（' + list.length + ' つ）');
+}
+
 /** 公開と同じく http で配る（音楽の素材は fetch で読むので、file:// では読めない） */
 function serve() {
   const http = require('node:http'), fs = require('node:fs'), base = path.resolve(__dirname, '..');
@@ -324,6 +366,7 @@ function serve() {
     await story(browser, 'タブレット横 1180×820・絵巻', { width: 1180, height: 820 }, '2d');
     await layout(browser, 'タブレット横 1180×820・絵巻・窓と人物', { width: 1180, height: 820 }, '2d');
     await layout(browser, 'タブレット横 1024×768・絵巻・窓と人物', { width: 1024, height: 768 }, '2d');
+    for (const [w, h] of [[390, 844], [844, 390], [1180, 820], [1920, 999]]) for (const big of [false, true]) await games(browser, '遊びの窓 ' + w + '×' + h + (big ? '・文字を大きく' : ''), { width: w, height: h }, big);
     const srv = await serve(), url = 'http://127.0.0.1:' + srv.address().port + '/' + (process.argv[2] || 'index.html');
     try {
       await reach(browser, 'PC 1920×999・文字を大きく・押せること', { width: 1920, height: 999 }, url);
