@@ -406,6 +406,13 @@
       /* 冠・烏帽子・髪のいちばん上まで、少し余白を残して収める（下の端はそのまま） */
       if (f.pose !== 'lie') { var top = headTopOf(at, h) + 0.07 * sc; if (top > ty + rv) { var bot = ty - rv; ty = (top + bot) / 2; rv = (top - bot) / 2; rh = Math.max(rh, rv); } }
       var dist = Math.max(close ? 0.9 : 4, fitDist(rh, rv));
+      // 御簾の内側には奥行きがない。縦画面でも御簾の手前まで引かず、同じ側から顔を捉える。
+      var behindBlind = close && at === 'fujitsubo' && f.at === 'misu' && S.set.x0 != null;
+      if (behindBlind) {
+        dist = Math.min(dist * narrow, 1.44 * sc);
+        narrow = 1;
+        pref = ry - 1.14;
+      }
       /* ほかの人物も遮る物として数える（頭の高さまで）。抱かれた嬰児・抱く人・撫でる相手は除く */
       S.figOcc = (S.set.occ || []).slice();
       for (var k2 in S.figs) if (k2 !== at && k2 !== mate && k2 !== f.held && !S.figs[k2][0].held) S.figs[k2].forEach(function (o) { var hp = headOf(k2, _v2); S.figOcc.push({ x: o.root.position.x, z: o.root.position.z, r: 0.3 * o.root.scale.x, top: hp ? hp.y + 0.12 * o.root.scale.x : 1.4 }); });
@@ -424,6 +431,7 @@
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
           var az = pref + offs[i], el = els[j], ce = Math.cos(el), dd = dist * kd * narrow;
           var cx = h.x + dd * Math.sin(az) * ce, cy = ty + dd * Math.sin(el), cz = h.z + dd * Math.cos(az) * ce;
+          if (behindBlind && cx >= S.set.x0 - 0.06) continue;
           var sx = Math.cos(az) * 0.2 * sc, sz = -Math.sin(az) * 0.2 * sc;   /* 肩の幅ぶん左右も */
           if (!blocked(cx, cy, cz, h.x, h.y, h.z) && !blocked(cx, cy, cz, h.x, h.y - 0.3 * sc, h.z) && !blocked(cx, cy, cz, h.x, ty - 0.2 * sc, h.z) &&
               !blocked(cx, cy, cz, h.x + sx, h.y - 0.25 * sc, h.z + sz) && !blocked(cx, cy, cz, h.x - sx, h.y - 0.25 * sc, h.z - sz) && (!pass[1] || wideOk(cx, cy, cz, az, dd))) { best = [az, el, dd]; break; }

@@ -1760,6 +1760,10 @@
   HFig.prototype.setPose = function (name, instant, opt) {
     var TAB = F.POSE_TABLE, P = TAB[name] || TAB.sit, k, self = this;
     this.pose = TAB[name] ? name : 'sit'; name = this.pose;
+    // 御簾内の藤壺は扇を持つ上体ごと若宮側へ向け、目元を見せる。
+    if (this.id === 'fujitsubo' && name === 'fan') {
+      P = Object.assign({}, P, { yaw: -0.29, hp: 0.05 });
+    }
     // 平常時は肩の上に耳を置く。手の位置も同じ姿勢で解く。
     if (this.id === 'genji' && (name === 'sit' || name === 'stand')) {
       P = Object.assign({}, P, { lean: name === 'sit' ? 0.025 : 0.015, hp: 0.025 });
