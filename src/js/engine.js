@@ -645,6 +645,7 @@
     UI.meters(meterView(), classroom());
     bgm('read');
     if (!G.stage) mountStage();
+    stg('warm');
     var ix = index(st.ch), at = ix.keys.indexOf(st.node), sc = null, my = epoch;
     // 途中から始めるときは、その前の場面をまず舞台に組む
     for (var i = at; i >= 0 && !sc; i--) if (ix.map[ix.keys[i]].n.t === 'scene') sc = ix.map[ix.keys[i]].n;

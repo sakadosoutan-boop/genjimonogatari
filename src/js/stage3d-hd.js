@@ -1,8 +1,9 @@
 /* 3D 舞台の人物（高精細版）—— 解剖学的な頭部・手の網目（CC0）に、平安の装束・髪・化粧を手続きで着せる。
- *   頭部・手のデータ（src/js/stage3d-hd-assets.js、約 4MB）は表紙を出したあとに裏で読み込む（script タグを足す。file:// でも動く）。
+ *   頭部・手のデータ（src/js/stage3d-hd-assets.js、約 4MB）は、表紙の絵が出たあと（先に物語を始めたらその時）に裏で読み込む（script タグを足す。file:// でも動く）。
+ *   読み始めを頼むのは stage3d.js だけ。絵巻・画質 lite・WebGL の無い端末では読まない。
  *   届くまで・画質 low・読み込み失敗のときは、stage3d-figures.js の簡素な人形がそのまま使われる。
  *   届いたら、いま映っている舞台の人物もその場で差し替える（stage3d.js の hdSwap）。
- * 公開: GENJI.S3H = { loaded(), ready(), want(), make(id, opts), onReady(fn) }
+ * 公開: GENJI.S3H = { loaded(), ready(), soon(), make(id, opts), onReady(fn) }
  * 網目の出典：Blender Studio「Human Base Meshes v1.2.0」（CC0）を姉妹作「鴻門の会」（MIT）が整えたもの。
  * 復号の手順は鴻門の会 koumon-heads.js / koumon-hands.js（同じ作者・MIT）にならう。 */
 (function (root) {
@@ -12,12 +13,14 @@
   var H = G.S3H = {}, doc = root.document, PI = Math.PI;
 
   /* ================= 読み込み ================= */
-  var me = doc && doc.currentScript, BASE = '';
-  if (me && me.src) BASE = me.src.replace(/[^\/]*$/, '');
+  var me = doc && doc.currentScript, BASE = '', VER = '';
+  if (me && me.src) BASE = me.src.replace(/[?#].*$/, '').replace(/[^\/]*$/, '');
+  /* 公開するとき tools/stamp.mjs が、データの版の印を data-assets に入れる（手元と dist では空） */
+  if (me && me.getAttribute('data-assets')) VER = '?v=' + me.getAttribute('data-assets');
   var pending = null, waiters = [];
   H.loaded = function () { return !!(root.GJ3_HD_ASSETS && root.GJ3_HD_ASSETS.heads); };
   H.failed = false;
-  H.onReady = function (fn) { if (H.loaded()) fn(); else waiters.push(fn); };
+  H.onReady = function (fn) { if (H.loaded()) fn(); else if (waiters.indexOf(fn) < 0) waiters.push(fn); };
   function fire() { var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { root.console && console.error('[S3H]', e); } }); }
   H.ready = function () {
     if (pending) return pending;
@@ -28,22 +31,22 @@
       var inl = doc.getElementById('gj3-hd-data');
       var s = doc.createElement('script');
       if (inl) { s.text = inl.textContent; doc.head.appendChild(s); return res(H.loaded()); }
-      s.src = BASE + 'stage3d-hd-assets.js?v=1'; s.async = true;
+      s.src = BASE + 'stage3d-hd-assets.js' + VER; s.async = true;
       s.onload = function () { res(H.loaded()); };
       s.onerror = function () { H.failed = true; res(false); };
       doc.head.appendChild(s);
     }).then(function (ok) { if (ok) fire(); return ok; });
     return pending;
   };
-  /* 絵巻（軽量）を選んでいる人には読み込まない */
-  H.want = function () {
-    try { var m = JSON.parse(root.localStorage.getItem('genji:v1') || '{}'); if (m && m.settings && m.settings.view === '2d') return false; } catch (e) {}
-    return true;
+  /* 表紙の絵を先に出す：絵の読み込みが終わってから（絵が無ければすぐ）読み始める。物語が始まったら stage3d.js が ready() を直に呼ぶ */
+  H.soon = function () {
+    if (pending || !doc) return;
+    root.setTimeout(function () {
+      var img = doc.querySelector('.gj-cover img');
+      if (!img || img.complete) return H.ready();
+      img.addEventListener('load', H.ready); img.addEventListener('error', H.ready);
+    }, 0);
   };
-  if (doc && root.addEventListener) {
-    var pre = function () { if (H.want()) root.setTimeout(H.ready, 300); };
-    if (doc.readyState === 'complete') pre(); else root.addEventListener('load', pre);
-  }
 
   /* ================= 復号（koumon-heads.js と同じ形式） ================= */
   function bytes(s) {

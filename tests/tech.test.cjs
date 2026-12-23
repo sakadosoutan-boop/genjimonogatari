@@ -242,3 +242,62 @@ for (const [name, store] of [['localStorage が禁止', null], ['容量がいっ
   });
 }
 test('保存できる端末では、これまでどおりの文', () => { assert.match(boot(saveOf()).document.querySelector('.gj-title').textContent, /この端末のブラウザにだけ保存されます/); });
+
+/* ---------- 起動（index.html をそのまま読む。WebGL は無いので絵巻で出る） ---------- */
+const { VirtualConsole } = require('jsdom');
+async function openIndex(file, before) {
+  const errors = [], vc = new VirtualConsole();
+  vc.on('jsdomError', (e) => { if (!/Not implemented/.test(e.message)) errors.push(e.message + (e.detail && e.detail.stack ? '\n' + e.detail.stack.slice(0, 300) : '')); });
+  vc.on('error', (m) => errors.push(String(m)));
+  const dom = await JSDOM.fromFile(file, { runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) { w.scrollTo = () => {}; if (before) before(w); } });
+  await new Promise((r) => dom.window.addEventListener('load', r));
+  await tick(50);
+  return { w: dom.window, errors };
+}
+test('index.html：3D の部品を含む全ファイルが例外なく読み込まれ、WebGL が無ければ絵巻で出て、人物データは取りに行かない', async () => {
+  const { w, errors } = await openIndex(path.join(root, 'index.html')), G = w.GENJI;
+  assert.deepEqual(errors, []);
+  for (const k of ['Stage3D', 'Stage2D', 'S3K', 'S3F', 'S3S', 'S3A', 'S3H', 'Games', 'Study', 'UI', 'Engine', 'Saves']) assert.ok(G[k], 'GENJI.' + k + ' がある');
+  assert.equal(G.Engine._mode(), 'title'); assert.equal(G.Engine.stageName(), '絵巻（軽量）');
+  const hd = () => w.document.querySelector('script[src*="stage3d-hd-assets"]');
+  await tick(400);
+  assert.equal(hd(), null, 'WebGL の無い端末は 3.5MB を落とさない');
+  // 表紙の絵が届くまでは待ち、届いたら（または始めたら）取りに行く
+  const img = w.document.querySelector('.gj-cover img'); Object.defineProperty(img, 'complete', { value: false, configurable: true });
+  G.S3H.soon(); await tick(30);
+  assert.equal(hd(), null, '表紙の絵より先に取りに行かない');
+  img.dispatchEvent(new w.Event('load'));
+  assert.ok(hd(), '表紙の絵のあとに取りに行く');
+  assert.ok(await G.S3H.ready()); assert.ok(G.S3H.loaded());
+  w.close();
+});
+test('スタイル：画面の要になる部品の指定がある（空や読み込み漏れに気づく）', () => {
+  const css = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => fs.readFileSync(path.join(root, m[1]), 'utf8')).join('\n');
+  for (const c of ['gj-panel', 'gj-opt', 'gj-screen', 'gj-modal', 'gj-card', 'gj-nb-item', 'gj-ms-item', 'gj-book-tab', 'gj3-act', 'gj3-canvas']) assert.match(css, new RegExp('\\.' + c + '[^{};]*\\{[^}]*:'), '.' + c + ' の指定がある');
+});
+
+/* ---------- 公開するひとそろいに付ける版の印 ---------- */
+test('公開用の版の印：index.html の全ファイルと人物データに付き、変えたファイルの印だけが変わる', async () => {
+  const os = require('node:os'), { execFileSync } = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'genji-site-')), src = path.join(root, 'index.html'), before = fs.readFileSync(src, 'utf8');
+  try {
+    const site = () => {
+      fs.cpSync(src, path.join(dir, 'index.html')); execFileSync('node', [path.join(root, 'tools/stamp.mjs'), dir]);
+      const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8'), v = {};
+      for (const m of html.matchAll(/\b(?:src|href)="(src\/[^"]+)"/g)) { const [p, q] = m[1].split('?v='); assert.match(q || '', /^[0-9a-f]{10}$/, p + ' に印がある'); v[p] = q; }
+      v.assets = (/<script data-assets="([0-9a-f]{10})" src="src\/js\/stage3d-hd\.js\?/.exec(html) || [])[1]; assert.ok(v.assets, '人物データの印');
+      return v;
+    };
+    fs.cpSync(path.join(root, 'src'), path.join(dir, 'src'), { recursive: true });
+    const a = site(); fs.appendFileSync(path.join(dir, 'src/js/core.js'), '\n// 直した\n'); const b = site();
+    assert.deepEqual(Object.keys(a).filter((k) => a[k] !== b[k]), ['src/js/core.js']);
+    assert.equal(fs.readFileSync(src, 'utf8'), before, '手元の index.html は変えない');
+    assert.doesNotMatch(before, /\?v=|data-assets/);
+    // 印の付いた版が、そのまま起動して人物データも印つきで読む
+    const { w, errors } = await openIndex(path.join(dir, 'index.html'));
+    assert.deepEqual(errors, []); assert.equal(w.GENJI.Engine._mode(), 'title');
+    assert.ok(await w.GENJI.S3H.ready());
+    assert.match(w.document.querySelector('script[src*="stage3d-hd-assets"]').src, new RegExp('/src/js/stage3d-hd-assets\\.js\\?v=' + b.assets + '$'));
+    w.close();
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

@@ -116,7 +116,7 @@
     S.cv.addEventListener('webglcontextrestored', function () { if (S.cv !== this) return; S.lost = false; root.clearTimeout(S.lostT); relight(); });
     resize();
     S.running = true; S.last = 0; S.raf = root.requestAnimationFrame(frame);
-    if (G.S3H && S.q !== 'lite') { G.S3H.ready(); G.S3H.onReady(hdSwap); }
+    if (G.S3H && S.q !== 'lite') { G.S3H.soon(); G.S3H.onReady(hdSwap); }
     return true;
   }
   /* WebGL が失われたら少し待ち、戻らなければ知らせる（エンジンが絵巻に落とす）。裏に回っている間は数えない */
@@ -184,6 +184,8 @@
     if (node) setScene(node);
     return true;
   }
+  /** 物語が始まる（幕が上がる前）。表紙の絵を待たずに、人物のデータを取りに行く。 */
+  function warm() { if (S.el && S.q !== 'lite' && G.S3H) G.S3H.ready(); }
   function setPanel(f) { S.panel = K.clamp(+f || 0, 0, 0.6); resize(); }
 
   /* ---------- 舞台の組み替え ---------- */
@@ -200,6 +202,7 @@
   function load(node, opt) {
     opt = opt || {};
     clearScene();
+    warm();
     var spec = G.stageSpec || {}, lt = LIGHTS[node.light] ? node.light : 'day', L = LIGHTS[lt];
     var season = (spec.seasons || ['spring', 'summer', 'autumn', 'winter']).indexOf(node.season) >= 0 ? node.season : 'spring';
     S.light = lt; S.season = season; S.L = L;
@@ -769,7 +772,7 @@
   }
 
   G.Stage3D = {
-    supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel,
+    supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel, warm: warm,
     setScene: setScene, focus: focusNode, speak: speak, pose: pose, fx: fx, arrows: arrows, activity: activity,
     _probe: probe, _state: S, _settle: settle, _frame: frameReport
   };

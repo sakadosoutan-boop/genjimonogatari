@@ -178,8 +178,8 @@ activity(kind, cfg, cb)         // 3D の遊びを始める。→ { stop() }
 
 - 人物は `GENJI.S3F.make(id, opts)` が作る。`GENJI.S3H.loaded()`（頭部・手のデータが届いた）なら高精細版（`stage3d-hd.js`）、まだなら簡素な人形（`stage3d-figures.js`）。
   どちらも `root / setPose / speak / update / headWorld / dispose` の同じ形。データが届いたら、いまの舞台の人物もその場で差し替える。
-- データは `src/js/stage3d-hd-assets.js`（約 5MB。上限 8MB）。`stage3d-hd.js` が `window.onload` のあとに `<script>` を足して読む（`fetch` を使わないので `file://` でも動く）。
-  設定で絵巻（軽量）を選んでいる人には読まない。一枚 HTML（`dist/index.html`）では `<script type="text/plain" id="gj3-hd-data">` に埋め込み、同じく表紙のあとに実行する。
+- データは `src/js/stage3d-hd-assets.js`（約 5MB。上限 8MB）。表紙の絵が出たあと（先に物語を始めたらその時）に `<script>` を足して読む（`fetch` を使わないので `file://` でも動く）。
+  絵巻（軽量）・画質 lite・WebGL の無い端末では読まない（読み始めを頼むのは `stage3d.js` の mount と warm だけ）。一枚 HTML（`dist/index.html`）では `<script type="text/plain" id="gj3-hd-data">` に埋め込み、同じく表紙のあとに実行する。
 - 画質：`high` は影・物理ベースの材質・映り込み・木目の凹凸。`low`（エンジンが小さい画面・少ないメモリで選ぶ）でも高精細の人物は使い、顔の細かい網目は寄ったときだけ、影なし・材質は軽いもの。
   `lite`（`setQuality('lite')`、またはメモリ 2GB 以下）は簡素な人形だけ。読み込みに失敗したときも簡素な人形のまま動く。
 - 話し手（`speak(id)`）が変わると、舞台はその人の顔の正面側へ胸から上の構図で寄る（その節が別の人物へ `focus` した直後と、遊びの最中は動かさない）。寄っている間はカメラから弱い補助光を当てる。
@@ -192,4 +192,5 @@ activity(kind, cfg, cb)         // 3D の遊びを始める。→ { stop() }
   ふだんの顔はやわらかな微笑みで、表情なしの形への差を `lod.*.skin.dn`（位置と同じ符号化）に持つ。ゲームはモーフとして混ぜ、泣く・伏す・礼・祈る・書く姿勢では表情なしへ戻す。
   虹彩・まつ毛の画像は `tex.iris` / `tex.lash`。目印 `anchors` に眼球の中心・半径・まぶたを開いた角度（`eyes[].open`）・まつ毛を植える上まぶたのふち（`eyes[].lash`）・口の高さ（`mouth`）。
   人物 id → 頭の割り当てと、人ごとの少しの違い（顔の幅・目の大きさ・あごの長さ）は `stage3d-hd.js` の `heianRole` / `HSHAPE`。データに 4 体がないときは、もとの虞美人の頭（`female`）で白粉の顔になる。
+- 公開するときは `tools/stamp.mjs` が、`index.html` の src・href と人物データの URL に、ファイルの中身から作った `?v=` を付ける（pages.yml）。手元と dist では付かない。
 - 確認：`node tests/stage-smoke.cjs`（実ブラウザーで全舞台・全人物 × 全姿勢・寄り・遊び・dist）。目視は `tools/stage-preview.html`（`?q=lite` で簡素な人形）。
