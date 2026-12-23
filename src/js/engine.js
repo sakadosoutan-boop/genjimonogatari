@@ -9,7 +9,7 @@
   var SCORED = { read: 1, subject: 1, keigo: 1, kokoro: 1, waka: 1 };   // 読解率に数える問い（judge は数えない）
   var UI, meta, st = null, cur = null, mode = 'boot', epoch = 0;
   var review = null;
-  var IDX = {}, lastScene = null, cardNext = null, pendingSay = null, activity = null, screenNow = null, eraseArmed = false;
+  var IDX = {}, lastScene = null, cardNext = null, pendingSay = null, activity = null, gameMeters = null, screenNow = null, eraseArmed = false;
 
   /* ---------- 保存 ---------- */
   function blankMeta() {
@@ -161,34 +161,61 @@
     if (QUALITY.indexOf(v) < 0) return;
     meta.settings.quality = v;
     var q = publishQuality();
-    if (G.stage && G.stage === G.Stage3D && typeof G.stage.setQuality === 'function') { try { G.stage.setQuality(q.level); } catch (e) { warn('画質を切り替えられませんでした', e); } }
+    remakeStage(q.level);
     refresh();
   }
   /** 音楽：表紙・目次では普通の音量、読んでいる間は小さく。 */
   function bgm(where) { if (root.GJ_BGM) root.GJ_BGM.sync(meta.settings.bgm, where); }
+  /** 3D の舞台を、その画質で組み直す。組み直せなければ絵巻に落とす。 */
+  function remakeStage(level) {
+    if (!G.stage || G.stage !== G.Stage3D || typeof G.stage.setQuality !== 'function') return;
+    var r;
+    try { r = G.stage.setQuality(level); if (r === false) throw new Error('3D を作り直せません'); }
+    catch (e) { fallback(e); return; }
+    if (r) replay();
+  }
+  /** 舞台を作り直したあと、いまの節の見せ方を新しい舞台に当て直す。3D の遊びの途中なら、その遊びを始めからやり直す（止まったままにしない）。 */
+  function replay() {
+    if (!st || !cur) return;
+    if (activity && cur.t === 'game') {
+      stopActivity();
+      epoch++;
+      if (gameMeters) { st.meters = JSON.parse(gameMeters); UI.meters(meterList(), classroom()); }   // 途中までの増減を二重に数えない
+      return doGame(cur, st.node);
+    }
+    if (!/^(say|ask|feedback|react|gen)$/.test(mode)) return;
+    if (cur.pose) Object.keys(cur.pose).forEach(function (k) { stg('pose', k, cur.pose[k]); });
+    if (cur.at) stg('focus', cur.at);
+    stg('speak', mode === 'gen' ? null : povId(mode === 'react' ? st.phase.rw : cur.w));
+    if (mode === 'feedback' && cur.arrows) stg('arrows', cur.arrows);
+  }
   function useStage(S) {
     var host = UI.el().stage;
     if (G.stage) { try { G.stage.unmount(); } catch (e) {} }
     host.innerHTML = '';
     G.stage = S;
-    if (S) S.mount(host, { quality: quality() });
+    // 3D は WebGL を作れないとき false を返す
+    if (S && S.mount(host, { quality: quality(), onLost: function () { if (G.stage === S) fallback(new Error('WebGL が失われたまま戻りません')); } }) === false) throw new Error('舞台を作れません');
   }
+  function wantStage() { return meta.settings.view !== '2d' && can3d() ? G.Stage3D : G.Stage2D; }
   function mountStage() {
-    var want = meta.settings.view !== '2d' && can3d() ? G.Stage3D : G.Stage2D;
+    var want = wantStage();
     try { useStage(want); }
     catch (e) {
       warn('舞台を用意できませんでした。絵巻モードに切り替えます。', e);
-      try { useStage(want === G.Stage2D ? null : G.Stage2D); } catch (e2) { G.stage = null; }
+      try { useStage(want === G.Stage2D ? null : G.Stage2D); if (G.stage && UI.toast) UI.toast(FELL); } catch (e2) { G.stage = null; }
     }
     if (G.stage && lastScene) applyScene(lastScene);
   }
   function warn(msg, e) { if (root.console && root.console.warn) root.console.warn('[GENJI] ' + msg, e && e.message ? e.message : ''); }
-  /** 3D が例外を出したら絵巻に落とす。成功したら true。 */
+  var FELL = '3D を表示できないので、絵巻モードに切り替えました';
+  /** 3D が例外を出したら（描画が失われたままのときも）絵巻に落とす。遊びの途中なら絵巻の遊びでやり直す。成功したら true。 */
   function fallback(e) {
     if (!G.Stage2D || G.stage === G.Stage2D) return false;
     warn('3D の舞台でエラーが起きたので、絵巻モードに切り替えます。', e);
     try { useStage(G.Stage2D); if (lastScene) G.Stage2D.setScene(lastScene); } catch (e2) { G.stage = null; return false; }
-    if (UI.toast) UI.toast('絵巻モードに切り替えました');
+    if (UI.toast) UI.toast(FELL);
+    replay();
     return true;
   }
   function stg(name, a, b, c) {
@@ -430,6 +457,7 @@
       });
     }
     UI.panel(false);
+    gameMeters = JSON.stringify(st.meters);
     var finished = false;
     var cb = {
       pov: chapterNow().pov,
@@ -616,7 +644,7 @@
   }
   function setView(v) {
     meta.settings.view = v === '2d' ? '2d' : '3d';
-    mountStage();
+    if (!G.stage || G.stage !== wantStage()) { mountStage(); replay(); }
     refresh();
   }
   var ACT = {

@@ -84,6 +84,7 @@
     if (S.el) unmount();
     if (!supported()) return false;
     opts = opts || {};
+    S.opts = opts; S.lost = false;   // 前の canvas で失われた印を、新しい canvas に持ち越さない
     /* 画質：high（PC）／low（小さい画面・少ないメモリ。高精細の人物は軽い設定で）／lite（簡素な人形だけ） */
     S.q = opts.quality === 'low' || opts.quality === 'lite' ? opts.quality : 'high';
     if (S.q === 'low' && root.navigator && root.navigator.deviceMemory && root.navigator.deviceMemory <= 2) S.q = 'lite';
@@ -108,18 +109,31 @@
     S.onRes = function () { resize(); };
     root.addEventListener('resize', S.onRes);
     if (root.ResizeObserver) { S.ro = new root.ResizeObserver(S.onRes); S.ro.observe(el); }
-    S.onVis = function () { S.hidden = doc.hidden; S.last = 0; };
+    S.onVis = function () { S.hidden = doc.hidden; S.last = 0; if (S.lost) waitBack(); };
     doc.addEventListener('visibilitychange', S.onVis);
     if (root.IntersectionObserver) { S.io = new root.IntersectionObserver(function (es) { S.off = !es[0].isIntersecting; }); S.io.observe(S.wrap); }
-    S.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); S.lost = true; });
-    S.cv.addEventListener('webglcontextrestored', function () { S.lost = false; });
+    S.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (S.cv !== this) return; S.lost = true; waitBack(); });
+    S.cv.addEventListener('webglcontextrestored', function () { if (S.cv !== this) return; S.lost = false; root.clearTimeout(S.lostT); relight(); });
     resize();
     S.running = true; S.last = 0; S.raf = root.requestAnimationFrame(frame);
     if (G.S3H && S.q !== 'lite') { G.S3H.ready(); G.S3H.onReady(hdSwap); }
     return true;
   }
+  /* WebGL が失われたら少し待ち、戻らなければ知らせる（エンジンが絵巻に落とす）。裏に回っている間は数えない */
+  var LOST_WAIT = 2500;
+  function waitBack() {
+    root.clearTimeout(S.lostT);
+    if (doc.hidden) return;
+    S.lostT = root.setTimeout(function () { if (S.el && S.lost && !doc.hidden && S.opts.onLost) S.opts.onLost(); }, LOST_WAIT);
+  }
+  /* 戻ってきたとき：描画先に焼いた映り込みの環境は中身が消えているので、作り直す */
+  function relight() {
+    for (var k in ENV) { ENV[k].t.dispose(); } ENV = {};
+    if (S.scene && S.scene.environment) S.scene.environment = envMap(S.L.env ? false : !!S.L.dark);
+  }
   function unmount() {
     if (!S.el) return;
+    root.clearTimeout(S.lostT);
     stopActivity();
     root.cancelAnimationFrame(S.raf); S.running = false;
     clearScene();
@@ -159,11 +173,16 @@
     S.camera.setViewOffset(S.w, S.h, 0, S.h * (S.panel - tf) / 2, S.w, S.h);
     S.camera.updateProjectionMatrix();
   }
+  /** 画質を替える。作り直したら true、作れなかったら false、替える必要がなければ undefined。遊びの途中なら遊びは止まる（やり直すのはエンジン）。 */
   function setQuality(q) {
     q = q === 'low' || q === 'lite' ? q : 'high'; if (q === S.q) return; S.q = q;
     if (!S.el) return;
-    var el = S.el, node = S.node, panel = S.panel;
-    unmount(); mount(el, { quality: q, panel: panel }); if (node) setScene(node);
+    var el = S.el, node = S.node, o = { panel: S.panel }, k;
+    for (k in S.opts) if (k !== 'panel') o[k] = S.opts[k];
+    o.quality = q;
+    unmount(); if (!mount(el, o)) return false;
+    if (node) setScene(node);
+    return true;
   }
   function setPanel(f) { S.panel = K.clamp(+f || 0, 0, 0.6); resize(); }
 
