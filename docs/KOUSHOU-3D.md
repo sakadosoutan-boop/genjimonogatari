@@ -1,14 +1,14 @@
 # 考証メモ —— 3D の舞台（`src/js/stage3d-*.js`）
 
-外部モデル・画像を使わず、すべて手続き生成です。絵巻（吹抜屋台・引目鉤鼻）の約束事で見せることを優先し、実寸の復元は目指していません。
+舞台の建物や庭は手続き生成です。絵巻（吹抜屋台・引目鉤鼻）の約束事で見せることを優先し、実寸の復元は目指していません。
 
 ## 現在の人物造形
 
-高精細表示では、源氏・僧都・女性・子どもは `stage3d-portraits.js` で襟元から頭頂までを一体で造形します。帝・惟光・聖・上達部は `stage3d-hd.js` で既存の人体メッシュを変形します。以下の五つの頭部素材の説明は制作初期の記録です。
+高精細表示では、僧都・女性・子どもは `stage3d-portraits.js` で襟元から頭頂までを一体で造形します。成人の源氏・帝・惟光・聖・上達部は `stage3d-hd.js` で既存の人体メッシュを変形します。以下の五つの頭部素材の説明は制作初期の記録です。
 
 姉妹作『鴻門の会』の[人物設計](https://github.com/sakadosoutan-boop/-koumonnokai-/blob/89251251ecdecb39045410a36448a2725fb1efef/docs/assets/heads.md)と[頭部の造形処理](https://github.com/sakadosoutan-boop/-koumonnokai-/blob/89251251ecdecb39045410a36448a2725fb1efef/tools/build-head-assets.py)を参考に、額から顎先までの六つの幅、頬骨と下頬、鼻根と小鼻、上下の瞼を配役ごとに決めました。共通の処理を使い、人物の形と配色は本作用に設計しています。
 
-[髪を隠した比較](assets/visual-review/faces.jpg)と[源氏の三方向](assets/visual-review/genji.jpg)で見比べられます。`tests/stage-smoke.cjs` では同一解像度で顔の幅と奥行きを測り、全断面が一致する配役がないかを確認します。
+[髪を隠した比較](assets/visual-review/faces.jpg)と[源氏の三方向](assets/visual-review/genji.jpg)、[源氏の変更前後](assets/visual-review/genji-comparison.jpg)で見比べられます。`tests/stage-smoke.cjs` では同一解像度で顔の幅と奥行きを測り、全断面が一致する配役がないかを確認します。
 
 ## 簡略化している点
 

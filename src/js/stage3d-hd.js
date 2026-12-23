@@ -171,6 +171,7 @@
     features(0.02, 0.89, 1.04, 0.49, 42, 1, 3.6, 2, 2, 4, -2)
   ];
   var FEATURES = {
+    genji: features(0.073, 1.40, 1.12, 0.60, 40, 5.7, 3.0, 0.5, 0.6, 1.8, 1.7),
     mikado: features(0.095, 1.18, 1.09, 0.55, 44, 2.8, 3.4, 2, 2, 0, 0),
     koremitsu: features(0.16, 1.48, 0.98, 0.56, 42, 5.6, 4, -2, 3, 2, 1.7),
     hijiri: features(-0.15, 1.05, 1.05, 0.52, 42, -2, 3, 3, -3, 1, 0.8)
@@ -180,6 +181,7 @@
   function planes(face, widths, hollow, angle, ala, hood, bag) {
     Object.assign(face, { widths: widths, hollow: hollow, angle: angle, ala: ala, hood: hood, bag: bag });
   }
+  planes(FEATURES.genji,     [1, 1.01, 1.035, 1.01, 0.99, 0.96], 0.9, 0.6, -0.65, 0.55, 0.25);
   planes(FEATURES.mikado,    [1, 1.01, 1.04, 1.06, 1.03, 1], 1.2, 1, -0.4, 1.2, 0.9);
   planes(FEATURES.koremitsu, [1, 1.02, 1.05, 1.03, 1.06, 1.03], 1.4, 2, 1.4, 0.6, 0.3);
   planes(FEATURES.hijiri,    [1, 0.99, 1.04, 0.98, 0.97, 1.04], 3, 0, -0.6, 2, 2.4);
@@ -194,6 +196,7 @@
   function bell(x, w) { return Math.exp(-x * x / (w * w)); }
   var COURT_LIFT = [0, 0.006, -0.005];
   function mouthHeight(role, look) {
+    if (look.person === 'genji') return -0.031;
     if (look.person === 'kandachime') return -0.036 + COURT_LIFT[look.variant || 0];
     return role === 'female' ? -0.042 : role === 'young' ? -0.029 : role === 'elder' ? -0.040 : -0.036;
   }
@@ -230,6 +233,17 @@
       var lower = front * smooth(0.016,-0.044,yy);
       var court = look.person === 'kandachime', v = look.variant || 0;
       pos[i] *= 1 - nose * 0.11;
+      if (look.person === 'genji') {
+        // 小鼻と鼻翼の下を残し、鼻根から鼻背へ直線的につなぐ。
+        pos[i + 2] += front * (0.0026 * bell(ax, .009) * bell(yy-.014,.014)
+          - .001 * bell(ax,.013) * bell(yy+.004,.008)
+          - .0024 * bell(ax,.023) * bell(yy+.032,.013));
+        pos[i + 1] -= .003 * smooth(.01,-.058,yy) * front;
+        // 首の下端を盤領の開口の中へ収める。
+        var collar = smooth(-.042,-.119,yy);
+        pos[i] *= 1-.18*collar;
+        pos[i + 2] += collar * (.004 - .24 * zz) * (1 - front);
+      }
       if (court) pos[i + 1] += COURT_LIFT[v] * lower;
       pos[i + 1] += (youth ? 0.009 : 0.004) * smooth(0.012, -0.068, yy) * front;
       pos[i + 2] -= nose * (youth ? 0.006 : 0.004);
@@ -282,6 +296,7 @@
       var px = pos[i], py = pos[i + 1], pz = pos[i + 2];
       var band = smooth(0.006, 0.002, Math.abs(px)) * smooth(0.009, 0.017, py) * smooth(0.04, 0.031, py) * smooth(0.074, 0.082, pz);
       var ridge = 0.0843 + 17 * Math.pow(py - 0.03, 2) + 0.0016 * smooth(0.027, 0.014, py) - 110 * px * px;
+      if (look.person === 'genji') ridge += .002 * bell(py-.016,.013);
       pos[i + 2] = K.lerp(pz, ridge, band);
     }
     weldNormals(g); g.computeBoundingSphere();
@@ -596,13 +611,17 @@
     var hk = hlook ? '|' + (hlook.extra || 0) + '|' + (hlook.shape ? [hlook.shape.w, hlook.shape.e, hlook.shape.c].join(',') : '') : '';
     var key = 'shell|' + role + '|' + q + '|' + (child || 0) + '|' + style + hk; if (GEO[key]) return GEO[key];
     var skin = hlook ? heianGeo(role, q, hlook) : headGeo(role, q, { tone: '#ffffff', child: child }), P = skin.attributes.position, N = skin.attributes.normal, I = skin.index.array, n = P.count, i;
-    var male = style === 'male';
+    var prince = style === 'genji', male = prince || style === 'male';
     function edge(x, y, z) {   /* 生え際からの距離（正＝髪の内側, m）。新しい頭は額の生え際を丸い弧に */
       var ax = Math.abs(x), front = smooth(-0.01, 0.05, z);
       var hy = male ? 0.074 + (z - 0.06) * 0.5 - ax * 0.12 : hlook ? 0.080 - 8.5 * ax * ax + Math.max(0, z - 0.06) * 0.4 : 0.07 - ax * 0.42 + Math.max(0, z - 0.06) * 0.6;
       var side = male ? 0.03 + Math.max(0, z - 0.02) * 0.6 : (style === 'bob' ? -0.02 : 0.028);
       var back = male ? -0.055 : -0.08;
       var lim = K.lerp(K.lerp(back, side, smooth(-0.06, -0.02, z)), Math.max(hy, side), front);
+      if (prince) {
+        // 耳前の鬢を細く落とし、こめかみから額へ緩く立ち上げる。
+        lim -= (.026 * bell(z-.029,.010) + .011 * bell(z-.053,.018)) * smooth(.071,.061,ax);
+      }
       return y - lim;
     }
     var al = new Float32Array(n), map = new Int32Array(n).fill(-1), pos = [], nor = [], uv = [], col = [], idx = [];
@@ -701,7 +720,7 @@
 
   /* 頭 1 つを組み立てる。look: { role, tone, paint, lip, child, hair, brow, beard } → { g, skin, lids, jaw, mouth } */
   function buildHead(look, q) {
-    if ((isHeian(look.role) || look.person === 'genji' || look.person === 'sozu') && G.buildPortrait) return G.buildPortrait(look, q);
+    if ((isHeian(look.role) || look.person === 'sozu') && G.buildPortrait) return G.buildPortrait(look, q);
     var role = look.role, A = root.GJ3_HD_ASSETS.heads[role], g = new T.Group(), mats = [], hz = isHeian(role), fem = femRole(role);
     var sm = hz ? skinMat(0.52, A.anchors.mouth[1], headTex(role, q)) : skinMat(look.paint === 'oshiroi' ? 0.5 : 0.68, mouthHeight(role, look), null, role, look.person, featuresOf(look)); mats.push(sm);
     var skin = new T.Mesh(hz ? heianGeo(role, q, look) : headGeo(role, q, look), sm); skin.castShadow = true; skin.receiveShadow = true; g.add(skin);
@@ -710,7 +729,7 @@
     var mo = new T.Mesh(K.G.sph(8, 6), new T.MeshBasicMaterial({ color: 0x2a0f12 })); mo.scale.set(0.012, 0.004, 0.006); mo.position.set(0, hz ? A.anchors.mouth[1] - 0.001 : mouthHeight(role, look) - 0.001, look.extra ? 0.056 : hz ? 0.068 : 0.061); g.add(mo); mats.push(mo.material);
     var hk = look.hair || (fem ? 'long' : 'male');
     if (hk !== 'shaved' && hk !== 'none') {
-      var shell = new T.Mesh(hairShellGeo(role, q, hz ? 0 : look.child || 0, !fem ? 'male' : hk === 'ama' || hk === 'bob' ? 'bob' : 'long', hz ? look : null), hairMat(look.hairCol || '#120f14', fem));
+      var shell = new T.Mesh(hairShellGeo(role, q, hz ? 0 : look.child || 0, !fem ? (look.person === 'genji' ? 'genji' : 'male') : hk === 'ama' || hk === 'bob' ? 'bob' : 'long', hz ? look : null), hairMat(look.hairCol || '#120f14', fem));
       shell.castShadow = true; shell.renderOrder = 1; g.add(shell);
       if (hz && q === 'high' && hk !== 'shaved') {   /* 寄ったときだけ、外へ毛先がほつれる殻を 1 枚（粗い網目から作るので軽い） */
         var fz = new T.Mesh(fuzzShellGeo(hairShellGeo(role, 'low', 0, hk === 'ama' || hk === 'bob' ? 'bob' : 'long', look)), fuzzMat(look.hairCol || '#1d1512'));
@@ -787,7 +806,7 @@
   /* 新しい頭の役：若い女性 lady / 大人の女性 woman / 尼君 ama / 少女・子ども girl。人ごとの少しの違い（shape） */
   var HROLE = { nyobo: 'woman', haha: 'matron', shonagon: 'matron', myobu: 'woman', otona: 'woman', kokiden: 'woman', amagimi: 'ama' };
   var HEAD_RATIO = {
-    genji: [1.00, 1.00], koremitsu: [1.10, 1.02], mikado: [1.07, 1], kandachime: [1, 1.035],
+    genji: [1.055, 1.025], koremitsu: [1.10, 1.02], mikado: [1.07, 1], kandachime: [1, 1.035],
     sozu: [1.00, 1.00], hijiri: [0.965, 1.04]
   };
   function heianRole(id, kind) {
@@ -876,7 +895,7 @@
     /* 子どもは頭を大きめに（頭身を下げる） */
     this.headScale = this.child ? Math.pow(kd.sc, -0.6) : 1;
     // 襟は胴の寸法、頭は年齢ごとの倍率。顎下の長さを基準に首を襟へ差し込む。
-    var neckY = id === 'genji' ? 0.127 : id === 'wakamiya' ? 0.112 : this.child ? 0.111 : isHeian(this.headLook.role) ? 0.105 : 0.112;
+    var neckY = id === 'genji' ? 0.119 : id === 'wakamiya' ? 0.112 : this.child ? 0.111 : isHeian(this.headLook.role) ? 0.105 : 0.112;
     this.headO = new T.Vector3(0, neckY, 0.009);
     this.headWrap = new T.Group(); this.headWrap.position.copy(this.headO).multiplyScalar(1); this.headWrap.scale.setScalar(this.headScale); this.headG.add(this.headWrap);
     var ratio = HEAD_RATIO[id] || [1, 1];

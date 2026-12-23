@@ -117,7 +117,7 @@ async function heian(browser) {
     const r = await p.evaluate((id) => {
       const S = window.GENJI.Stage3D._state, f = S.figs[id][0];
       for (let i = 0; i < 40; i++) f.update(0.05, i * 0.05);
-      const h = f.head, skin = h.skin, atlas = h.eyeAtlas.image;
+      const h = f.head, skin = h.skin;
       // 首が別の筒に戻っていないか、顔の頂点から襟の下まで三角形の辺をたどる。
       const pos = skin.geometry.attributes.position, indices = skin.geometry.index.array;
       const parent = Int32Array.from({length: pos.count}, (_, i) => i);
@@ -131,6 +131,22 @@ async function heian(browser) {
       }
       skin.geometry.computeBoundingBox();
       const box = skin.geometry.boundingBox;
+      if (id === 'genji') {
+        // 人体メッシュでは口内などに独立した面がある。鼻先・頭頂・首の下端が同じ面でつながるか確認。
+        let nose = 0, crown = 0, neck = 0;
+        for (let i=1; i<pos.count; i++) {
+          if (pos.getZ(i) > pos.getZ(nose)) nose = i;
+          if (pos.getY(i) > pos.getY(crown)) crown = i;
+          if (pos.getY(i) < pos.getY(neck)) neck = i;
+        }
+        const connected = root(nose) === root(crown) && root(nose) === root(neck) && box.min.y < -.1;
+        f.blinkT=2; f.blink=.57; f.update(.01,2);
+        const closed = h.lids.map(l => l.rotation.x);
+        f.update(.1,2.1);
+        const blink = closed.length === 2 && closed.every((x,i) => x > .6 && h.lids[i].rotation.x < 0);
+        return { connected, blink, role: f.headLook.role, anatomy: !!(h.anchors && h.jaw && skin.geometry.attributes.color), sd: window.GENJI.Stage3D._probe().sd };
+      }
+      const atlas = h.eyeAtlas.image;
       const connected = box.min.y < -.1 && box.max.y > .1 && parent.every((_,i) => root(i) === root(0));
       // 左右別に、開眼時と閉眼時の不透明な画素数を比較する。
       const ctx = atlas.getContext('2d'), w = atlas.width / 2, ht = atlas.height / 8;
@@ -149,6 +165,10 @@ async function heian(browser) {
     }, id);
     assert.equal(r.role, WANT[id], id + ': 頭は ' + WANT[id]);
     assert.ok(r.connected, id + ': 頭から首まで連続した曲面');
+    if (id === 'genji') {
+      assert.ok(r.anatomy && r.blink && r.sd > 6, '源氏の人体メッシュ・左右の瞬き・描画');
+      continue;
+    }
     assert.ok(r.uv && r.map, id + ': 肌の画像（UV つき）');
     assert.ok(r.morph && r.weep > 0.5, id + ': 表情（微笑み）を泣く姿勢でゆるめる（' + r.weep + '）');
     for (const [open, shut] of r.eyes) assert.ok(shut > 0 && open > shut*2, id + ': 左右の瞼が閉じる');
