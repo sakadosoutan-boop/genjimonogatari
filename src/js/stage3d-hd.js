@@ -239,10 +239,11 @@
           - .001 * bell(ax,.013) * bell(yy+.004,.008)
           - .0024 * bell(ax,.023) * bell(yy+.032,.013));
         pos[i + 1] -= .003 * smooth(.01,-.058,yy) * front;
-        // 首の下端を盤領の開口の中へ収める。
-        var collar = smooth(-.042,-.119,yy);
-        pos[i] *= 1-.18*collar;
-        pos[i + 2] += collar * (.004 - .24 * zz) * (1 - front);
+        // 頭を肩の上へ引き、顎下から下だけを盤領の中心へ戻す。
+        var nape = smooth(-0.018, -0.093, yy) * (1 - smooth(0.038, 0.065, zz));
+        var collar = smooth(-0.042, -0.119, yy);
+        pos[i] *= 1 - 0.18 * collar;
+        pos[i + 2] += 0.015 * nape + collar * (0.002 - 0.14 * zz) * (1 - front);
       }
       if (court) pos[i + 1] += COURT_LIFT[v] * lower;
       pos[i + 1] += (youth ? 0.009 : 0.004) * smooth(0.012, -0.068, yy) * front;
@@ -895,8 +896,8 @@
     /* 子どもは頭を大きめに（頭身を下げる） */
     this.headScale = this.child ? Math.pow(kd.sc, -0.6) : 1;
     // 襟は胴の寸法、頭は年齢ごとの倍率。顎下の長さを基準に首を襟へ差し込む。
-    var neckY = id === 'genji' ? 0.119 : id === 'wakamiya' ? 0.112 : this.child ? 0.111 : isHeian(this.headLook.role) ? 0.105 : 0.112;
-    this.headO = new T.Vector3(0, neckY, 0.009);
+    var neckY = id === 'genji' ? 0.112 : id === 'wakamiya' ? 0.112 : this.child ? 0.111 : isHeian(this.headLook.role) ? 0.105 : 0.112;
+    this.headO = new T.Vector3(0, neckY, id === 'genji' ? -0.009 : 0.009);
     this.headWrap = new T.Group(); this.headWrap.position.copy(this.headO).multiplyScalar(1); this.headWrap.scale.setScalar(this.headScale); this.headG.add(this.headWrap);
     var ratio = HEAD_RATIO[id] || [1, 1];
     this.headWrap.scale.x *= ratio[0] + (opts.variant || 0) * 0.018;
@@ -1716,6 +1717,10 @@
   HFig.prototype.setPose = function (name, instant, opt) {
     var TAB = F.POSE_TABLE, P = TAB[name] || TAB.sit, k, self = this;
     this.pose = TAB[name] ? name : 'sit'; name = this.pose;
+    // 平常時は肩の上に耳を置く。手の位置も同じ姿勢で解く。
+    if (this.id === 'genji' && (name === 'sit' || name === 'stand')) {
+      P = Object.assign({}, P, { lean: name === 'sit' ? 0.025 : 0.015, hp: 0.025 });
+    }
     if (name === 'stroke') {   /* 撫でる：相手の方へ上体と顔を向ける */
       var P2 = {}; for (k in P) P2[k] = P[k]; P = P2;
       if (opt && opt.touch) { var ang = Math.atan2(opt.touch.x, opt.touch.z); P.yaw = K.clamp(ang * 0.3, -0.45, 0.45); P.hy = K.clamp(ang * 0.45 - P.yaw, -0.7, 0.7); }

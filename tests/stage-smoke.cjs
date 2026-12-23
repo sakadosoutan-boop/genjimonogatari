@@ -144,7 +144,15 @@ async function heian(browser) {
         const closed = h.lids.map(l => l.rotation.x);
         f.update(.1,2.1);
         const blink = closed.length === 2 && closed.every((x,i) => x > .6 && h.lids[i].rotation.x < 0);
-        return { connected, blink, role: f.headLook.role, anatomy: !!(h.anchors && h.jaw && skin.geometry.attributes.color), sd: window.GENJI.Stage3D._probe().sd };
+        // 耳の高さでの頭の中心が襟の中心から前後に大きく外れないこと。
+        const posture = ['sit','stand'].every(pose => {
+          f.setPose(pose, true);
+          f.update(.01, 2.2);
+          const head = f.headWorld(new THREE.Vector3());
+          const collar = f.upper.localToWorld(new THREE.Vector3(0, f.dim.H + .011, .002));
+          return Math.abs(f.pivot.worldToLocal(head).z - f.pivot.worldToLocal(collar).z) < .014;
+        });
+        return { connected, blink, posture, role: f.headLook.role, anatomy: !!(h.anchors && h.jaw && skin.geometry.attributes.color), sd: window.GENJI.Stage3D._probe().sd };
       }
       const atlas = h.eyeAtlas.image;
       const connected = box.min.y < -.1 && box.max.y > .1 && parent.every((_,i) => root(i) === root(0));
@@ -166,6 +174,7 @@ async function heian(browser) {
     assert.equal(r.role, WANT[id], id + ': 頭は ' + WANT[id]);
     assert.ok(r.connected, id + ': 頭から首まで連続した曲面');
     if (id === 'genji') {
+      assert.ok(r.posture, '源氏の座位・立位で頭が襟の上にある');
       assert.ok(r.anatomy && r.blink && r.sd > 6, '源氏の人体メッシュ・左右の瞬き・描画');
       continue;
     }
