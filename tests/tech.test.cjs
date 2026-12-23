@@ -6,17 +6,18 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const root = path.resolve(__dirname, '..');
-const SCRIPTS = ['src/js/core.js', 'src/data/chars.js', 'src/data/stage-spec.js', 'src/data/bunpo.js', 'src/data/kiritsubo.js', 'src/data/wakamurasaki.js',
-  'src/js/stage2d.js', 'src/js/games.js', 'src/js/study.js', 'src/js/ui.js', 'src/js/engine.js'];
+const SCRIPTS = ['src/js/core.js', 'src/data/chars.js', 'src/data/stage-spec.js', 'src/data/bunpo.js', 'src/data/kiritsubo.js', 'src/data/wakamurasaki.js', 'src/data/old-marks.js',
+  'src/js/stage2d.js', 'src/js/games.js', 'src/js/study.js', 'src/js/ui.js', 'src/js/saves.js', 'src/js/engine.js'];
 const KEY = 'genji:v1';
 const SET = { view: '2d', big: false, instant: true, ruby: true, sound: false, classroom: true };
 const saveOf = (ch, last, set) => ({ v: 1, settings: Object.assign({}, SET, set), ch: ch || {}, last: last || null });
 const tick = (ms) => new Promise((r) => setTimeout(r, ms || 5));
 
 /** before(w) は、部品を読んだあと・起動の前に呼ぶ（データや舞台を差し替える）。 */
-function boot(saved, before) {
+function boot(saved, before, store) {
   const dom = new JSDOM('<!doctype html><html><body><div id="gj-stage"></div><div id="gj-ui"></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://example.test/' });
   const w = dom.window;
+  if (store) Object.defineProperty(w, 'localStorage', { get: () => store });
   if (saved) w.localStorage.setItem(KEY, typeof saved === 'string' ? saved : JSON.stringify(saved));
   w.GENJI_NO_AUTOBOOT = true;
   w.scrollTo = () => {};
@@ -100,3 +101,144 @@ test('画質を替えて 3D を作り直せなかったら、絵巻に落とす'
   assert.equal(w.GENJI.Engine.stageName(), '絵巻（軽量）');
   assert.ok(w.document.querySelector('#gj-stage .gj-s2'));
 });
+
+/* ---------- 版が上がって節が増減したときの、しおりと読み違えた問い ---------- */
+const nodeAt = (w, ch, key) => w.GENJI.Engine._index(ch).map[key].n;
+const textOf = (n) => n && (n.x || n.q || n.g);
+const plainSay = (i) => ({ w: null, x: 'あとから足した地の文' + i });
+/** 段 act の id のない問いを一つ読み違え、その次の文まで進めた記録を作る。 */
+function makeSave(id, act) {
+  const w = boot(saveOf()), E = w.GENJI.Engine, ix = E._index(id);
+  const qs = ix.keys.filter((k) => ix.map[k].act.id === act && ix.map[k].n.t === 'ask' && !ix.map[k].n.id && ix.map[k].n.o.some((o) => o.ok));
+  assert.ok(qs.length >= 2, act + ' に id のない問いがある');
+  const q = qs[1];
+  E.start(id, act); E._go(q); E.pick(ix.map[q].n.o.findIndex((o) => !o.ok));
+  assert.equal(E._state().phase.kind, 'retry');
+  const saved = JSON.parse(w.localStorage.getItem(KEY));
+  assert.equal(saved.ch[id].missed[q], 1);
+  return { saved, q, text: ix.map[q].n.q, ix };
+}
+const bare = (saved, id) => { const s = JSON.parse(JSON.stringify(saved)); delete s.ch[id].save.mark; delete s.ch[id].fp; return s; };
+const grow = (id, act) => (w) => { const a = w.GENJI.chapters[id].acts.find((x) => x.id === act); a.nodes.splice(2, 0, plainSay(1), plainSay(2)); };
+
+for (const [id, act] of [['kiritsubo', 'k2'], ['wakamurasaki', 'w1']]) {
+  test(id + '：段の途中に節が増えても、しおりは同じ問いを指し、復習にも同じ問いが出る', () => {
+    const { saved, q, text } = makeSave(id, act);
+    const w = boot(saved, grow(id, act)), E = w.GENJI.Engine;
+    assert.notEqual(nodeAt(w, id, q).q, text, '番号のままなら、別の節を指してしまう版');
+    const c = E._meta().ch[id], key = Object.keys(c.missed)[0];
+    assert.equal(nodeAt(w, id, key).q, text); assert.equal(c.missed[key], 1); assert.deepEqual(Object.keys(c.fp), [key]);
+    E.continueSave(id);
+    return tick(20).then(() => { assert.equal(E._cur().q, text); assert.equal(E._state().phase.kind, 'retry', '一度目のヒントの続きから'); assert.equal(E._mode(), 'ask'); });
+  });
+  test(id + '：指紋の無い古い記録も、前の版の番号表で読み替える。表が無ければ番号のまま開ける', async () => {
+    const { saved, q, text, ix } = makeSave(id, act), old = bare(saved, id);
+    const w = boot(old, (w) => {
+      const S = w.GENJI.Saves; w.GENJI.oldMarks = { [id]: {} };
+      w.GENJI.chapters[id].acts.forEach((a) => { w.GENJI.oldMarks[id][a.id] = a.nodes.map(S.mark).join(' '); });
+      grow(id, act)(w);
+    });
+    const c = w.GENJI.Engine._meta().ch[id];
+    assert.equal(nodeAt(w, id, c.save.node).q, text); assert.equal(nodeAt(w, id, Object.keys(c.missed)[0]).q, text);
+    const w2 = boot(old, (w) => { delete w.GENJI.oldMarks; }), E2 = w2.GENJI.Engine;
+    assert.equal(E2._meta().ch[id].save.node, q);
+    E2.continueSave(id); await tick(20); assert.equal(E2._cur().q, text);
+  });
+}
+
+test('しおりの節の文が書き直され、前に節が増えても、前後の節から同じ所を探し当てる', () => {
+  const { saved, q } = makeSave('kiritsubo', 'k2');
+  const w = boot(saved, (w) => { const a = w.GENJI.chapters.kiritsubo.acts.find((x) => x.id === 'k2'), n = a.nodes[+q.split('#')[1]]; n.q = 'まったく書き直した問いの文'; n.o = n.o.map((o) => Object.assign({}, o, { x: '別の' + (o.x || o.c), c: undefined })); grow('kiritsubo', 'k2')(w); });
+  const c = w.GENJI.Engine._meta().ch.kiritsubo;
+  assert.equal(nodeAt(w, 'kiritsubo', c.save.node).q, 'まったく書き直した問いの文');
+  assert.deepEqual(Object.keys(c.missed), [], '問いも選択肢も変わったら別の問い：復習から外す');
+});
+
+test('答えたあとの行き先も、いまの並びで取り直す', async () => {
+  const w0 = boot(saveOf()), E0 = w0.GENJI.Engine, ix = E0._index('kiritsubo');
+  const q = ix.keys.find((k) => { const n = ix.map[k].n; return ix.map[k].act.id === 'k2' && n.t === 'ask' && !n.id && n.o.some((o) => o.ok && !o.r && !o.go); });
+  E0.start('kiritsubo', 'k2'); E0._go(q); E0.pick(ix.map[q].n.o.findIndex((o) => o.ok));
+  assert.equal(E0._mode(), 'feedback');
+  const want = textOf(ix.map[E0._state().phase.after].n), saved = JSON.parse(w0.localStorage.getItem(KEY));
+  const w = boot(saved, grow('kiritsubo', 'k2')), E = w.GENJI.Engine;
+  E.continueSave('kiritsubo'); await tick(20);
+  assert.equal(E._mode(), 'feedback');
+  assert.equal(textOf(nodeAt(w, 'kiritsubo', E._state().phase.after)), want);
+});
+
+test('番号表：公開していた版の番号が、いまの帖の節に読み替えられる', () => {
+  const w = boot(saveOf()), G = w.GENJI, S = G.Saves;
+  for (const id of ['kiritsubo', 'wakamurasaki']) {
+    const ix = G.Engine._index(id), now = new Set(Object.values(S.marks(ix)).map((m) => m.slice(0, 5)));
+    let kept = 0, right = 0;
+    Object.entries(G.oldMarks[id]).forEach(([act, s]) => s.split(' ').forEach((m, i) => {
+      const to = S.find(ix, act + '#' + i, null);
+      assert.ok(to && ix.map[to], id + ' ' + act + '#' + i + ' の行き先がある');
+      if (now.has(m.slice(0, 5)) && !ix.map[act + '#' + i]?.n.id) { kept++; if (S.marks(ix)[to].slice(0, 5) === m.slice(0, 5)) right++; }
+    }));
+    assert.ok(kept > 50, '文の残っている節がある');
+    assert.equal(right, kept, id + '：文が残っている節は、すべて同じ文の節へ');
+  }
+});
+
+/* ---------- 複数のタブ ---------- */
+const sharedStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } }; };
+const read = (s) => JSON.parse(s.getItem(KEY));
+const say = (w, act, i) => { const ix = w.GENJI.Engine._index(act[0] === 'k' ? 'kiritsubo' : 'wakamurasaki'); return ix.keys.filter((k) => ix.map[k].act.id === act && (ix.map[k].n.t || 'say') === 'say')[i]; };
+
+test('2 枚のタブ：置いてあった古いタブを閉じても、先に進めた記録を戻さない', async () => {
+  const store = sharedStore(), a = boot(saveOf(), null, store), A = a.GENJI.Engine;
+  A.start('kiritsubo', 'k1'); await tick(400); A._go(say(a, 'k1', 1));
+  const b = boot(null, null, store), B = b.GENJI.Engine;
+  B.continueSave('kiritsubo'); await tick(20);
+  B._state().act = 'k4'; B._go(say(b, 'k5', 0));   // k4 を読み終えて k5 へ
+  const at = B._state().node; assert.equal(read(store).ch.kiritsubo.save.node, at); assert.equal(read(store).ch.kiritsubo.cleared.k4, 1);
+  a.dispatchEvent(new a.Event('pagehide'));
+  assert.equal(read(store).ch.kiritsubo.save.node, at, 'しおりは進めた方のまま');
+  assert.equal(read(store).ch.kiritsubo.cleared.k4, 1, '読了も消えない');
+  a.dispatchEvent(new a.StorageEvent('storage', { key: KEY }));
+  assert.match(a.document.querySelector('.gj-toast').textContent, /別のタブ/, '古いタブに知らせる');
+  A.title();
+  assert.equal(read(store).ch.kiritsubo.save.node, at, '表紙へ戻っても戻さない');
+  A.continueSave('kiritsubo'); await tick(20);
+  assert.equal(A._state().node, at, '古いタブの「続きから」も、進めた所から');
+  A._go(say(a, 'k5', 1));
+  assert.equal(read(store).ch.kiritsubo.save.node, say(a, 'k5', 1), '読み進めたタブのしおりが残る');
+});
+
+test('2 枚のタブ：別の帖を並行して読んでも、どちらの記録も残る。読解の数は足し合わせる', async () => {
+  const store = sharedStore(), a = boot(saveOf(), null, store), b = boot(null, null, store), A = a.GENJI.Engine, B = b.GENJI.Engine;
+  A.start('kiritsubo', 'k1'); B.start('wakamurasaki', 'w1'); await tick(400);
+  A._go(say(a, 'k1', 1)); B._go(say(b, 'w1', 1)); A._go(say(a, 'k1', 2));
+  const m = read(store);
+  assert.equal(m.ch.kiritsubo.save.node, say(a, 'k1', 2)); assert.equal(m.ch.wakamurasaki.save.node, say(b, 'w1', 1));
+  const S = a.GENJI.Saves, base = { settings: {}, last: null, ch: { x: { q: 10, ok: 6, missed: { p: 1, r: 1 } } } }, C = (o) => JSON.parse(JSON.stringify(o));
+  const ours = C(base), disk = C(base);
+  ours.ch.x.q = 14; ours.ch.x.ok = 9; delete ours.ch.x.missed.p; disk.ch.x.q = 12; disk.ch.x.ok = 7; disk.ch.x.missed.s = 1;
+  S.merge(ours, base, disk);
+  assert.equal(ours.ch.x.q, 16); assert.equal(ours.ch.x.ok, 10); assert.deepEqual(Object.keys(ours.ch.x.missed).sort(), ['r', 's'], '復習で外した問いは戻らない');
+});
+
+test('記録を消したあと、ほかのタブが古い記録を書き戻さない', async () => {
+  const store = sharedStore(), a = boot(saveOf({ kiritsubo: { cleared: { k0: 1 }, gen: { k01: 1 } } }), null, store), b = boot(null, null, store);
+  a.GENJI.Engine.start('kiritsubo', 'k1'); await tick(400);
+  press(b, 'erase'); const btn = b.document.createElement('button'); btn.setAttribute('data-gj', 'erase'); b.document.querySelector('.gj-screen').parentNode.appendChild(btn); btn.click();
+  assert.deepEqual(read(store).ch, {});
+  a.dispatchEvent(new a.Event('pagehide'));
+  assert.ok(!(read(store).ch.kiritsubo || { cleared: {} }).cleared.k0, '消した読了は戻らない');
+  assert.ok(!(read(store).ch.kiritsubo || {}).save, '進めていないタブのしおりも戻らない');
+});
+
+/* ---------- 保存できない端末 ---------- */
+for (const [name, store] of [['localStorage が禁止', null], ['容量がいっぱい', Object.assign(sharedStore(), { setItem() { throw new Error('QuotaExceededError'); } })]]) {
+  test('保存できない端末（' + name + '）：表紙の文と、読み始めの一度だけの知らせで伝える', async () => {
+    const w = boot(null, null, store || { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } }), E = w.GENJI.Engine, d = w.document;
+    assert.match(d.querySelector('.gj-title').textContent, /この端末では記録を保存できません/);
+    assert.doesNotMatch(d.querySelector('.gj-title').textContent, /ブラウザにだけ保存されます/);
+    const said = []; const t = w.GENJI.UI.toast; w.GENJI.UI.toast = (x) => { said.push(x); t(x); };
+    E.start('kiritsubo', 'k1'); await tick(400); E._go(say(w, 'k1', 1)); E._go(say(w, 'k1', 2));
+    assert.equal(said.filter((x) => /保存できません/.test(x)).length, 1);
+    press(w, 'menu'); assert.match(d.querySelector('.gj-modal').textContent, /続きを保存できません/);
+  });
+}
+test('保存できる端末では、これまでどおりの文', () => { assert.match(boot(saveOf()).document.querySelector('.gj-title').textContent, /この端末のブラウザにだけ保存されます/); });

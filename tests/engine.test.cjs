@@ -7,8 +7,8 @@ const path = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const root = path.resolve(__dirname, '..');
-const SCRIPTS = ['src/js/core.js', 'src/data/chars.js', 'src/data/stage-spec.js', 'src/data/bunpo.js', 'src/data/kiritsubo.js', 'src/data/wakamurasaki.js',
-  'src/js/stage2d.js', 'src/js/games.js', 'src/js/study.js', 'src/js/ui.js', 'src/js/engine.js'];
+const SCRIPTS = ['src/js/core.js', 'src/data/chars.js', 'src/data/stage-spec.js', 'src/data/bunpo.js', 'src/data/kiritsubo.js', 'src/data/wakamurasaki.js', 'src/data/old-marks.js',
+  'src/js/stage2d.js', 'src/js/games.js', 'src/js/study.js', 'src/js/ui.js', 'src/js/saves.js', 'src/js/engine.js'];
 const KEY = 'genji:v1';
 
 function boot(saved, extra) {
@@ -327,8 +327,9 @@ test('復習：保存した誤答だけを出し、正解した問いを外し�
   assert.match(d.querySelector('.gj-modal-body').textContent, /1／1問.*主語は誰か/);
   const record = JSON.parse(w2.localStorage.getItem(KEY)).ch.tameshi;
   assert.deepEqual(record.missed, { 'q-subj': 1 });
-  const { missed, ...story } = record;
-  const { missed: oldMissed, ...oldStory } = saved.ch.tameshi;
+  assert.deepEqual(Object.keys(record.fp), ['q-subj'], '問いの指紋も一緒に外れる');
+  const { missed, fp, ...story } = record;
+  const { missed: oldMissed, fp: oldFp, ...oldStory } = saved.ch.tameshi;
   assert.deepEqual(story, oldStory, '復習は物語の採点や進行に影響しない');
   w.close();
   w2.close();

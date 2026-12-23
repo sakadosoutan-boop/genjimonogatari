@@ -23,6 +23,7 @@
 | `src/js/stage3d-hd-assets.js` | 高精細の人物の頭部・手の網目と、女性・子どもの頭の肌の画像（約 5MB・CC0 由来）。`index.html` では読まず、表紙のあとに `stage3d-hd.js` が裏で読む。男の頭・手は `tools/extract-hd-assets.cjs`（鴻門の会から）、女性・子どもの頭は `tools/build-heian-heads.py`（Blender）で作る（手で直さない） |
 | `src/js/stage2d.js` | 軽量の「絵巻モード」（`GENJI.Stage2D`。WebGL なしでも動く代役。API は 3D と同じ） |
 | `src/js/games.js` `study.js` `ui.js` `engine.js` | 遊び（並べ・結び）、原文帳・図鑑、画面、物語の進行と保存 |
+| `src/js/saves.js` `src/data/old-marks.js` | しおり・記録の引き継ぎ（節の番号のずれ、2 枚のタブの合流）と、古い記録の読み替え表 |
 | `src/styles/*.css` | `base.css` `ui.css` `study.css`（エンジン側） / `stage3d.css`（3D 側） |
 | `tools/verify-data.cjs` | 帖データの静的検証（`npm run verify`） |
 | `src/img/cover.webp` | 表紙の絵（寝殿造の庭・桜・御簾・月。人物なし。約 230KB）。`node tools/render-cover.cjs` で作る（3D の道具箱で寝殿と南庭を描き、金雲・砂子・料紙を手続きで重ねる。手で直さない）。無ければ料紙の地のまま。`dist` では `<script type="text/plain" id="gj-cover-data">` に Base64 で埋め込む（出どころは `docs/assets/manifest.csv`） |
@@ -127,7 +128,8 @@ GENJI.registerChapter({
 ```js
 supported()                     // WebGL が使えるか（2D は常に true）
 mount(el, { quality: 'high'|'low' })   // el = #gj-stage。canvas などを中に作る（3D は 'lite' も受ける。下の「3D の画質」）
-unmount();  resize();  setQuality(q)
+                                // 作れなければ false（エンジンが絵巻に落とす）。opts.onLost は、WebGL が失われて戻らないとき 3D が呼ぶ
+unmount();  resize();  setQuality(q)   // 3D：作り直したら true、作れなければ false。遊びの途中なら、エンジンがその遊びをやり直す
 setScene(sceneNode)             // stage, light, season, cast を受けて舞台を組み替える（Promise を返してもよい）
 focus(at)                       // 'wide' | 人物id | 立ち位置。なめらかに寄る
 speak(charId | null)            // 話し手をさりげなく示す（向き直る・明るくする等）
@@ -155,6 +157,9 @@ activity(kind, cfg, cb)         // 3D の遊びを始める。→ { stop() }
 - **挑戦モード**：メーターが物語に効く。異聞の結末に入ることがある。
 - 設定：3D／絵巻（軽量）、文字の大きさ（投影向け）、文字の即時表示、ルビの表示。
 - 保存：`localStorage['genji:v1']`（設定・進み具合・綴じた原文・読解の記録）。保存できなくても遊べること。
+  id のない節は「段id#番号」で指すが、しおり（`save.mark`）と読み違えた問い（`fp`）には節の文から作った指紋を添える。版が上がって節を足し引きしても、同じ文の節を探し直すので、帖データを直すときに番号や保存データを気にしなくてよい（`src/js/saves.js`）。
+  問いの文と選択肢を両方とも書き替えると別の問いとみなし、復習から外す。指紋のない古い記録は `src/data/old-marks.js`（公開していた版の番号表。作り直さない）で読み替える。
+  書く直前に読み直して、ほかのタブが書いた分と項目ごとに合わせる（変えていない項目は、いま保存されている方を採る）。
 
 ## 考証と本文
 

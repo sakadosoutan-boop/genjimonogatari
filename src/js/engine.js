@@ -1,13 +1,13 @@
 /* 物語の進行（GENJI.Engine）：ノードを順にたどり、状態・保存・学習モードを受け持つ。
  * 画面は GENJI.UI、帳面は GENJI.Study、遊びは GENJI.Games、舞台は GENJI.stage（3D か絵巻）に任せる。
  * 舞台は docs/CONTRACT.md の API だけを呼ぶ。Stage3D が無い・例外を出すときは Stage2D に落として進み続ける。
- * 保存は localStorage['genji:v1']（使えなくても遊べる）。 */
+ * 保存は localStorage['genji:v1']（使えなくても遊べる）。番号のずれの直しと、ほかのタブの記録との合流は GENJI.Saves。 */
 (function (root) {
   'use strict';
   var G = root.GENJI = root.GENJI || {};
   var KEY = 'genji:v1';
   var SCORED = { read: 1, subject: 1, keigo: 1, kokoro: 1, waka: 1 };   // 読解率に数える問い（judge は数えない）
-  var UI, meta, st = null, cur = null, mode = 'boot', epoch = 0;
+  var UI, V = G.Saves, meta, st = null, cur = null, mode = 'boot', epoch = 0;
   var review = null;
   var IDX = {}, lastScene = null, cardNext = null, pendingSay = null, activity = null, gameMeters = null, screenNow = null, eraseArmed = false;
 
@@ -16,35 +16,79 @@
     return { v: 1, settings: { view: '3d', big: false, instant: false, ruby: true, sound: false, bgm: false, quality: 'auto', classroom: true }, ch: {}, last: null };
   }
   function storage() { try { return root.localStorage || null; } catch (e) { return null; } }
-  function loadMeta() {
-    meta = blankMeta();
-    try {
-      var s = storage(), raw = s && s.getItem(KEY), p = raw ? JSON.parse(raw) : null;
-      if (p && typeof p === 'object') {
-        if (p.settings && typeof p.settings === 'object') Object.keys(meta.settings).forEach(function (k) { if (typeof p.settings[k] === typeof meta.settings[k]) meta.settings[k] = p.settings[k]; });
-        if (QUALITY.indexOf(meta.settings.quality) < 0) meta.settings.quality = 'auto';
-        if (p.ch && typeof p.ch === 'object' && !Array.isArray(p.ch)) meta.ch = p.ch;
-        if (typeof p.last === 'string') meta.last = p.last;
-      }
-    } catch (e) { meta = blankMeta(); }
-    Object.keys(meta.ch).forEach(function (id) { chMeta(id); });
+  /** 保存した文字列 → 記録。壊れた値は初めの値に、しおりと問いの番号はいまの帖に合わせる。読めなければ null。 */
+  function parseMeta(raw) {
+    var m = blankMeta(), p;
+    try { p = raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+    if (!p || typeof p !== 'object') return null;
+    if (p.settings && typeof p.settings === 'object') Object.keys(m.settings).forEach(function (k) { if (typeof p.settings[k] === typeof m.settings[k]) m.settings[k] = p.settings[k]; });
+    if (QUALITY.indexOf(m.settings.quality) < 0) m.settings.quality = 'auto';
+    if (p.ch && typeof p.ch === 'object' && !Array.isArray(p.ch)) m.ch = p.ch;
+    if (typeof p.last === 'string') m.last = p.last;
+    Object.keys(m.ch).forEach(function (id) {
+      var c = m.ch[id] = V.fixCh(m.ch[id]);
+      try { if (index(id)) V.refit(index(id), c); } catch (e) { warn('しおりを今の版に合わせられませんでした', e); }
+    });
+    return m;
   }
-  function saveMeta() {
-    try { var s = storage(); if (s) s.setItem(KEY, JSON.stringify(meta)); } catch (e) { /* 保存できなくても遊べる */ }
+  function loadMeta() {
+    try { var s = storage(); seen = s && s.getItem(KEY); } catch (e) { seen = null; }
+    meta = parseMeta(seen) || blankMeta();
+    canSave = false;
+    try { if (s) { s.setItem(KEY + ':t', new Array(4001).join('-')); s.removeItem(KEY + ':t'); canSave = true; } } catch (e) {}
+  }
+  /* 保存。seen は、このタブが最後に読んだ／書いた文字列。違っていたら、ほかのタブが書いている。 */
+  var seen = null, canSave = true, warned = false, mine = null, told = false, stale = false;   // stale：合わせたが、まだ画面に出していない
+  /** ほかのタブが書いた記録を手もとに合わせる。合わせたら true。 */
+  function pull() {
+    var s = storage(), raw = null, disk;
+    try { raw = s && s.getItem(KEY); } catch (e) {}
+    if (!raw || raw === seen || !(disk = parseMeta(raw))) return false;
+    var was = JSON.stringify(meta.settings);
+    V.merge(meta, parseMeta(seen) || blankMeta(), disk, function (id) { return st && meta.ch[id] && meta.ch[id].save === st ? place(st) !== mine : undefined; });
+    seen = raw; stale = true;
+    if (JSON.stringify(meta.settings) !== was) UI.applySettings(meta.settings);
+    return true;
+  }
+  function saveMeta(force) {
+    if (!force) pull();   // 書く直前に読み直す（古いタブが、新しい記録を上書きしない）
+    var raw = JSON.stringify(meta), s = storage();
+    try { if (!s) throw new Error('localStorage がありません'); if (raw !== seen) s.setItem(KEY, raw); seen = raw; canSave = true; }
+    catch (e) { canSave = false; }   // 保存できなくても遊べる
+    if (!canSave && st && !warned) { warned = true; UI.toast('この端末では記録を保存できません。閉じると、続きから読めなくなります', 7000); }
   }
   function chMeta(id) {
     var c = meta.ch[id];
-    if (!c || typeof c !== 'object') c = meta.ch[id] = {};
-    ['gen', 'cleared', 'endings', 'missed', 'stat'].forEach(function (k) { if (!c[k] || typeof c[k] !== 'object' || Array.isArray(c[k])) c[k] = {}; });
-    if (!c.save || typeof c.save !== 'object') c.save = null;
-    return c;
+    return c && c.missed && c.fp && c.save !== undefined ? c : (meta.ch[id] = V.fixCh(c));
   }
+  /** 読み進めた所の目印（履歴などは含めない）。これが前に書いたときと同じなら、このタブでは進めていない。 */
+  function place(s) { return JSON.stringify([s.node, s.phase, s.q, s.ok, s.picks.length, s.hinted, s.meters, s.flags]); }
   function persist() {
     if (!st) return;
-    chMeta(st.ch).save = mode === 'end' ? null : st;
-    meta.last = st.ch;
+    var now = place(st);
+    if (now !== mine) {   // 進めていないタブは、ほかのタブのしおりに触らない
+      if (index(st.ch).map[st.node]) st.mark = V.where(index(st.ch), st.node);
+      chMeta(st.ch).save = mode === 'end' ? null : st;
+      meta.last = st.ch;
+      told = false;
+    }
     saveMeta();
+    mine = now;
   }
+  /** ほかのタブが書いたとき、このタブに戻ってきたとき。 */
+  function sync() {
+    pull();
+    if (root.document.hidden || !stale) return;
+    stale = false;
+    if (st && mode !== 'end') {
+      var c = chMeta(st.ch);
+      if (c.save && c.save !== st && !told) { told = true; UI.toast('別のタブで読み進めた記録があります。ここで進めると、しおりはこちらに移ります', 7000); }
+    } else if (!UI.modalId()) {
+      if (screenNow === 'title') showTitle();
+      else if (screenNow && screenNow.indexOf('chapter:') === 0) showChapter(screenNow.slice(8));
+    }
+  }
+  function miss(cm, key) { cm.missed[key] = (cm.missed[key] || 0) + 1; cm.fp[key] = V.marks(index(st.ch))[key]; }
   function classroom() { return meta.settings.classroom !== false; }
 
   /* ---------- 帖の索引（id のないノードは「段id#番号」で指す） ---------- */
@@ -91,7 +135,9 @@
     if (Array.isArray(saved.log)) s.log = saved.log.filter(Array.isArray);
     var p = saved.phase, n = ix.map[s.node].n;
     if (p && typeof p === 'object' && p.node === s.node && (n.t === 'ask') && /^(retry|feedback|react)$/.test(p.kind)) {
-      if (p.kind !== 'retry' || (Array.isArray(p.wrong) && p.wrong.every(function (i) { return n.o[i] && !n.o[i].ok; }))) s.phase = p;
+      // 版が上がって選択肢が変わっていたら、問いから出し直す
+      if (p.kind === 'retry' ? Array.isArray(p.wrong) && p.wrong.every(function (i) { return n.o[i] && !n.o[i].ok; }) && n.o[p.first]
+        : p.kind === 'react' || (n.o[p.choice] && !!n.o[p.choice].ok === !!p.ok)) s.phase = p;
     }
     return s;
   }
@@ -386,7 +432,7 @@
     if (!o.ok && classroom() && !retried) {
       // 授業モードの一度目：答えを見せず、ヒントを添えて選び直す（読解率は、この一度目で数える）
       st.phase = { node: key, kind: 'retry', wrong: [i], first: i };
-      cm.missed[key] = (cm.missed[key] || 0) + 1;
+      miss(cm, key);
       logLine(chapterNow().pov, optLabel(o), 0, 'a', 0);
       persist();
       return UI.askRetry(n, [i]);
@@ -396,7 +442,7 @@
     var as = st.astat[st.act] = Array.isArray(st.astat[st.act]) ? st.astat[st.act] : [0, 0];
     as[0]++; if (firstOk) as[1]++;
     cm.stat[st.act] = as.slice();
-    if (!o.ok && !retried) cm.missed[key] = (cm.missed[key] || 0) + 1;
+    if (!o.ok && !retried) miss(cm, key);
     // 授業モードで二度目も読み違えたときは、本文の読み（正解）の道で物語を進める
     var eff = classroom() && !o.ok && right ? right : o;
     apply(eff, firstOk ? '読み解いた' : '読み違えた');
@@ -440,7 +486,7 @@
     r.choice = i;
     if (e.n.o[i].ok) {
       r.correct++;
-      delete chMeta(r.ch).missed[e.key];
+      delete chMeta(r.ch).missed[e.key]; delete chMeta(r.ch).fp[e.key];
       saveMeta();
     }
     drawReview(false);
@@ -564,10 +610,10 @@
     stg('arrows', null);
   }
   function showTitle() {
-    leave();
+    leave(); pull(); stale = false;
     mode = 'title'; screenNow = 'title'; st = null; cur = null;
     var last = meta.last && G.chapters[meta.last] && hasSave(meta.last) ? { id: meta.last, title: G.chapters[meta.last].title, where: whereOf(meta.last) } : null;
-    UI.title({ classroom: classroom(), last: last, sound: meta.settings.sound, bgm: meta.settings.bgm, chapters: (G.chapterOrder || []).map(function (id) {
+    UI.title({ classroom: classroom(), last: last, canSave: canSave, sound: meta.settings.sound, bgm: meta.settings.bgm, chapters: (G.chapterOrder || []).map(function (id) {
       var c = G.chapters[id], cm = chMeta(id), pc = G.chars && G.chars[c.pov];
       return { id: id, no: c.no, title: c.title, sub: c.sub, povNote: c.povNote, total: (c.acts || []).length, color: pc && pc.look && pc.look.colors ? pc.look.colors[0] : null,
         rate: cm.q ? Math.round((cm.ok || 0) / cm.q * 100) : null,
@@ -579,7 +625,7 @@
   function showChapter(chId) {
     var ch = G.chapters[chId];
     if (!ch) return showTitle();
-    leave();
+    leave(); pull(); stale = false;
     mode = 'title'; screenNow = 'chapter:' + chId; st = null; cur = null;
     bgm('title');
     var cm = chMeta(chId), ix = index(chId), here = hasSave(chId) ? ix.map[cm.save.node].act.id : null;
@@ -592,6 +638,7 @@
   }
   function begin(state, resuming) {
     epoch++;
+    mine = null; told = false;
     st = state; cur = null; lastScene = null; screenNow = null;
     meta.last = st.ch;
     UI.hideScreen(); UI.closeModal();
@@ -617,6 +664,7 @@
     begin(freshState(chId, key), false);
   }
   function continueSave(chId) {
+    pull();
     chId = chId || meta.last;
     var s = chId && G.chapters[chId] ? hydrate(chId, chMeta(chId).save) : null;
     if (!s) return chId && G.chapters[chId] ? start(chId) : showTitle();
@@ -670,7 +718,7 @@
     'continue': function (b) { continueSave(b.getAttribute('data-ch')); },
     quit: showTitle,
     toc: function () { if (st) showChapter(st.ch); },
-    menu: function () { UI.modal({ id: 'menu', title: st ? chapterNow().title + '　' + (entry(st.node) ? entry(st.node).act.title : '') : 'メニュー', html: UI.menuHTML({ sound: meta.settings.sound, bgm: meta.settings.bgm, rate: st && st.q ? 'この読みの読解率 ' + Math.round(st.ok / st.q * 100) + '％（' + st.ok + '／' + st.q + ' 問・一度目の答え）' : '' }) }); },
+    menu: function () { UI.modal({ id: 'menu', title: st ? chapterNow().title + '　' + (entry(st.node) ? entry(st.node).act.title : '') : 'メニュー', html: UI.menuHTML({ sound: meta.settings.sound, bgm: meta.settings.bgm, canSave: canSave, rate: st && st.q ? 'この読みの読解率 ' + Math.round(st.ok / st.q * 100) + '％（' + st.ok + '／' + st.q + ' 問・一度目の答え）' : '' }) }); },
     book: function (b) { var id = (b && b.getAttribute('data-ch')) || (st && st.ch); if (id) G.Study.openBook(id, cur && cur.t === 'gen' ? cur.g : null); },
     zukan: function () { G.Study.openZukan(); },
     chars: function (b) { var id = (b && b.getAttribute('data-ch')) || (st && st.ch); if (id) G.Study.openChars(id); },
@@ -701,7 +749,7 @@
     view: function (b) { setView(b.getAttribute('data-v')); },
     erase: function (b) {
       if (!eraseArmed) { eraseArmed = true; b.textContent = 'もう一度押すと、すべての記録を消します'; return; }
-      var s = meta.settings; meta = blankMeta(); meta.settings = s; saveMeta();
+      var s = meta.settings; meta = blankMeta(); meta.settings = s; saveMeta(true);
       UI.closeModal(); showTitle(); UI.toast('記録を消しました');
     },
     meter: function (b) { var m = meterList().filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]; if (m) UI.toast(m.name + '：' + (m.desc || '') + (classroom() ? '（授業モードでは参考）' : '')); },
@@ -729,6 +777,8 @@
     mountStage();
     root.addEventListener('resize', function () { stg('resize'); });
     root.addEventListener('pagehide', function () { if (st && mode !== 'end') persist(); });
+    root.addEventListener('storage', function (e) { if (!e.key || e.key === KEY) sync(); });
+    root.document.addEventListener('visibilitychange', sync);
     if (!fromHash()) showTitle();
     return G.Engine;
   }

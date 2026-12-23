@@ -263,7 +263,7 @@
     }).join('') + '</div>';
     k += '<div class="gj-title-foot"><button type="button" class="gj-btn" data-gj="zukan">図鑑</button><button type="button" class="gj-btn" data-gj="howto">遊び方</button><button type="button" class="gj-btn" data-gj="settings">設定</button></div>' +
       '<div class="gj-title-snd" role="group" aria-label="音">' + sndChip('bgm', '音楽', m.bgm) + sndChip('sound', '効果音', m.sound) + '</div>' +
-      '<p class="gj-title-note">記録はこの端末のブラウザにだけ保存されます。原文の引用は紫の明朝、創作の地の文・台詞は墨色で区別しています。</p></div></div>';
+      '<p class="gj-title-note">' + (m.canSave === false ? '<b>この端末では記録を保存できません。</b>読むことはできますが、画面を閉じると続きから読めなくなります（結末の画面の「学習記録をコピー」で控えを残せます）。' : '記録はこの端末のブラウザにだけ保存されます。') + '原文の引用は紫の明朝、創作の地の文・台詞は墨色で区別しています。</p></div></div>';
     screen(k, 'gj-s-title');
     coverWire();
   }
@@ -642,10 +642,10 @@
     el.fade.className = 'gj-fade on k-' + kind;
     setTimeout(function () { try { fn(); } finally { setTimeout(function () { el.fade.className = 'gj-fade'; }, 80); } }, 420);
   }
-  function toast(text) {
+  function toast(text, ms) {
     clearTimeout(timers.toast);
     el.toast.textContent = text; el.toast.classList.add('on');
-    timers.toast = setTimeout(function () { el.toast.classList.remove('on'); }, 2600);
+    timers.toast = setTimeout(function () { el.toast.classList.remove('on'); }, ms || 2600);
   }
 
   /* ---------- モーダル（原文帳・図鑑・設定など）。push で重ね、閉じると一つ戻る ---------- */
@@ -688,7 +688,7 @@
       B('zukan', '図鑑', '敬語・助動詞・しきたり') + B('settings', '設定', '文字・舞台・モード') +
       '<button type="button" class="gj-mbtn" data-gj="bgm" aria-pressed="' + !!m.bgm + '"><b>音楽　' + (m.bgm ? '入' : '切') + '</b><small>押すと' + (m.bgm ? '切ります' : '入れます') + '</small></button>' +
       '<button type="button" class="gj-mbtn" data-gj="sound" aria-pressed="' + !!m.sound + '"><b>効果音　' + (m.sound ? '入' : '切') + '</b><small>押すと' + (m.sound ? '切ります' : '入れます') + '</small></button>' + B('howto', '遊び方', '操作とキー') +
-      '<button type="button" class="gj-mbtn wide" data-gj="quit"><b>表紙へ戻る</b><small>続きは自動で保存されます</small></button></div>' +
+      '<button type="button" class="gj-mbtn wide" data-gj="quit"><b>表紙へ戻る</b><small>' + (m.canSave === false ? 'この端末では続きを保存できません' : '続きは自動で保存されます') + '</small></button></div>' +
       (m.rate ? '<p class="gj-title-note gj-menu-rate">' + esc(m.rate) + '</p>' : '');
   }
   function sw(key, on, label, note) {
