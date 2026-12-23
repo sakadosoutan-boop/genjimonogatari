@@ -728,7 +728,7 @@
       kami: f(-13.6, -11.6, 0.4), kamiL: f(-15.4, -11.2, 0.7), kamiR: f(-11.8, -11.4, 0.1), naka: f(10.6, 8.6, PI + 0.75), nakaL: f(9.0, 9.4, PI + 0.6), nakaR: f(12.0, 8.0, PI + 0.9),
       shimo: f(4.6, 3.6, 0.6), shimoL: f(2.4, 3.2, 0.9), shimoR: f(6.6, 4.6, 0.3), sunoko: f(0.5, 2.2, 0.4), niwa: f(-0.5, 3.4, 0.2), misu: f(1.6, -1.4, 0.8), to: f(-2.4, 2.6, 0.5)
     };
-    var d = { g: g, slots: slots, cam: { t: [-1.5, 4.9, -2.5], az: 0.52, el: 0.65, rh: 22, rv: 15 }, figScale: 2.0, focusDist: 17, shadowR: 34, standing: 1, amb: { x: 0, z: 0, r: 24, y: 16 }, outdoor: 1 };
+    var d = { g: g, slots: slots, cam: { t: [-1.5, 6.1, -3.8], az: 0.52, el: 0.65, rh: 22, rv: 15.5 }, figScale: 2.0, focusDist: 17, shadowR: 34, standing: 1, amb: { x: 0, z: 0, r: 24, y: 16 }, outdoor: 1 };
     return finish(d, env);
   }
 

@@ -417,7 +417,7 @@
         var dx = (x - w / 2) / (w / 2), dy = (y - h / 2) / (h / 2), r = Math.sqrt(dx * dx + dy * dy), a = Math.atan2(dy, dx);
         var st = 0.5 + 0.5 * Math.sin(a * 71 + Math.sin(a * 17) * 3 + r * 18), edge = K.clamp((1 - r) * 8, 0, 1), pup = r < 0.4, i = (y * w + x) * 4;
         var shine = 212 * Math.exp(-((dx - 0.28) * (dx - 0.28) + (dy - 0.05) * (dy - 0.05)) / 0.023);
-        d[i] = shine + (pup ? 10 : (52 + 20 * st) * edge); d[i + 1] = shine + (pup ? 7 : (33 + 12 * st) * edge); d[i + 2] = shine + (pup ? 6 : (23 + 9 * st) * edge); d[i + 3] = 255;
+        d[i] = shine + (pup ? 10 : (85 + 29 * st) * edge); d[i + 1] = shine + (pup ? 7 : (48 + 21 * st) * edge); d[i + 2] = shine + (pup ? 6 : (36 + 14 * st) * edge); d[i + 3] = 255;
       }
       g.putImageData(im, 0, 0);
     }, false);
@@ -511,7 +511,7 @@
     var white = new T.MeshStandardMaterial({ color: lin(role === 'female' ? '#d9cdc2' : '#cdbfae'), roughness: 0.28 });
     var iris = new T.MeshStandardMaterial({ map: irisTex(), roughness: 0.18 }); iris.map.encoding = T.sRGBEncoding;
     var lidM = new T.MeshStandardMaterial({ color: lin(look.lid || look.tone), roughness: 0.6 });
-    var seg = q === 'low' ? 14 : 24;
+    var seg = q === 'low' ? 20 : 36;
     A.anchors.eyes.forEach(function (e) {
       var eg = new T.Group(); eg.position.fromArray(e.center); if (e.scale) eg.scale.fromArray(e.scale);
       var f = featuresOf(look);
@@ -520,9 +520,9 @@
       var R = e.radius;
       var ball = new T.Mesh(new T.SphereGeometry(R, seg, seg * 0.7 | 0), white); eg.add(ball);
       // 虹彩を球面に沿わせ、中心が白目の内側へ沈むのを防ぐ。
-      var radius = R * (f ? f.iris : role === 'young' ? 0.59 : 0.55);
+      var radius = R * (f ? f.iris * 1.115 : role === 'young' ? 0.59 : 0.55);
       var ir = new T.Mesh(irisGeoH(R, radius), iris); eg.add(ir);
-      if (f) addGlint(eg, R, radius);
+      if (f) { addGlint(eg, R, radius); addGlint(eg, R, radius, true); }
       ir.scale.x = 1 / Math.sqrt(eg.scale.x);
       /* 上まぶた：目の球より少し大きい半球。x 軸まわりに回して伏せる */
       var lid = new T.Mesh(new T.SphereGeometry(R * 1.06, seg, 8, 0, PI * 2, 0, PI / 2), lidM);
@@ -919,7 +919,7 @@
      内側へ下りる（縁から内の単の白がのぞく）。右の首の横に留め（蜻蛉）。首の太さは頭の網目から測った値（首の中心は胴より少し前） */
   HFig.prototype._roundCollar = function (M) {
     var self = this, c = this.cols, H = this.dim.H, col = lin(c[0]), hit = lin('#f6f2ea'), dark = lin(c[0]).multiplyScalar(0.55);
-    var nx = 0.054, nz = 0.051, ncz = 0.008, top = H + 0.03, vb = 0.955;
+    var nx = 0.054, nz = 0.049, ncz = 0.002, top = H + 0.011, vb = 0.973;
     function ring(th, v, o) {   /* v：0＝胴の上の付け根 … 1＝首のまわりの上の縁 */
       var tr = self._torsoR(vb, th), bx = (tr[0] + 0.004) * Math.sin(th), bz = (tr[1] + 0.004) * Math.cos(th) + tr[2];
       var t = smooth(0, 1, v), bulge = 0.004 * Math.sin(v * PI);
@@ -1248,7 +1248,14 @@
         });
       });
       if (hs === 'mizura') [-1, 1].forEach(function (sd) {   /* 角髪：耳の横で輪に結う */
-        var tor = new T.TorusGeometry(0.022, 0.009, 8, 18); tor.rotateY(PI / 2); tor.translate(sd * 0.077, -0.016, 0.002); addGeo(M, tor, black); tor.dispose();
+        // 耳の上から束を下ろし、耳たぶの下で小さく折り返した角髪。
+        var side = sd * (self.id === 'ichinomiya' ? 0.071 : 0.069);
+        var curve = new T.CatmullRomCurve3([[sd*0.056,0.056,0.01],[side,0.029,0.01],
+          [side,0.005,0.009],[side,-0.019,0.014],[side,-0.034,-0.001],
+          [side,-0.023,-0.016],[side,0.006,-0.007],[sd*0.057,0.038,-0.021]]
+          .map(function (v) { return new T.Vector3(v[0],v[1],v[2]); }));
+        var loop = new T.TubeGeometry(curve, 42, 0.0078, 10, false);
+        addGeo(M, loop, black); loop.dispose();
       });
     }
     var hairM = M.p.length ? this._mesh(this.headWrap, M.build(), this.hmat) : null;
@@ -1316,15 +1323,22 @@
   var LAQ = {};
   function lacquer(soft) {
     var k = soft ? 's' : 'h'; if (LAQ[k]) return LAQ[k];
-    var m = new T.MeshStandardMaterial({ color: lin(soft ? '#1a181b' : '#121014'), roughness: soft ? 0.55 : 0.3, metalness: 0, side: T.DoubleSide, bumpMap: silkBump(), bumpScale: soft ? 0.0008 : 0.0003 });
+    var m = new T.MeshStandardMaterial({ color: lin(soft ? '#1a181b' : '#121014'), roughness: soft ? 0.62 : 0.54, metalness: 0, side: T.DoubleSide, bumpMap: silkBump(), bumpScale: soft ? 0.0008 : 0.0003 });
     m._gjShared = true; return (LAQ[k] = m);
   }
   /* 冠：頭にかぶる甲・髻を入れる巾子（こじ）・纓（えい）。帝は立纓（纓を立てる） */
   HFig.prototype._kanmuri = function (ryu) {
     var M = new Mesher(), k = lin('#ffffff');
     M.surf(32, 8, function (u, v, o) {          /* 甲：頭頂をおおう浅い椀 */
-      var th = u * PI * 2, a = v * PI * 0.5, rx = 0.066, rz = 0.082;
+      var th = u * PI * 2, a = v * PI * 0.5, rx = 0.067, rz = 0.086;
       o[0] = Math.sin(th) * Math.cos(a) * rx; o[2] = Math.cos(th) * Math.cos(a) * rz - 0.003; o[1] = 0.055 + Math.sin(a) * 0.074 + (Math.cos(th) > 0 ? 0.004 * Math.cos(th) : 0.008 * Math.cos(th) * Math.cos(a));
+    }, k, 4, 1, true, true);
+    // 冠の裾を額まで折り返す。俯いた時も髪と冠の境に地肌が出ないようにする。
+    M.surf(56, 6, function (u, v, o) {
+      var a = u * 2 * PI, c = Math.cos(a), r = 0.0014*Math.sin(v*PI);
+      o[0] = (0.068 + r) * Math.sin(a);
+      o[1] = 0.046 + 0.008*c + 0.012*v;
+      o[2] = (0.087 + r) * c - 0.004;
     }, k, 4, 1, true, true);
     M.surf(24, 4, function (u, v, o) {          /* 巾子：後ろに立つ筒 */
       var th = u * PI * 2, rx = 0.03, rz = 0.026, y = 0.11 + v * 0.085;
@@ -1438,7 +1452,7 @@
     /* おくるみの胴：足の側は丸く閉じ、胸の上で頭巾へつながる */
     M.surf(28, 16, function (u, v, o) {
       var psi = u * PI * 2, x = K.lerp(x0, xn, v), t = (x - x0) / (xn - x0), prof = Math.sqrt(Math.max(0, Math.sin(Math.min(1, t * 1.25) * PI * 0.5)));
-      var fold = 0.0035 * Math.sin(psi * 4 + v * 6) * (1 - t * 0.5);
+      var fold = 0.0035 * Math.sin(psi * 4 + v * 6) * (1 - t * 0.5) * prof;
       P(x, (0.064 * prof + fold) * (1 + 0.08 * Math.cos(psi)), psi, o);
     }, function (u, v) { var a = Math.abs(((u * 2 + 0.25) % 1) - 0.5); return a < 0.012 ? edge : wrap; }, 3, 2, true);
     /* 前の合わせ目：斜めにかかる布の縁（重ねの厚み） */
@@ -1537,7 +1551,7 @@
       var inf = infantGroup(this.mat); grp.add(inf);
       var s0 = 1 / (this.kd.sc || 1);   /* 抱く人の背丈によらず、嬰児の大きさはそろえる */
       inf.scale.setScalar(s0 * (this.fem ? 1 : 1.02));
-      grp.position.set(0, 0.272, 0.224); grp.rotation.set(0, 0.13, 0.23);
+      grp.position.set(0, 0.265, 0.224); grp.rotation.set(0, 0.13, 0.23);
       grp.userData.infant = inf;
     }
     parent.add(grp);
@@ -1568,7 +1582,7 @@
     pray:   { L: [0.014, 0.27, 0.2, 'u'], R: [-0.014, 0.27, 0.2, 'u'], reach: 0.05, pole: [0.7, -0.7, -0.1], hand: ['reach', 'reach'] },
     turn:   { L: 'sit', R: 'sit', man: { hand: ['lap', 'lap'] } },
     /* 左の手は袖の中。前腕で首を受け、右手を産着に添える。 */
-    hold:   { L: [0.026, 0.164, 0.141, 'u'], R: [-0.124, 0.179, 0.277, 'u'], poleL: [0.7, -0.55, 0.25], poleR: [0.8, -0.6, 0.0], hand: [null, 'hold'] },
+    hold:   { L: [0.026, 0.164, 0.141, 'u'], R: [-0.122, 0.19, 0.274, 'u'], poleL: [0.7, -0.55, 0.25], poleR: [0.8, -0.6, 0.0], hand: [null, 'hold'] },
     stroke: { L: 'sit', R: [-0.36, 0.42, 0.3, 'f'], poleR: [0.6, -0.7, -0.2], hand: [null, 'lap'] }
   };
   var HKEYS = ['lean', 'yaw', 'hp', 'hy', 'lf', 'ls', 'rf', 'rs', 'lfx', 'lfz', 'rfx', 'rfz', 'wy'];
@@ -1593,7 +1607,7 @@
       else if (fr === 'h') v.copy(self._headCenterU(P, [T0[0], T0[1], T0[2]]));
       var pl = hp['pole' + k] || hp.pole || [0.55, -0.6, -0.5], pole = new T.Vector3(pl[0] * side, pl[1], pl[2]).normalize();
       var S = self[side > 0 ? 'armL' : 'armR'].position, r = solveArm(S, v, self.armLen.a, self.armLen.b, pole);
-      r.reach = name === 'hold' && side < 0 ? (self.fem ? 0.023 : -0.001) : hp.reach || 0; out[k] = r;
+      r.reach = name === 'hold' && side < 0 ? (self.fem ? 0.017 : -0.011) : hp.reach || 0; out[k] = r;
     });
     var hands = man.hand || hp.hand || null;
     if (name === 'stroke') hands = out.strokeSide > 0 ? ['lap', null] : [null, 'lap'];
