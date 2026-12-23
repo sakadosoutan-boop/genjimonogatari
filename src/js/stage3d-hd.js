@@ -829,7 +829,7 @@
     /* 子どもは頭を大きめに（頭身を下げる） */
     this.headScale = this.child ? Math.pow(kd.sc, -0.6) : 1;
     // 襟は胴の寸法、頭は年齢ごとの倍率。顎下の長さを基準に首を襟へ差し込む。
-    var neckY = id === 'wakamiya' ? 0.108 : this.child ? 0.111 : isHeian(this.headLook.role) ? 0.105 : 0.112;
+    var neckY = id === 'genji' ? 0.127 : id === 'wakamiya' ? 0.112 : this.child ? 0.111 : isHeian(this.headLook.role) ? 0.105 : 0.112;
     this.headO = new T.Vector3(0, neckY, 0.009);
     this.headWrap = new T.Group(); this.headWrap.position.copy(this.headO).multiplyScalar(1); this.headWrap.scale.setScalar(this.headScale); this.headG.add(this.headWrap);
     var ratio = HEAD_RATIO[id] || [1, 1];

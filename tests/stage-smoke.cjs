@@ -90,7 +90,7 @@ async function heian(browser) {
   assert.ok(mb < 8, '裏読み込みのデータは 8MB 以下（' + mb.toFixed(2) + ' MB）');
   const { p, errors } = await open(browser, { width: 1280, height: 800 }, 'stage=kiritsubo&bare=1&cast=koui:kami');
   await hdReady(p);
-  const WANT = { koui: 'lady', fujitsubo: 'lady', kokiden: 'woman', nyobo: 'woman', haha: 'matron', shonagon: 'matron', myobu: 'woman', amagimi: 'ama', murasaki: 'girl', inuki: 'girl', wakamiya: 'girl', ichinomiya: 'girl' };
+  const WANT = { genji: 'young', sozu: 'elder', koui: 'lady', fujitsubo: 'lady', kokiden: 'woman', nyobo: 'woman', haha: 'matron', shonagon: 'matron', myobu: 'woman', amagimi: 'ama', murasaki: 'girl', inuki: 'girl', wakamiya: 'girl', ichinomiya: 'girl' };
   for (const id of Object.keys(WANT)) {
     await p.evaluate((id) => { const St = window.GENJI.Stage3D; St.setScene({ stage: 'kiritsubo', light: 'day', cast: [{ id: id, at: 'naka' }] }); St.focus(id); }, id);
     await p.waitForFunction((id) => { const f = window.GENJI.Stage3D._state.figs[id][0]; let ok = true; f.root.traverse((o) => { const im = o.isMesh && o.material && o.material.map && o.material.map.image; if (im && im.tagName === 'IMG' && !im.complete) ok = false; }); return ok; }, id, { timeout: 20000 });
@@ -98,6 +98,20 @@ async function heian(browser) {
       const S = window.GENJI.Stage3D._state, f = S.figs[id][0];
       for (let i = 0; i < 40; i++) f.update(0.05, i * 0.05);
       const h = f.head, skin = h.skin, atlas = h.eyeAtlas.image;
+      // 首が別の筒に戻っていないか、顔の頂点から襟の下まで三角形の辺をたどる。
+      const pos = skin.geometry.attributes.position, indices = skin.geometry.index.array;
+      const parent = Int32Array.from({length: pos.count}, (_, i) => i);
+      function root(i) {
+        while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
+        return i;
+      }
+      for (let i=0; i<indices.length; i+=3) {
+        parent[root(indices[i])] = root(indices[i+1]);
+        parent[root(indices[i+2])] = root(indices[i+1]);
+      }
+      skin.geometry.computeBoundingBox();
+      const box = skin.geometry.boundingBox;
+      const connected = box.min.y < -.1 && box.max.y > .1 && parent.every((_,i) => root(i) === root(0));
       // 左右別に、開眼時と閉眼時の不透明な画素数を比較する。
       const ctx = atlas.getContext('2d'), w = atlas.width / 2, ht = atlas.height / 8;
       function coverage(side, frame) {
@@ -111,9 +125,10 @@ async function heian(browser) {
       const closed = h.blink.value; f.update(.1,2.1);
       const opened = h.blink.value;
       const St = window.GENJI.Stage3D, mo = skin.geometry.morphAttributes.position; St.pose(id, 'weep'); for (let i = 0; i < 40; i++) f.update(0.05, i * 0.05); const weep = skin.morphTargetInfluences ? skin.morphTargetInfluences[0] : 0; St.pose(id, 'sit'); for (let i = 0; i < 40; i++) f.update(0.05, i * 0.05);
-      return { morph: !!(mo && mo.length === 1), weep, role: f.headLook.role, uv: !!skin.geometry.attributes.uv, map: !!(skin.material.map && skin.material.map.image && skin.material.map.image.width >= 512), eyes, closed, opened, sd: window.GENJI.Stage3D._probe().sd };
+      return { connected, morph: !!(mo && mo.length === 1), weep, role: f.headLook.role, uv: !!skin.geometry.attributes.uv, map: !!(skin.material.map && skin.material.map.image && skin.material.map.image.width >= 512), eyes, closed, opened, sd: window.GENJI.Stage3D._probe().sd };
     }, id);
     assert.equal(r.role, WANT[id], id + ': 頭は ' + WANT[id]);
+    assert.ok(r.connected, id + ': 頭から首まで連続した曲面');
     assert.ok(r.uv && r.map, id + ': 肌の画像（UV つき）');
     assert.ok(r.morph && r.weep > 0.5, id + ': 表情（微笑み）を泣く姿勢でゆるめる（' + r.weep + '）');
     for (const [open, shut] of r.eyes) assert.ok(shut > 0 && open > shut*2, id + ': 左右の瞼が閉じる');
@@ -122,7 +137,7 @@ async function heian(browser) {
   }
   assert.deepEqual(errors, [], '新しい頭: エラーなし');
   await p.close();
-  console.log('✔ 女性・子どもの新しい頭（' + Object.keys(WANT).length + ' 人。データ ' + mb.toFixed(2) + ' MB）');
+  console.log('✔ 頭と首の接続・表情（' + Object.keys(WANT).length + ' 人。データ ' + mb.toFixed(2) + ' MB）');
 }
 
 async function lite(browser) {

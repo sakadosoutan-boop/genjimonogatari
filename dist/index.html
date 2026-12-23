@@ -5897,16 +5897,16 @@ html.gj-big .gj-tool { font-size: 15px; }
     kata1:      [72,-65,12,14,5.7,-1.3,2.8,10,18,67],
     kata2:      [65,-77,17,14.6,4.3,2.5,5.3,15,19,74],
     warawabe1:  [66,-59,9,13.4,5.5,-1.1,3,9,15,63],
-    koui:       [68, -69, 14, 14.8, 5.9, -0.6, 3.6, 12, 18, 70],
-    fujitsubo:  [67, -72, 15, 15.2, 5.3, 2.0, 4.8, 13, 19, 73],
+    koui:       [68, -69, 13, 14.5, 6.35, -1.3, 3.6, 12, 18, 70],
+    fujitsubo:  [67, -72, 17, 16.2, 4.9, 2.3, 4.8, 13, 19, 73],
     kokiden:    [70, -71, 15, 15.3, 4.6, 3.5, 5.4, 14, 20, 74],
-    haha:       [70, -73, 15, 14.1, 4.8,-0.7, 3.6, 14, 20, 71],
+    haha:       [70, -73, 14, 13.7, 4.5,-1.6, 3.6, 14, 20, 71],
     myobu:      [67, -74, 14, 14.2, 5.1, 1.8, 4.4, 14, 19, 72],
     nyobo:      [72, -67, 13, 13.8, 5.2,-0.8, 3.1, 12, 19, 67],
     shonagon:   [72, -70, 15, 14.5, 4.9, 0.4, 3.1, 14, 21, 70],
     otona:      [68, -74, 14, 13.9, 4.7, 2.2, 4.1, 13, 19, 70],
     amagimi:    [69, -72, 14, 14.2, 4.4,-1.2, 3.5, 14, 20, 68],
-    murasaki:   [67, -63,  9, 15.4, 5.9, 1.6, 3.9, 10, 17, 66],
+    murasaki:   [67, -63,  8, 15.1, 6.25, 1.1, 3.9, 10, 17, 66],
     inuki:      [71, -56,  7, 13.9, 6.0, 2.2, 3.1,  9, 16, 62],
     warawabe:   [70, -57,  7, 14.2, 6.1, 0.2, 3.7, 10, 16, 62],
     ichinomiya: [69, -60,  9, 14.4, 5.5, 1.8, 2.7, 10, 17, 63],
@@ -5954,10 +5954,10 @@ html.gj-big .gj-tool { font-size: 15px; }
     warawabe:   [.63,.57,-.22,.05,6.9,1.9,2.8,7.3,5.4,-14,-.9,5,17,33],
     warawabe1:  [.88,.68,.28,.15,6.3,2.7,2.9,7,5.6,-13,-1.9,4.5,16,31],
     ichinomiya: [.82,.73,.14,-.2,6.35,1.7,3.6,8.3,6.2,-15,-.7,4.1,18,34],
-    koui:       [.62,.8,-.14,.25,6.55,3.1,3.9,7.6,5.9,-14,-1.8,5.6,19,33],
-    fujitsubo:  [.77,.66,.16,.12,6.32,2.6,4.2,7.9,6.2,-16,-1.1,5.1,20,35],
+    koui:       [.62,.8,-.14,.25,6.55,3.1,3.9,7.2,5.4,-12,-1.8,5.6,19,33],
+    fujitsubo:  [.77,.66,.16,.12,6.32,2.6,4.2,7.5,5.9,-18,-1.1,5.1,20,35],
     kokiden:    [1.1,.71,-.31,.33,6,2,4.8,8.5,6.4,-17,-.4,5.8,21,37],
-    haha:       [.61,1.05,.27,-.13,6.15,4.1,4.7,9.4,7,-17,-.8,4.8,21,34],
+    haha:       [.61,1.05,.27,-.13,6.15,4.1,4.7,10.1,7.8,-18,-.8,4.8,21,34],
     myobu:      [.86,.65,-.32,.27,6.1,3.5,4.4,8.1,6.4,-18,-2.2,5,19,34],
     nyobo:      [.52,.83,-.06,-.23,6.5,2.4,3.3,9.5,7.2,-14,-2.5,5.2,20,32],
     shonagon:   [.67,.97,-.26,.13,6.21,3.8,4.5,9,7.4,-16,-1.7,4.4,22,36],
@@ -5977,37 +5977,84 @@ html.gj-big .gj-tool { font-size: 15px; }
     var id=(v && roles[name+v]) ? name+v : name;
     var r=roles[id] || roles.kata, c=contours[id] || contours.kata;
     var kid=r[1]>=-64, infant=id==='infant', baby=id==='wakamiya'||infant;
-    return {id:id,f:features[id]||features.kata,w:r[0],chin:r[1],ey:r[2],ex:c[3],ew:r[3],eh:r[4],tilt:r[5],arch:r[6],
+    var bones=anatomy[id]||anatomy.kata;
+    return {id:id,bones:bones,f:features[id]||features.kata,w:r[0],chin:r[1],ey:r[2],ex:c[3],ew:r[3],eh:r[4],tilt:r[5],arch:r[6],
       nose:r[7],lip:r[8],hair:r[9],kid:kid,baby:baby,infant:infant,genji:id==='genji',monk:id==='sozu',
       old:look.role==='ama'||look.role==='matron'||id==='sozu',contour:c,part:c[6],cut:c[7],
-      my:infant?-28:baby?-26:kid?-31:r[1]*.50,ny:(features[id]||features.kata)[9],full:baby?1.4:kid?.75:look.role==='matron'?.6:.2};
+      my:bones[10],ny:(features[id]||features.kata)[9]};
   }
-  // 高さ、左右の半径、顔側の奥行き、後頭部。頭頂と顎先は丸く閉じる。
-  function section(p,y) {
-    var h = p.chin, w = p.w;
-    var jowl=p.baby?12:p.kid?8:p.old?7:p.genji?2:4;
-    var projection=p.genji?3:p.monk?1:p.baby?-3:p.id==='kokiden'?2:-1;
-    var rows = [[h,0,46+projection,46+projection],[h+3,16,56+projection,28-jowl],
-      [h+9,p.contour[0],61+projection,8-jowl*1.6],
-      [h+18,p.contour[1],64+projection*.5,-19-jowl*1.55],[h+29,p.contour[2],66,-56-jowl],
-      [-6,w-4,69,-85],[15,w,70,-95],[40,w-1,72,-96],
-      [66,w-4,68,-90],[85,w-12,56,-77],[101,w-26,39,-61],[112,24,17,-41],[117,0,-12,-12]];
-    var i=0; while(i<rows.length-2 && rows[i+1][0]<y)i++;
-    var a=rows[Math.max(0,i-1)], b=rows[i], c=rows[i+1], d=rows[Math.min(rows.length-1,i+2)];
-    var step=c[0]-b[0], t=clamp((y-b[0])/step), out=[];
-    for(var j=1;j<=3;j++) {
-      var m=step*(c[j]-a[j])/(c[0]-a[0]), n=step*(d[j]-b[j])/(d[0]-b[0]);
-      out.push(b[j]+t*(m+t*(3*(c[j]-b[j])-2*m-n+t*(m+n+2*(b[j]-c[j])))));
-    }
-    return out;
+  // 役ごとの下顎角、下顎幅、頬の幅と高さ、こめかみ幅、
+  // オトガイ・口元・頬上部の前後位置、頬の厚み、首幅、口の高さ。
+  // 正面と側面のランドマークを別々に指定する。単位は mm。
+  var anatomy = {
+    genji:      [-46,53,66,  0,65,67,69,71, 2,35,-39],
+    youngGenji: [-37,49,65, -7,64,60,67,69, 4,27,-30],
+    sozu:       [-54,65,74, -6,70,64,66,68, 3,38,-41],
+    infant:     [-36,58,70, -9,71,53,64,71, 7,25,-28],
+    wakamiya:   [-38,59,71, -9,70,55,66,71, 6,26,-26],
+    ichinomiya: [-42,56,67, -5,66,63,68,68, 3,29,-32],
+    murasaki:   [-37,49,64, -3,65,59,66,71, 5,25,-30],
+    inuki:      [-38,55,70,-10,69,58,68,69, 6,27,-27],
+    warawabe:   [-33,48,67,-11,68,60,65,72, 5,26,-29],
+    warawabe1:  [-41,50,63, -3,64,57,67,68, 3,26,-31],
+    koui:       [-39,50,64, -4,66,60,67,71, 4,28,-34],
+    fujitsubo:  [-42,47,64,  3,63,64,68,69, 2,29,-38],
+    kokiden:    [-49,57,70,  4,65,65,66,71, 2,32,-36],
+    haha:       [-47,55,68,-10,66,60,65,68, 4,32,-39],
+    myobu:      [-42,48,66,  2,62,61,69,71, 3,28,-36],
+    nyobo:      [-46,59,71,-12,69,59,67,70, 6,33,-32],
+    shonagon:   [-53,62,71, -7,66,63,68,69, 4,34,-37],
+    otona:      [-47,51,65,  1,64,65,66,68, 2,30,-40],
+    amagimi:    [-50,52,67,  3,62,60,63,67, 1,29,-39],
+    kata:       [-41,50,67, -5,65,63,68,70, 4,30,-33],
+    kata1:      [-43,57,71, -8,69,58,66,69, 5,31,-31],
+    kata2:      [-49,49,64,  4,61,64,67,71, 2,28,-41]
+  };
+
+  // 襟から頭頂へ、輪ごとに前・横・後ろの高さを分けて補間する。
+  // 顎下の折返しにも頂点を共有するため、首に接合線ができない。
+  function sections(p) {
+    var d=p.bones, n=d[9], h=p.chin, w=p.w, j=d[0], a=d[1], z=d[5];
+    var base=p.genji?-142:p.kid?-108:-125, jaw=p.baby?5:8;
+    var cheek=Math.max(j+22,d[3]), mid=(j+cheek)*.5;
+    // 正中の高さ、側面の高さ、後頭部の高さ、半幅、前端、側面の奥行、後端
+    return [
+      [base,base,base,n+9,n+2,-10,-n-18],
+      [base+15,base+15,base+15,n+3,n,-9,-n-13],
+      [h-16,j-34,j-32,n,n-2,-9,-n-14],
+      [h-7,j-22,j-19,n+2,n+2,-8,-n-20],
+      [h-2,j-13,j-10,n+(a-n)*.38,z-18,-7,-66],
+      [h,j-6,j-2,n+(a-n)*.73,z-7,-6,-76],
+      [h+4,j,j+5,a,z-1,-6,-81],
+      [h+jaw+4,j+(mid-j)*.5,j+12,a+(d[2]-a)*.37,z,-7,-85],
+      [p.my,mid,j+19,a+(d[2]-a)*.65,d[6],-8,-89],
+      [p.ny,(mid+cheek)*.5,-11,a+(d[2]-a)*.86,(d[6]+d[7])*.5,-9,-92],
+      [0,cheek,3,d[2]-.7,d[7],-10,-94],
+      [19,20,20,(d[2]+d[4])*.5,d[7],-12,-95],
+      [40,40,40,d[4],72,-12,-96],
+      [66,66,66,w-5,68,-11,-90],[85,85,85,w-12,56,-11,-77],
+      [101,101,101,w-26,39,-11,-61],[112,112,112,24,17,-12,-41],[117,117,117,0,-12,-12,-12]
+    ];
+  }
+  function interpolate(rows,t) {
+    var i=Math.min(rows.length-2,Math.floor(t)), f=t-i;
+    var a=rows[Math.max(0,i-1)],b=rows[i],c=rows[i+1],d=rows[Math.min(rows.length-1,i+2)];
+    // 三次 B スプライン。輪の間で幅や高さを行き過ぎず、首筋に段を残さない。
+    if(i===0)a=b.map(function(v,h){return 2*v-c[h];});
+    if(i===rows.length-2)d=c.map(function(v,h){return 2*v-b[h];});
+    var q=1-f;
+    return b.map(function(value,k) {
+      return (q*q*q*a[k]+(4-6*f*f+3*f*f*f)*value+(4-6*q*q+3*q*q*q)*c[k]+f*f*f*d[k])/6;
+    });
   }
   function sculpt(p,x,y) {
     var ax=Math.abs(x), dx=ax-p.ex, dy=y-p.ey, ny=y-p.ny, my=y-p.my;
     var f=p.f, b=f[7], wing=ax-f[8];
-    var bridge=gauss(x/b,(ny-13)/21)*p.nose*.65;
-    var tip=p.nose*(.55*gauss(x/(b*.89),ny/7)+.24*gauss(wing/4.8,(ny+2)/4.5))
-      -.84*gauss(wing/2.6,(ny+3)/1.8);
-    var cheek=(3+1.7*p.full)*gauss((ax-f[13])/20,(y+5)/17);
+    var bridge=gauss(x/b,(ny-13)/(p.ey-p.ny)*1.45)*p.nose*(p.genji?.72:p.baby?.42:p.old?.68:.59);
+    var tipHeight=p.old?8.2:p.genji?7.4:p.kid?5.4:6.4;
+    var tip=p.nose*(.55*gauss(x/(b*.89),ny/tipHeight)+.24*gauss(wing/(b*.51),(ny+2)/3.6))
+      -.62*gauss(wing/2.6,(ny+3)/1.8);
+    var cheek=p.bones[8]*gauss((ax-f[13])/20,(y-p.bones[3])/17);
     var orbit=-f[6]*gauss(dx/21,dy/13)+3.2*gauss(dx/12,dy/7)+1.9*gauss(dx/19,(dy-12)/7);
     var t=dx/p.ew, d=-dy+t*p.tilt*.5;
     if(Math.abs(t)<1) {
@@ -6016,7 +6063,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     }
     var lips=gauss(x/p.lip,my/9)*(2.6+1.3*gauss(x/p.lip,(my-1.8)/2.2)+1.55*gauss(x/p.lip,(my+2.6)/2.2))
       -.46*gauss(x/2.4,(my-7)/4)-.56*gauss(x/12,(my+7)/3);
-    return bridge+tip+cheek+orbit+lips+(p.genji?2.4:p.kid?.8:1.6)*gauss(x/(p.contour[0]*.64),(y-p.chin-9)/8);
+    return bridge+tip+cheek+orbit+lips+(p.genji?1.65:p.kid?.8:1.3)*gauss(x/(p.contour[0]*.64),(y-p.chin-9)/8);
   }
   function surface(n,m,fn) {
     var pos=[], uv=[], idx=[];
@@ -6031,18 +6078,23 @@ html.gj-big .gj-tool { font-size: 15px; }
     g.setIndex(idx);g.computeVertexNormals();g._gjShared=true;return g;
   }
   function face(p,high) {
-    var lastY, row;
-    var mesh=surface(high?144:72,high?152:69,function(u,v){
+    var rows=sections(p), lastV, row;
+    var mesh=surface(high?144:72,high?170:85,function(u,v){
       var a=(u-.5)*2*PI; a-=.59*Math.sin(a);
-      var y=p.chin+(117-p.chin)*v;
-      if(y!==lastY) {row=section(p,y);lastY=y;}
-      var s=row,x=s[0]*Math.sin(a),c=Math.cos(a);
-      var z=(s[1]+s[2])/2+(s[1]-s[2])/2*c;
-      if(c>0) z+=fade(0,.65,c)*(sculpt(p,x,y)+8*(1-c)*fade(95,60,y)*fade(p.chin,p.chin+27,y));
-      // 顎先から首へ移る軟部。うなじ側は耳の下へ弧を描く。
-      var chinBlend=fade(p.chin+31,p.chin+4,y);
-      y+=chinBlend*((p.baby?1.2:2.3)*gauss((z-21)/23,0)-2*gauss((z+20)/19,0));
-      return [x,y,z,c<0 ? (x<0?.02:.98) : .5+x/180,(y+90)/220];
+      var t=v*(rows.length-1);
+      if(v!==lastV) {row=interpolate(rows,t);lastV=v;}
+      var c=Math.cos(a),s=Math.sin(a),front=c>0;
+      var x=row[3]*s, y=row[1]+(row[front?0:2]-row[1])*c*c;
+      var z=row[5]+(row[front?4:6]-row[5])*Math.abs(c);
+      if(front){
+        var cheek=fade(5,8,t)*fade(14,11,t);
+        z+=fade(0,.65,c)*(sculpt(p,x,y)*fade(5,7,t)+(6+p.bones[8])*(1-c)*cheek);
+        // 喉の左右から耳下へ走る筋を稜線にせず、ごく浅く起こす。
+        z+=(p.kid?.4:1.35)*gauss((Math.abs(a)-.55-.14*t)/.19,(t-2.8)/2);
+      }
+      var uvY=(y+90)/220;
+      if(t<6)uvY=.028+.025*fade(0,4,t)+(uvY-.053)*fade(4,6,t);
+      return [x,y,z,front?.5+x/180:(x<0?.02:.98),uvY];
     });
     // 笑みを解くときは口角と頬を一緒に下げる。UV は変えず、発話も重ねる。
     var pos=mesh.attributes.position, neutral=pos.clone();
@@ -6055,12 +6107,6 @@ html.gj-big .gj-tool { font-size: 15px; }
     }
     mesh.morphAttributes.position=[neutral];
     return mesh;
-  }
-  function neck(p) {
-    return surface(40,16,function(u,v){
-      var a=2*PI*u,w=(p.baby?23:p.kid?26:p.monk?35:p.genji?33:30)+14*Math.pow(1-v,3)+(p.baby?21:14)*v*v;
-      return [w*Math.sin(a),-118+v*99,w*1.14*Math.cos(a)-3-8*(1-v),.5+.16*Math.sin(a),.024+.035*fade(-116,p.chin,-118+v*99)];
-    });
   }
   function canvas(w,h) {
     var c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d');
@@ -6085,8 +6131,8 @@ html.gj-big .gj-tool { font-size: 15px; }
     }
     // 襟の奥と顎下に落ちる影。首用の座標は顔の下端の外に取る。
     var shadow=ctx.createLinearGradient(0,76,0,86);
-    shadow.addColorStop(0,'#79392762');shadow.addColorStop(.62,'#9c57442a');shadow.addColorStop(1,'#71302335');
-    ctx.fillStyle=shadow;ctx.fillRect(-38,76,76,14);
+    shadow.addColorStop(0,'#79392700');shadow.addColorStop(.62,'#9c57442a');shadow.addColorStop(1,'#71302335');
+    ctx.fillStyle=shadow;ctx.fillRect(-90,76,180,14);
     if(p.monk) {
       var stubble=ctx.createLinearGradient(0,-85,0,-54);
       stubble.addColorStop(0,'#4f403967');stubble.addColorStop(1,'#4f403900');
@@ -6101,7 +6147,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       ctx.save();ctx.scale(side,1);
       shade(52,-p.ey+2,16,48,'#ba6c5123');
       shade(38,-p.ey+19,31,19,p.monk?'#ae6c4e28':p.genji?'#e8939140':p.baby?'#ff7c787a':p.old?'#d57a6842':'#ff889660');
-      shade(p.f[8],-p.ny+2.6,3.2,1.6,'#8d453f99');
+      shade(p.f[8],-p.ny+2.6,p.f[7]*.36,1.47,p.kid?'#8d453f80':'#8d453fb0');
       shade(p.f[7],-p.ny-12,6,15,'#96493636');
       shade(p.f[8]+4,-p.ny,3,5,'#ab645330');
       ctx.translate(p.ex,-p.ey);
@@ -6118,12 +6164,43 @@ html.gj-big .gj-tool { font-size: 15px; }
         path('M5 6 Q10 6 15 3','#9e564750',.58);path('M13 0 L18 1','#9e564745',.48);}
       shade(0,4,19,6,'#c26c6048');
       ctx.save();ctx.translate(0,-p.contour[4]);
-      ctx.scale(p.ew/15,p.contour[5]);ctx.rotate((p.baby?.03:p.kid?.11:.138)-p.tilt*.042);
-      var arch=p.arch;
-      path('M-17 -1 Q-16 -2 -6 '+(-arch*.75)+' Q8 '+(-arch-2)+' 20 1 Q8 '+(-arch+.1)+' -6 '+(-arch*.75+2.5)+' Q-17 2 -17 -1',p.genji?'#291c21cc':p.monk?'#433a34cf':p.infant?'#99776f45':p.old?'#62443ea8':p.kid?'#69473f97':'#4a3032b8');
-      if(!p.infant) for(var h=0;h<30;h++){
-        var bx=-16+h, by=-arch*(1-Math.pow((bx-2)/19,2));
-        path('M'+bx+' '+(by+1.6)+' q2 -1 4 '+(-1.1+bx*.1),'#4a2a284b',.29);
+      // 眉頭・眉山・眉尻を左右の目の幅から独立して描く。
+      var brows={
+        genji:'M-18 -.4 C-10 -1 2 -5.8 10 -5 Q16 -4 22 -1 Q13 -3 9 -3 C1 -2 -14 4 -18 1Z',
+        youngGenji:'M-15 0 Q4 -6 17 -2 Q7 -3 -9 2 Q-15 3 -15 0',
+        sozu:'M-17 -3 Q-4 -2 3 -4 Q13 -5 20 4 Q12 0 5 0 Q-16 2 -17 -3',
+        koui:'M-13 -2 C-4 -5 10 -7 18 1 Q9 -4 -9 0 Q-14 1 -13 -2',
+        fujitsubo:'M-16 0 Q2 -11 19 -3 Q10 -5 5 -5 Q1 -5 -12 1 Q-16 2 -16 0',
+        kokiden:'M-15 2 Q-3 -1 9 -6 Q14 -7 21 -3 L12 -4 Q-9 5 -15 2',
+        haha:'M-17 -2 C-12 -3 -7 -5 -1 -5 Q11 -6 18 4 Q8 -3 -2 -2 Q-16 2 -17 -2',
+        murasaki:'M-14 -.5 C-7 0 6 -7 15 -2 C5 -3 -14 6 -14 -.5',
+        wakamiya:'M-11 -1 Q-2 -4 12 0 Q7 -.6 -8 1.4 Q-12 1 -11 -1',
+        ichinomiya:'M-15 0 L8 -4 Q14 -4 16 -2 Q7 -2 -9 3 Q-15 3 -15 0',
+        inuki:'M-12 1 C-6 -1 3 -8 14 -2 Q6 -3 -7 3 Q-11 4 -12 1',
+        amagimi:'M-13 -4 Q6 -9 14 2 Q6 -5 -7 -1 Q-15 0 -13 -4',
+        shonagon:'M-16 -1 Q5 -4 17 1 Q10 0 -11 2 Q-16 2 -16 -1',
+        myobu:'M-16 1 Q7 -7 19 -6 Q9 -4 -9 2 Q-16 4 -16 1',
+        nyobo:'M-12 -3 Q10 -5 16 3 Q7 -2 -8 0 Q-14 1 -12 -3',
+        kata:'M-16 0 C-9 -2 9 -6 18 0 Q10 -4 -13 2 Z',
+        kata1:'M-13 -2 Q6 -6 16 2 Q9 -1 -11 1 Z',
+        kata2:'M-16 1 Q6 -9 18 -3 Q7 -6 -10 2 Z',
+        warawabe:'M-12 -2 Q6 -5 14 1 Q6 -2 -10 0 Z',
+        warawabe1:'M-13 0 Q7 -6 13 -1 Q4 -3 -11 2 Z',
+        infant:'M-9 -1 Q3 -3 9 0 Q3 -1 -9 0 Z',
+        otona:'M-14 1 C-5 -3 4 -3 9 -5 Q18 -5 20 -2 C10 -5 -12 5 -14 1'
+      };
+      ctx.scale(1,p.contour[5]);
+
+      // 眉頭を落としすぎると無表情でも怒って見えるため、外側へ穏やかに寝かす。
+      var browSlope={genji:.116,youngGenji:.06,koui:.056,murasaki:.156,inuki:.118,ichinomiya:.09,kokiden:.095,fujitsubo:.09,myobu:.11,otona:.08};
+      ctx.rotate(browSlope[p.id]||0);
+      var arch=p.arch, shape=brows[p.id]||'M-14 -1 Q6 '+(-arch*2)+' 17 0 Q8 '+(-arch)+' -10 2 Q-14 2 -14 -1';
+      var ink=p.genji?'#291c21dc':p.monk?'#433a34cf':p.infant?'#99776f45':p.old?'#62443ea8':p.kid?'#69473fa5':'#4a3032c8';
+      path(shape,ink);
+      ctx.clip(new Path2D(shape));
+      for(var h=0;h<38;h++){
+        var bx=-19+h;
+        path('M'+bx+' 3 q2 -5 '+(3+h*.16)+' -10','#351d2152',.34);
       }
       ctx.restore();ctx.restore();
     });
@@ -6152,15 +6229,15 @@ html.gj-big .gj-tool { font-size: 15px; }
         }
         var aperture=upper+lower+' Z';
         if(i!==7) {
-          line(crease,'#894f46a4',.53);
+          line(crease,p.baby?'#894f4642':p.kid?'#894f4670':'#894f46af',p.old?.74:.53);
           line(outer,'#995a54b0',.56);
           g.save();g.clip(new Path2D(aperture));
           var sclera=g.createRadialGradient(0,2,2,0,2,p.ew);
           sclera.addColorStop(0,'#fffbf2');sclera.addColorStop(.7,'#f2e2d7');sclera.addColorStop(1,'#c98779');
           g.fillStyle=sclera;g.fillRect(-18,-12,36,25);
           g.translate(-1.22,-.42);
-          var r=p.f[4], iris=g.createRadialGradient(0,1,1,0,0,r);
-          iris.addColorStop(0,'#372128');iris.addColorStop(.7,p.old?'#725042':'#814e35');iris.addColorStop(.92,'#402929');iris.addColorStop(1,'#221921');
+          var r=p.f[4]*(p.id==='murasaki'?1.1:p.id==='ichinomiya'?.93:p.id==='koui'?1.07:p.id==='kokiden'?.94:1), iris=g.createRadialGradient(0,1,1,0,0,r);
+          iris.addColorStop(0,'#372128');iris.addColorStop(.7,p.old?'#725042':p.id==='murasaki'?'#663e39':p.id==='inuki'?'#915b39':p.genji?'#563233':'#814e35');iris.addColorStop(.92,'#402929');iris.addColorStop(1,'#221921');
           g.fillStyle=iris;g.beginPath();g.arc(0,0,r,0,PI*2);g.fill();
           for(var h=0;h<34;h++){
             g.rotate(PI/17);g.fillStyle=h%2?'#ffdb9850':'#240d145a';g.fillRect(r*.51,0,r*(.19+.16*Math.sin(h*7)),.19);
@@ -6182,12 +6259,29 @@ html.gj-big .gj-tool { font-size: 15px; }
     var g=canvas(192,512);g.scale(.5,.5);
     for(var i=0;i<8;i++) {
       g.save();g.translate(192,64+i*128);g.scale(p.lip/18*6,p.f[11]);
-      var d=i*.62, corner=p.f[10];
+      // 上唇の山の幅、高さ、谷の深さ、下唇の張り。口角は立体側と共通。
+      var form={
+        genji:[6,3.3,2.2,9],sozu:[8,2.7,2.2,8],youngGenji:[5,3.6,2.1,10],
+        infant:[4,4.6,2.9,13],wakamiya:[4,3.8,2.5,12],ichinomiya:[7,3.3,2.8,9],
+        murasaki:[4,3.9,2,11],inuki:[6,3.6,3,10],warawabe:[5,4,3,12],warawabe1:[4,3.6,2.1,9],
+        kata:[6,4,2.9,10],kata1:[5,4.1,2.7,12],kata2:[7,3.5,2,9],
+        koui:[4,4.5,2.3,12],fujitsubo:[6,3.8,2,10],kokiden:[6,4.3,2,11],
+        haha:[7,3,2.6,9],shonagon:[7,3.7,3,11],amagimi:[8,2.8,2.5,8],
+        nyobo:[5,3.9,3,13],myobu:[4,3.7,2.2,10],otona:[6,3.7,2,9]
+      }[p.id]||[5,3.5,2.5,11];
+      var d=i*.62, corner=p.f[10], peak=form[0], height=-form[1], valley=-form[2];
       function fill(s,c) {g.fillStyle=c;g.fill(new Path2D(s));}
-      fill('M-18 '+corner+' Q-9 -1 -5 -3.3 Q-3 -4.1 0 -2.9 Q3 -4.1 5 -3.3 Q10 -1 18 '+corner+' Q0 3 -18 '+corner,p.genji||p.monk?'#ad7162':p.kid?'#bd796b':'#b45259');
-      fill('M-18 '+corner+' Q0 '+(d*2+11)+' 18 '+corner+' Q0 2 -18 '+corner,p.genji||p.monk?'#d39280':p.kid?'#e29987':'#de7779');
-      fill('M-18 '+corner+' Q-4 -1 0 -.25 Q5 -1 18 '+corner+' Q0 '+(d*2+1.6)+' -18 '+corner,'#72343b');
-      fill('M-6 '+(d+2.2)+' q5 1.8 10 0 q-4 3 -10 0','#ffdbbe85');
+      var left='M-18 '+corner, right=' 18 '+corner;
+      var top=left+' C-12 -1 '+(-peak-3)+' '+height+' '+(-peak)+' '+height+
+        ' Q-2 '+height+' 0 '+valley+' Q2 '+height+' '+peak+' '+height+
+        ' C'+(peak+3)+' '+height+' 12 -1'+right+' Q0 3 -18 '+corner;
+      var color=p.genji||p.monk?['#ad7162','#d39280']:p.kid?['#bd796b','#e29987']:
+        p.id==='kokiden'?['#902e41','#c14e57']:p.old?['#9e5752','#c77a6c']:
+        p.id==='koui'?['#b65967','#e7868d']:['#b45259','#de7779'];
+      fill(top,color[0]);
+      fill(left+' Q0 '+(d*2+form[3])+right+' Q0 2 -18 '+corner,color[1]);
+      fill(left+' Q-4 -1 0 -.25 Q5 -1'+right+' Q0 '+(d*2+1.6)+' -18 '+corner,'#72343b');
+      if(form[3]>=10)fill('M-5 '+(d+2.2)+' q5 1.8 10 0 q-4 3 -10 0','#ffdbbe65');
       g.restore();
     }
     return texture(g);
@@ -6360,7 +6454,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   function build(look,q) {
     var p=profile(look), key=p.id+'|'+(look.variant||0), high=q==='high';
     var data=cache[key];
-    if(!data) data=cache[key]={ base:paint(p), eyes:expressions(p), lips:lips(p), neck:neck(p) };
+    if(!data) data=cache[key]={ base:paint(p), eyes:expressions(p), lips:lips(p) };
     if(!data[q]) data[q]={skin:face(p,high),hair:p.monk?null:coiffure(p,high),locks:p.monk?null:locks(p,high)};
     var group=new T.Group(), jaw={value:0}, blink={value:0};
     var mat=new T.MeshStandardMaterial({map:data.base,morphTargets:true,roughness:.77,side:T.DoubleSide});
@@ -6385,7 +6479,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       cache.down=cache.hair.clone();cache.down.transparent=true;cache.down.opacity=.42;cache.down._gjShared=true;
     }
     function add(g,m){var a=new T.Mesh(g,m);a.castShadow=true;group.add(a);return a;}
-    var skin=add(data[q].skin,mat);add(data.neck,mat);
+    var skin=add(data[q].skin,mat);
     if(!data.ears)data.ears=[ear(p,-1),ear(p,1)];
     data.ears.forEach(function(e){add(e,mat);});
     if(!p.monk) {
@@ -7235,7 +7329,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     /* 子どもは頭を大きめに（頭身を下げる） */
     this.headScale = this.child ? Math.pow(kd.sc, -0.6) : 1;
     // 襟は胴の寸法、頭は年齢ごとの倍率。顎下の長さを基準に首を襟へ差し込む。
-    var neckY = id === 'wakamiya' ? 0.108 : this.child ? 0.111 : isHeian(this.headLook.role) ? 0.105 : 0.112;
+    var neckY = id === 'genji' ? 0.127 : id === 'wakamiya' ? 0.112 : this.child ? 0.111 : isHeian(this.headLook.role) ? 0.105 : 0.112;
     this.headO = new T.Vector3(0, neckY, 0.009);
     this.headWrap = new T.Group(); this.headWrap.position.copy(this.headO).multiplyScalar(1); this.headWrap.scale.setScalar(this.headScale); this.headG.add(this.headWrap);
     var ratio = HEAD_RATIO[id] || [1, 1];
