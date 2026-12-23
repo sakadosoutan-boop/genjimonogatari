@@ -319,6 +319,7 @@ async function games(browser, name, viewport, big) {
       const R = (e) => e.getBoundingClientRect(), pn = document.querySelector('.gj-panel'), P = R(pn), c = document.querySelector('.gj-game [data-g="check"]'), C = R(c);
       return { w: R(document.querySelector('.gj-game')).width, sw: pn.scrollWidth - pn.clientWidth,
         nb: [...document.querySelectorAll('.gj-nb-item')].map((li) => { const k = [...li.children].map(R); return { w: k[1].width, h: k[1].height, row: Math.max(...k.map((r) => r.top)) - Math.min(...k.map((r) => r.top)) }; }),
+        checkText: (() => { const r = document.createRange(); r.selectNodeContents(c); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; })(), seen: [...document.querySelectorAll('.gj-nb-item')].every((li) => R(li).bottom <= C.top + 1 && R(li).top >= P.top),
         ms: [...document.querySelectorAll('.gj-ms-item')].map((e) => ({ w: R(e).width })),
         check: C.top >= P.top && C.bottom <= Math.min(P.bottom, innerHeight) + 1 && C.width > 60 && (c.disabled || c.contains(document.elementFromPoint(C.left + C.width / 2, C.top + C.height / 2))) };
     });
@@ -329,6 +330,8 @@ async function games(browser, name, viewport, big) {
     });
     m.ms.forEach((r) => assert.ok(r.w >= m.w * 0.4, at + ' 札の幅（' + Math.round(r.w) + 'px）'));
     assert.ok(m.check, at + ' 「確かめる」が窓の中に見える');
+    assert.ok(m.checkText <= 1, at + ' 「確かめる」が折り返さない');
+    if (m.nb.length && m.nb.length <= 4 && !big && viewport.height > 600) assert.ok(m.seen, at + ' 札がすべて一度に見える');
     assert.ok(m.sw <= 1, at + ' 横にはみ出さない');
     if (x.g === 'musubi') {
       // 「同じ番号・同じ色が一組」：二組結ぶと、番号の丸は組ごとに違う色・左右で同じ色

@@ -38,6 +38,7 @@
       var bad = {};
       if (msg === 'retry') order.forEach(function (id, i) { if (id !== right[i]) bad[id] = 1; });
       host.innerHTML = '<div class="gj-game gj-narabe' + (sel ? ' picking' : '') + '"><div class="gj-ask-h"><span class="gj-tag game">並べる</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
+        (cfg.top || cfg.bottom ? '<p class="gj-nb-lead" aria-hidden="true">▲ 上ほど' + rich(cfg.top || '') + (cfg.bottom ? '　▼ 下ほど' + rich(cfg.bottom) : '') + '</p>' : '') +
         (cfg.top ? '<div class="gj-nb-end top">▲ ' + rich(cfg.top) + '</div>' : '') +
         '<ol class="gj-nb-list">' + order.map(function (id, i) {
           var it = items[id] || { x: id };

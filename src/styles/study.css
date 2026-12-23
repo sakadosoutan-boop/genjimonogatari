@@ -157,8 +157,25 @@
 /* 遊びの窓：中身が窓より長いときも、「確かめる」「次へ」は窓の下の端にいつも見せる */
 .gj-panel.gj-p-game .gj-panel-body { padding-bottom: 0; }
 .gj-game > .gj-nav { position: sticky; bottom: 0; z-index: 2; margin-top: 6px; padding: 6px 0 10px; background: linear-gradient(180deg, rgba(248, 243, 231, 0), rgba(248, 243, 231, .96) 10px); }
+/* 「確かめる」は折り返さない。左の説明文のほうが縮む */
+.gj-game > .gj-nav .gj-btn { flex: none; white-space: nowrap; }
+.gj-game > .gj-nav > span { min-width: 0; }
 .gj-game .gj-nb-item { scroll-margin-bottom: 72px; }
-@media (max-width: 719px) { .gj-nb-item { grid-template-columns: 24px minmax(0, 1fr) 44px 44px; } .gj-nb-main { padding: 3px 8px; line-height: 1.3; } .gj-nb-main small { font-size: 12px; } .gj-game .gj-ask-q { line-height: 1.5; } }
+/* スマホ縦：4 枚が一度に見える高さに詰める。上下の端の名は上の一行にまとめ、操作の説明は「確かめる」に幅を譲る */
+.gj-nb-lead { display: none; }
+@media (max-width: 719px) {
+  .gj-panel.gj-p-game .gj-panel-body { padding-top: 8px; }
+  .gj-narabe .gj-ask-q { font-size: .95em; line-height: 1.45; }
+  .gj-narabe .gj-nb-end { display: none; }
+  .gj-nb-lead { display: block; margin: 0; font-size: 12px; line-height: 1.5; color: var(--gj-suou); letter-spacing: .06em; }
+  .gj-nb-list { gap: 4px; margin: 2px 0; }
+  .gj-nb-item { grid-template-columns: 24px minmax(0, 1fr) 44px 44px; }
+  .gj-nb-main, .gj-nb-mv { min-height: 44px; }
+  .gj-nb-main { padding: 1px 8px; line-height: 1.3; }
+  .gj-nb-main small { font-size: 12px; line-height: 1.25; letter-spacing: 0; }
+  .gj-game > .gj-nav { margin-top: 2px; padding: 4px 0 6px; }
+  .gj-narabe .gj-nav .gj-keyhint { display: none; }
+}
 @media (min-width: 720px) { .gj-nb-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; } }
 
 /* ---------- 結ぶ：組ごとに色と番号をそろえる（線は引かない） ---------- */
