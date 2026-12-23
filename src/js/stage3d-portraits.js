@@ -226,6 +226,40 @@
     lips+=m.chin*gauss(x/17,(y-p.chin-10)/9)-.8*gauss(x/14,(my+8)/3.1);
     return bridge+tip+cheek+orbit+lips+(p.kid?.8:1.3)*gauss(x/(p.contour[0]*.64),(y-p.chin-9)/8);
   }
+  // 『鴻門の会』虞氏（heads.female.high、Blender Studio CC0）から採った前面の深さ。
+  // x=0..50 mm（5 mm 刻み）。眼球の穴は上下の眼窩縁から補い、瞼は各役の形を残す。
+  var guDepth = [
+    [82,82,82,81,80,78,75,72,68,63,56], // y=50
+    [83,83,83,82,81,80,78,75,72,68,60],
+    [83,82,81,79,77,76,75,74,73,70,65],
+    [83,80,75,74,74,74,74,74,71,67,62],
+    [90,85,77,74,75,75,75,74,71,67,63],
+    [97,93,83,79,77,76,76,75,73,71,67],
+    [101,98,92,81,81,80,80,79,77,74,70],
+    [92,87,85,81,81,82,81,81,79,75,69],
+    [90,90,88,85,83,82,81,79,76,69,59],
+    [90,89,86,83,81,80,77,73,65,54,37],
+    [86,87,85,81,77,73,68,60,48,39,30],
+    [85,84,82,78,72,65,55,39,28,17,10],
+    [78,78,76,71,59,43,31,14,0,0,0]
+  ];
+  // 役ごとの目・鼻・口・顎に合わせて断面を再配置。絵付けや表情の座標は動かさない。
+  function guRelief(p,x,y,z) {
+    var side=Math.abs(x), u=side*29.4/p.ex;
+    var v=y>p.ey?18+y-p.ey:y>p.ny?-10+28*(y-p.ny)/(p.ey-p.ny):
+      y>p.my?-40+30*(y-p.my)/(p.ny-p.my):-75+35*(y-p.chin)/(p.my-p.chin);
+    var lower=fade(0,-60,v);
+    var mask=fade(50-12*lower,23-18*lower,u)*fade(50,32,v)*fade(-70,-52,v);
+    if(!mask)return z;
+    var row=interpolate(guDepth,(50-v)/10);
+    var i=Math.floor(u/5), a=u/5-i;
+    var b=1-a;
+    var ref=(b*b*b*row[Math.abs(i-1)]+(4-6*a*a+3*a*a*a)*row[i]+
+      (4-6*b*b+3*b*b*b)*row[i+1]+a*a*a*row[Math.min(10,i+2)])/6;
+    var eye=gauss((side-p.ex)/20,(y-p.ey)/11);
+    var lip=gauss(x/p.lip,(y-p.my)/9);
+    return z+mask*(.60-.42*eye-.09*lip-.38*lower)*(ref-12-z);
+  }
   function surface(n,m,fn) {
     var pos=[], uv=[], idx=[];
     for(var j=0;j<=m;j++) for(var i=0;i<=n;i++){
@@ -250,6 +284,15 @@
       if(front){
         var cheek=fade(5,8,t)*fade(14,11,t);
         z+=fade(0,.65,c)*(sculpt(p,x,y)*fade(5,7,t)+(6+p.bones[8])*(1-c)*cheek);
+        if(!p.kid&&!p.monk){
+          // 口元から顎先までの前後差を、顎下へも連続させる。
+          z+=fade(3,6,t)*fade(10,6,t)*gauss(x/29,0)*(p.old?6:5);
+          if(t>6)z+=fade(6,8,t)*(guRelief(p,x,y,z)-z);
+          z+=fade(0,.6,c)*gauss((Math.abs(x)-32)/18,(y-p.my+1)/17)*(1.6+.25*p.form.hollow);
+          // 虞氏の下顎角の絞りと顎裏の持ち上げを、各役の輪郭に沿って加える。
+          x-=Math.sign(x)*fade(0,.48,c)*2.6*fade(26,46,Math.abs(x))*fade(-24,p.chin+9,y)*fade(4,6,t);
+          y+=2.4*gauss((z-45)/19,x/29)*fade(2,4,t)*fade(7,5,t);
+        }
         // 喉の左右から耳下へ走る筋を稜線にせず、ごく浅く起こす。
         z+=(p.kid?.4:1.35)*gauss((Math.abs(a)-.55-.14*t)/.19,(t-2.8)/2);
       }

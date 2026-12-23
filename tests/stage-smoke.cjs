@@ -120,6 +120,7 @@ async function heian(browser) {
       const h = f.head, skin = h.skin;
       // 首が別の筒に戻っていないか、顔の頂点から襟の下まで三角形の辺をたどる。
       const pos = skin.geometry.attributes.position, indices = skin.geometry.index.array;
+      if (!pos.array.every(Number.isFinite)) throw new Error(id + 'の頭部に無効な座標');
       const parent = Int32Array.from({length: pos.count}, (_, i) => i);
       function root(i) {
         while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; }
@@ -152,7 +153,14 @@ async function heian(browser) {
           const collar = f.upper.localToWorld(new THREE.Vector3(0, f.dim.H + .011, .002));
           return Math.abs(f.pivot.worldToLocal(head).z - f.pivot.worldToLocal(collar).z) < .014;
         });
-        return { connected, blink, posture, role: f.headLook.role, anatomy: !!(h.anchors && h.jaw && skin.geometry.attributes.color), sd: window.GENJI.Stage3D._probe().sd };
+        // 後ろの裾が後頭部から大きく浮かず、頂が閉じていること。
+        const cap = f.headWrap.getObjectByName('eboshi').geometry.attributes.position;
+        let back = Infinity, tip = 0;
+        for (let i=0; i<cap.count; i++) {
+          if (cap.getY(i) < .060) back = Math.min(back, cap.getZ(i));
+          if (cap.getY(i) > .2399) tip = Math.max(tip, Math.abs(cap.getX(i)));
+        }
+        return { connected, blink, posture, back, tip, role: f.headLook.role, anatomy: !!(h.anchors && h.jaw && skin.geometry.attributes.color), sd: window.GENJI.Stage3D._probe().sd };
       }
       const atlas = h.eyeAtlas.image;
       const connected = box.min.y < -.1 && box.max.y > .1 && parent.every((_,i) => root(i) === root(0));
@@ -174,6 +182,7 @@ async function heian(browser) {
     assert.equal(r.role, WANT[id], id + ': 頭は ' + WANT[id]);
     assert.ok(r.connected, id + ': 頭から首まで連続した曲面');
     if (id === 'genji') {
+      assert.ok(r.back > -.07 && r.back < -.05 && r.tip < .001, '源氏の烏帽子の裾と頂');
       assert.ok(r.posture, '源氏の座位・立位で頭が襟の上にある');
       assert.ok(r.anatomy && r.blink && r.sd > 6, '源氏の人体メッシュ・左右の瞬き・描画');
       continue;

@@ -8,6 +8,10 @@
 
 姉妹作『鴻門の会』の[人物設計](https://github.com/sakadosoutan-boop/-koumonnokai-/blob/89251251ecdecb39045410a36448a2725fb1efef/docs/assets/heads.md)と[頭部の造形処理](https://github.com/sakadosoutan-boop/-koumonnokai-/blob/89251251ecdecb39045410a36448a2725fb1efef/tools/build-head-assets.py)を参考に、額から顎先までの六つの幅、頬骨と下頬、鼻根と小鼻、上下の瞼を配役ごとに決めました。共通の処理を使い、人物の形と配色は本作用に設計しています。
 
+成人女性は『鴻門の会』の虞美人（`tools/extract-hd-assets.cjs` の `gu`）の頭部から、顔の片側を縦13段、横11点で測りました。眼窩などの欠けを補った数値が `guDepth` です。各人の目・鼻・口・顎の位置に合わせ、眉や瞼の描き分けを残すために目元は弱めに反映しています。[女性の変更前後](assets/visual-review/gu.jpg)と[正面の一覧](assets/visual-review/women.jpg)を参照してください。
+
+[源氏の烏帽子と顔立ち](assets/visual-review/hikaru.jpg)は、立烏帽子の反りを維持しながら後端を髪に沿わせ、眉から目の距離、鼻背、口元と顎先を調整しました。装束と顔の見え方は[『光る君へ』の一条天皇と藤原公任](https://m.tribe-m.jp/news/detail?news_id=43870)を参考にしました。寸法はゲームのモデルを計測して決めています。[顔の美しさと黄金比に関する総説](https://pubmed.ncbi.nlm.nih.gov/38228978/)を踏まえ、固定比率は採用していません。
+
 [髪を隠した比較](assets/visual-review/faces.jpg)と[源氏の三方向](assets/visual-review/genji.jpg)、[源氏の変更前後](assets/visual-review/genji-comparison.jpg)で見比べられます。`tests/stage-smoke.cjs` では同一解像度で顔の幅と奥行きを測り、全断面が一致する配役がないかを確認します。
 
 ## 簡略化している点
