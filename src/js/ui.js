@@ -5,7 +5,7 @@
   'use strict';
   var G = root.GENJI = root.GENJI || {};
   var el = {}, handler = function () {}, typing = null, modalStack = [], timers = {}, lastFocus = null;
-  var ASK = { read: '読み解け', subject: '主語は誰か', keigo: '敬意の方向', kokoro: '心情を読む', judge: '決断', waka: '和歌' };
+  var ASK = { read: '読解', subject: '主語', keigo: '敬意の方向', kokoro: '心情', judge: '決断', waka: '和歌' };
   var BUBBLE = { hush: 'ささやき', anger: '怒り', think: '心の内', waka: '和歌', cry: '涙' };
   var NUM = '一二三四五六七八九';
   // 文字送り：一字ずつの間（ミリ秒）と、約物のあとの「間」
@@ -434,7 +434,9 @@
     var cls = 'gj-say' + (gen ? ' gen' : '') + (narr ? ' narr' : ' line') + (m.b ? ' b-' + m.b : '');
     var tags = (gen ? '<span class="gj-tag gen" title="原文そのままの引用">原文</span>' : '') + (m.b && BUBBLE[m.b] ? '<span class="gj-tag bub b-' + m.b + '">' + BUBBLE[m.b] + '</span>' : '') + (m.label ? '<span class="gj-tag note">' + esc(m.label) + '</span>' : '');
     var wk = m.b === 'waka' ? wakaSplit(m.x) : null;
-    setBody({ who: speakerHTML(m.w, m.pov, tags), body: '<div class="' + cls + '" data-tap="1"><div class="gj-text" lang="ja"></div></div>', act: nav('next') }, 'gj-p-say' + (narr ? ' gj-p-narr' : ''));
+    // flow：遊びの最中に流れる文（歩きながら読む）。「次へ」は出さず、押さなくても遊びは続く
+    if (m.flow) tags += '<span class="gj-tag flow">歩きながら</span>';
+    setBody({ who: speakerHTML(m.w, m.pov, tags), body: '<div class="' + cls + '"' + (m.flow ? '' : ' data-tap="1"') + '><div class="gj-text" lang="ja"></div></div>', act: m.flow ? '' : nav('next') }, 'gj-p-say' + (narr ? ' gj-p-narr' : '') + (m.flow ? ' gj-p-flow' : ''));
     var node = el.body.querySelector('.gj-text');
     if (wk) {
       var U = G.Study.unitsHTML;
@@ -516,7 +518,7 @@
     wrong.forEach(function (i) { var b = el.float.querySelector('.gj-opt[data-i="' + i + '"]'); if (b) { b.disabled = true; b.classList.add('ng', 'tried'); } });
     var slot = el.body.querySelector('.gj-fb-slot');
     // 窓は小さいので、読み直しの知らせは一行に。着眼点はその下に出す
-    if (slot) slot.innerHTML = '<div class="gj-fb retry" role="status"><div class="gj-fb-h"><i class="gj-fb-i" aria-hidden="true">↺</i><b>もう一度、本文に戻ろう</b><span class="gj-fb-pick">' + (n.stem ? '【しるし】の語を読み直し、' : '') + (n.hint ? '着眼点を手がかりに、' : '') + '残りから選び直そう</span></div></div>';
+    if (slot) slot.innerHTML = '<div class="gj-fb retry" role="status"><div class="gj-fb-h"><i class="gj-fb-i" aria-hidden="true">↺</i><b>もう一度、本文に戻ろう</b><span class="gj-fb-pick">' + (n.stem ? '問う原文の、印のついた語を読み直し、' : '') + (n.hint ? '着眼点を手がかりに、' : '') + '残りから選び直そう</span></div></div>';
     sfx('retry');
     showHint();
     var first = el.float.querySelector('.gj-opt:not([disabled])');
@@ -716,7 +718,7 @@
     return '<dl class="gj-howto">' +
       R('進める', '文字の窓をタップ、または「次へ」。Enter・スペースキーでも進みます。文字が出ている途中で押すと、まず全文が出ます。') +
       R('原文と創作', '<span class="gj-tag gen">原文</span> の札がついた紫の文は、源氏物語の原文そのままの引用です。墨色の地の文・台詞は、場面をつかむための創作です。') +
-      R('問い', '解釈・主語・敬意の方向・心情・決断・和歌の 6 種類。授業モードでは、一度目に読み違えると答えは出さず、着眼点（ヒント）を見て選び直せます。読解率は一度目の答えで数えます。') +
+      R('問い', '「読解」「主語」「敬意の方向」「心情」「決断」「和歌」の 6 種類（問いの左上の札に出ます）。授業モードでは、一度目に読み違えると答えは出さず、着眼点（ヒント）を見て選び直せます。読解率は一度目の答えで数えます。') +
       R('敬意の方向', '<span class="gj-legend inline"><span class="k-sonkei"><i></i>尊敬</span><span class="k-kenjo"><i></i>謙譲</span><span class="k-teinei"><i></i>丁寧</span></span> 答えたあと、舞台の人物の間に矢印が出ます。') +
       R('帳面', '上の「原文帳」に読んだ原文が綴じられます。現代語訳・語注・品詞分解・敬語の層を重ねて読めます。「履歴」で、これまでの文と自分の答えを読み返せます。') +
       R('舞台を見る', '「文字を隠す」（H キー）で、文字の窓を隠して舞台だけを眺められます。') +

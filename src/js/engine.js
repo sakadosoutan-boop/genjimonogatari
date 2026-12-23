@@ -431,6 +431,12 @@
       pov: chapterNow().pov,
       say: function (m) {
         if (!m || !m.x || my !== epoch) return Promise.resolve();
+        if (m.flow) {   // 遊びを止めない文：窓に出して記録し、すぐに戻る（「次へ」は要らない）
+          if (m.w) meet(m.w);
+          logLine(povId(m.w), m.x, m.src === 'gen');
+          UI.say({ w: m.w, pov: cb.pov, x: m.x, src: m.src, instant: meta.settings.instant, flow: true });
+          return Promise.resolve();
+        }
         return new Promise(function (res) {
           mode = 'actsay';
           if (m.w) meet(m.w);

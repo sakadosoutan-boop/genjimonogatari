@@ -10,7 +10,8 @@
   var LAYERS = [['yaku', '現代語訳', '訳'], ['chu', '語注', '語注'], ['hinshi', '品詞分解', '品詞'], ['keigo', '敬語', '敬語']];
   // 品詞の色分け（判定の順が大事：「補助動詞」「助動詞」は「動詞」より先に見る）
   var POS = [['jodoshi', /助動詞/, '助動詞'], ['joshi', /助詞/, '助詞'], ['doshi', /動詞/, '動詞'], ['keiyo', /形容/, '形容詞・形容動詞'], ['meishi', /名詞/, '名詞・代名詞'], ['fuku', /副詞|連体詞|接続詞|感動詞/, '副詞など']];
-  function posOf(h) { for (var i = 0; i < POS.length; i++) if (POS[i][1].test(h || '')) return POS[i][0]; return 'other'; }
+  // 「補助動詞」は字面に「助動詞」を含むので、まず動詞として見る
+  function posOf(h) { if (/補助動詞/.test(h || '')) return 'doshi'; for (var i = 0; i < POS.length; i++) if (POS[i][1].test(h || '')) return POS[i][0]; return 'other'; }
 
   var St = {
     layers: { yaku: true, chu: false, hinshi: false, keigo: false },   // 重ねている層

@@ -360,6 +360,12 @@
     if (HTEX[key]) return HTEX[key];
     var t = new T.TextureLoader().load(uri); t.encoding = T.sRGBEncoding; t.anisotropy = 4; t._gjShared = true;
     if (rep) t.wrapS = T.RepeatWrapping;
+    /* 画像を読み終えるまでの仮の 1 点。無いと Three.js は真っ黒で描き、遅い端末で顔が一瞬黒くなる */
+    if (doc && !t.image) {
+      var c = doc.createElement('canvas'), x; c.width = c.height = 1; x = c.getContext('2d');
+      if (x && !rep) { x.fillStyle = key === 'iris' ? '#2a1c14' : '#e8c8ae'; x.fillRect(0, 0, 1, 1); }
+      t.image = c; t.needsUpdate = true;
+    }
     return (HTEX[key] = t);
   }
   function headTex(role, q) { return dataTex(role + '|' + q, root.GJ3_HD_ASSETS.heads[role].tex[q]); }
@@ -1337,8 +1343,8 @@
     M.surf(56, 6, function (u, v, o) {
       var a = u * 2 * PI, c = Math.cos(a), r = 0.0014*Math.sin(v*PI);
       o[0] = (0.068 + r) * Math.sin(a);
-      o[1] = 0.046 + 0.008*c + 0.012*v;
-      o[2] = (0.087 + r) * c - 0.004;
+      o[1] = 0.048 + 0.005*c + 0.021*v;
+      o[2] = (0.092 + r - 0.004*v) * c - 0.004;
     }, k, 4, 1, true, true);
     M.surf(24, 4, function (u, v, o) {          /* 巾子：後ろに立つ筒 */
       var th = u * PI * 2, rx = 0.03, rz = 0.026, y = 0.11 + v * 0.085;

@@ -140,12 +140,24 @@
     S.renderer.setSize(S.w, S.h, false);
     S.camera.aspect = S.w / S.h;
     S.camera.fov = S.fovOver || (S.w / S.h < 0.8 ? 38 : 30);
-    /* 絵の中心を、文字の窓より上に残る領域の真ん中へ */
-    S.camera.setViewOffset(S.w, S.h, 0, S.h * S.panel / 2, S.w, S.h);
-    S.camera.updateProjectionMatrix();
+    measureTop();
+    /* 絵の中心を、上の帯と文字の窓のあいだに残る領域の真ん中へ */
+    viewOffset();
     S.svg.setAttribute('viewBox', '0 0 ' + S.w + ' ' + S.h);
+    if (S.legend) S.legend.style.top = Math.round((S.topF || 0) * S.h + 6) + 'px';
     if (S.set) { fitWide(); K.fitLabels(S.set.g, S.camera, S.h); labelDensity(); }
     if (S.act && S.act.resize) S.act.resize();
+  }
+  /* 上の帯（.gj-top）の高さを測る。人物の冠・頭が帯の下に隠れないよう、その分も除いて構図を決める（遊びの間は除かない） */
+  function measureTop() {
+    S.topF = 0;
+    var tb = doc.querySelector && doc.querySelector('.gj-top');
+    if (tb && tb.offsetHeight && S.wrap) { var d = tb.getBoundingClientRect().bottom - S.wrap.getBoundingClientRect().top; if (d > 0 && d < S.h * 0.2) S.topF = (d + 6) / S.h; }
+  }
+  function viewOffset() {
+    var tf = S.act ? 0 : (S.topF || 0);
+    S.camera.setViewOffset(S.w, S.h, 0, S.h * (S.panel - tf) / 2, S.w, S.h);
+    S.camera.updateProjectionMatrix();
   }
   function setQuality(q) {
     q = q === 'low' || q === 'lite' ? q : 'high'; if (q === S.q) return; S.q = q;
@@ -202,6 +214,7 @@
     makeParticles();
     (node.cast || []).forEach(function (c) { addFig(typeof c === 'string' ? { id: c } : c); });
     applyTouches();
+    if (!S.act) { var tf = S.topF; measureTop(); if (tf !== S.topF) resize(); }
     fitWide(true);
     /* 人物の用意より先に話し手が指定されていたら、用意ができたところで寄る */
     if (S.wantSpeaker && S.figs[S.wantSpeaker] && !S.speaker) speak(S.wantSpeaker);
@@ -335,7 +348,7 @@
 
   /* ---------- カメラ ---------- */
   function tanF() { return Math.tan(S.camera.fov * PI / 360); }
-  function fitDist(rh, rv) { var t = tanF(); return Math.max(rv / (t * (1 - S.panel)), rh / (t * S.camera.aspect)) * 1.04; }
+  function fitDist(rh, rv) { var t = tanF(); return Math.max(rv / (t * Math.max(0.3, 1 - S.panel - (S.act ? 0 : S.topF || 0))), rh / (t * S.camera.aspect)) * 1.04; }
   function fitWide(instant) {
     if (!S.set || (S.focusAt && !instant)) return;
     var c = S.set.cam; S.focusAt = null;
@@ -354,6 +367,7 @@
     }
     return false;
   }
+  var WIDE_OK = [[-0.88, 0], [-0.6, 0], [-0.32, 0], [0.32, 0], [0.6, 0], [0.88, 0], [-0.45, 0.7], [0.45, 0.7]];   /* 絵の左右に引く視線（画面の幅・見せる高さの割合） */
   function focus(at, face) {
     if (!S.set || S.act) return;
     var c = S.set.cam, fs = S.set.figScale || 1, fd = S.set.focusDist || 5.2;
@@ -367,10 +381,17 @@
       /* 顔が見える側へ回り込む。後ろ向きの人は斜め後ろ姿のまま（絵巻の後ろ姿） */
       var pref = c.az + K.clamp(Math.abs(d) < 1.9 ? d * 0.75 : -Math.sign(d) * (PI - Math.abs(d)) * 0.4, -1.0, 1.0);
       if (face) pref = ry + K.clamp(-d * 0.25, -0.5, 0.5);   /* 話し手：顔の正面側（少し斜め）から */
-      var close = fs < 1.6 || !!face;   /* 遠景の舞台（後宮・北山）は全身の寄り。話し手へは胸から上 */
+      var grp = S.figs[at].length > 1, close = (fs < 1.6 || !!face) && !grp;   /* 遠景の舞台（後宮・北山）は全身の寄り。話し手へは胸から上。何人かの組（上達部など）は皆を収める */
+      if (grp) pref = ry + K.clamp(-d * 0.25, -0.5, 0.5);
       /* 寄り：顔が読める胸から上（スマホでも顔が小さくならないよう、以前より詰める） */
       var rv = close ? 0.31 * sc : 1.4 * sc, rh = rv * 1.15;
       var ty = h.y - (close ? 0.1 : 0.5) * sc;
+      if (grp) {   /* 組の全員の頭のまん中を中心に、左右の広がりぶん引く */
+        var gx = 0, gz = 0, gy = 0, gr = 0; S.figs[at].forEach(function (o) { var p = o.headWorld(new T.Vector3()); gx += p.x; gy += p.y; gz += p.z; });
+        var gn = S.figs[at].length; gx /= gn; gy /= gn; gz /= gn;
+        S.figs[at].forEach(function (o) { var p = o.headWorld(new T.Vector3()); gr = Math.max(gr, Math.sqrt((p.x - gx) * (p.x - gx) + (p.z - gz) * (p.z - gz))); });
+        h = _v.set(gx, gy, gz); rh = Math.max(rh, gr + 0.5 * sc); rv = 0.75 * sc; ty = gy - 0.35 * sc;
+      }
       /* 嬰児を抱く人・抱かれた嬰児：胸の嬰児まで収める */
       if (close && (f.pose === 'hold' || f.held)) { rv = 0.4 * sc; ty = h.y - (f.held ? 0.06 : 0.17) * sc; rh = rv * 1.15; }
       /* 撫でる・撫でられる二人（体が重なるほどそばの二人も）：二人の頭のあいだを中心に、二人とも収まる大きさ。二人を結ぶ線を、二人の顔の向きの平均の側（前）から見る */
@@ -382,6 +403,8 @@
         rh = Math.max(rh, sep / 2 + 0.3 * sc); rv = Math.max(rv, Math.abs(mh.y - h.y) / 2 + 0.34 * sc);
         h = _v.set((h.x + mh.x) / 2, Math.max(h.y, mh.y), (h.z + mh.z) / 2); ty = (Math.min(headOf(at, _v2).y, mh.y) + h.y) / 2 - 0.16 * sc;
       }
+      /* 冠・烏帽子・髪のいちばん上まで、少し余白を残して収める（下の端はそのまま） */
+      if (f.pose !== 'lie') { var top = headTopOf(at, h) + 0.07 * sc; if (top > ty + rv) { var bot = ty - rv; ty = (top + bot) / 2; rv = (top - bot) / 2; rh = Math.max(rh, rv); } }
       var dist = Math.max(close ? 0.9 : 4, fitDist(rh, rv));
       /* ほかの人物も遮る物として数える（頭の高さまで）。抱かれた嬰児・抱く人・撫でる相手は除く */
       S.figOcc = (S.set.occ || []).slice();
@@ -389,14 +412,21 @@
       var els = f.pose === 'lie' ? [1.2, 1.05, 1.35] : close ? [0.24, 0.36, 0.5, 0.66] : [0.42, 0.6],   /* 伏している人は上から見下ろす */ offs = mh ? [0, 0.18, -0.18, 0.36, -0.36] : [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.8, -0.8], best = null, i, j;   /* 二人を収めるときは横からの向きを大きく崩さない */
       // 座って話す一人の顔は目の高さに近づけ、眉の影で伏し目になるのを避ける。
       if (close && !mh && f.pose === 'sit' && !f.held) els.unshift(0.11);
-      /* 遠い順に試し、どれも遮られるなら少しずつ近づく（顔は大きくなる） */
-      [1, 0.8, 0.62].forEach(function (kd) {
+      /* 遠い順に試し、どれも遮られるなら少しずつ近づく（顔は大きくなる）。
+       * はじめは、絵の左右の端寄りへの視線も遮られない所（手前の柱が画面の大きな部分をふさがない所）を探し、無ければ人物だけを見る */
+      var wideOk = function (cx, cy, cz, az, dd) {
+        var hw = dd * tanF() * S.camera.aspect, rx = Math.cos(az), rz = -Math.sin(az), q;
+        for (q = 0; q < WIDE_OK.length; q++) { var w = WIDE_OK[q]; if (blocked(cx, cy, cz, h.x + rx * hw * w[0], ty + rv * w[1], h.z + rz * hw * w[0])) return false; }
+        return true;
+      };
+      [[1, 1], [0.8, 1], [1, 0], [0.8, 0], [0.62, 0]].forEach(function (pass) {
+        var kd = pass[0];
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
           var az = pref + offs[i], el = els[j], ce = Math.cos(el), dd = dist * kd * narrow;
           var cx = h.x + dd * Math.sin(az) * ce, cy = ty + dd * Math.sin(el), cz = h.z + dd * Math.cos(az) * ce;
           var sx = Math.cos(az) * 0.2 * sc, sz = -Math.sin(az) * 0.2 * sc;   /* 肩の幅ぶん左右も */
           if (!blocked(cx, cy, cz, h.x, h.y, h.z) && !blocked(cx, cy, cz, h.x, h.y - 0.3 * sc, h.z) && !blocked(cx, cy, cz, h.x, ty - 0.2 * sc, h.z) &&
-              !blocked(cx, cy, cz, h.x + sx, h.y - 0.25 * sc, h.z + sz) && !blocked(cx, cy, cz, h.x - sx, h.y - 0.25 * sc, h.z - sz)) { best = [az, el, dd]; break; }
+              !blocked(cx, cy, cz, h.x + sx, h.y - 0.25 * sc, h.z + sz) && !blocked(cx, cy, cz, h.x - sx, h.y - 0.25 * sc, h.z - sz) && (!pass[1] || wideOk(cx, cy, cz, az, dd))) { best = [az, el, dd]; break; }
         }
       });
       if (!best) best = [pref, 0.75, dist * narrow];
@@ -404,9 +434,27 @@
       S.goal.t.set(h.x, ty, h.z); S.goal.az = best[0]; S.goal.el = best[1]; S.goal.dist = best[2];
       var h0 = headOf(at, _v2); S.focusOff = new T.Vector3(h.x - h0.x, ty - h0.y, h.z - h0.z);   /* 頭から見た目標のずれ（二人を収めるときは二人のあいだ） */
     } else if (S.set.slots[at]) {
+      /* その立ち位置に人物がいれば、その人へ寄る（床だけを大写しにしない） */
+      var who = S.order.filter(function (k) { return S.figs[k][0].at === at && !S.figs[k][0].held; })[0];
+      if (who) { focus(who); return; }
       var s = S.set.slots[at]; S.focusAt = at;
       S.goal.t.set(s[0], (s[3] || 0) + 0.6 * fs, s[1]); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = fd * 1.5 * narrow;
     }
+  }
+  /* 冠・烏帽子・髪のいちばん上（世界の y） */
+  var _hb = T ? new T.Box3() : null;
+  function headTopOf(id, h) {
+    var f = S.figs[id][0], sc = f.root.scale.x || 1;
+    if (f.headG) { f.headG.updateMatrixWorld(true); _hb.setFromObject(f.headG); if (!_hb.isEmpty()) return K.clamp(_hb.max.y, h.y + 0.08 * sc, h.y + 0.55 * sc); }
+    return h.y + 0.16 * sc;
+  }
+  function frameIds(ids) {
+    var c = S.set.cam, cx = 0, cy = 0, cz = 0, r = 0, sc = 1, n = ids.length;
+    ids.forEach(function (k) { var p = headOf(k, _v2); cx += p.x / n; cy += p.y / n; cz += p.z / n; sc = S.figs[k][0].root.scale.x || 1; });
+    ids.forEach(function (k) { var p = headOf(k, _v2); r = Math.max(r, Math.sqrt((p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz))); });
+    S.focusAt = null; S.focusFig = null;
+    /* 頭の上に、矢印の弧と凡例のための余白を残す（目標を上げ、縦にも広めに） */
+    S.goal.t.set(cx, cy + 0.12 * sc, cz); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = Math.max(3, fitDist(r + 0.6 * sc, 1.15 * sc + r * 0.4));
   }
   function applyCam(dt) {
     var c = S.cam, g = S.goal, k = 1 - Math.exp(-dt * 3.2);
@@ -514,30 +562,51 @@
       S.arrowEls.push({ a: a, g: g, halo: halo, p: p, hd: hd, tx: tx, i: i });
       if (!seen[kind]) { seen[kind] = 1; var li = div('gj3-legend-item gj3-legend-' + kind, S.legend, 'span'); li.innerHTML = '<i></i>' + KEIGO[kind] + '語'; }
     });
-    if (S.arrowList.some(function (a) { return a.from === 'kataribe'; })) { var n = div('gj3-legend-item gj3-legend-note', S.legend, 'span'); n.textContent = '手前から＝語り手（作者）'; }
+    if (S.arrowList.some(function (a) { return a.from === 'kataribe'; })) { var n = div('gj3-legend-item gj3-legend-note', S.legend, 'span'); n.textContent = '左上から＝語り手（作者）'; }
+    /* 矢印の両端の人物が皆、画面に収まり、頭の上に弧を描く余白が残る構図へ */
+    var ids = []; S.arrowList.forEach(function (a) { [a.from, a.to].forEach(function (k) { if (k && S.figs[k] && ids.indexOf(k) < 0) ids.push(k); }); });
+    if (ids.length > 1 && S.set && !S.act) frameIds(ids);
   }
   function scr(v) { v.project(S.camera); return [(v.x + 1) / 2 * S.w, (1 - v.y) / 2 * S.h, v.z]; }
+  /* 矢印は人物の頭の上を通す（顔・髪・装束を横切らない）。両端は冠・髪のいちばん上の少し上、
+   * 弧はあいだにいる人の頭より高く、上の帯より下。語り手（作者）からの矢印は、左上から弧を描いて頭の上へ降りる */
+  function anchorOf(id, v) {
+    var l = S.figs[id]; if (!l) return null;
+    var h = headOf(id, v); if (!h) return null;
+    var f = l[0], sc = f.root.scale.x || 1; h.y = (f.held ? h.y + 0.1 * sc : headTopOf(f.held || id, h)) + 0.05 * sc;
+    var p = scr(h); p[1] -= 8; return p;
+  }
   function updateArrows() {
     if (!S.arrowEls || !S.arrowEls.length) return;
-    var bottom = S.h * (1 - S.panel) - 6, nOut = 0;
+    var yTop = (S.topF || 0) * S.h + 16, nOut = 0, per = {}, cnt = {};
+    if (S.legend && !S.legend.hidden && S.legend.offsetHeight) yTop = Math.max(yTop, S.legend.offsetTop + S.legend.offsetHeight + 10);
+    S.arrowEls.forEach(function (e) { cnt[e.a.to] = (cnt[e.a.to] || 0) + 1; });
+    var tops = S.order.map(function (k) { return S.figs[k][0].held ? null : anchorOf(k, new T.Vector3()); }).filter(function (p) { return p && p[2] <= 1; });
     S.arrowEls.forEach(function (e) {
-      var b = headOf(e.a.to, _v), a, A, B;
-      if (!b) { e.g.style.display = 'none'; return; }
-      B = scr(_v); B[1] -= 4;
-      a = e.a.from !== 'kataribe' && headOf(e.a.from, _v2);
-      if (a) A = scr(_v2);
-      else { A = [K.clamp(B[0] + (nOut % 2 ? 90 : -70) - nOut * 14, 24, S.w - 24), bottom]; nOut++; }
-      var dx = B[0] - A[0], dy = B[1] - A[1], L = Math.sqrt(dx * dx + dy * dy);
-      if (L < 12 || B[2] > 1) { e.g.style.display = 'none'; return; }
+      var B = anchorOf(e.a.to, _v), A, i;
+      if (!B || B[2] > 1) { e.g.style.display = 'none'; return; }
+      var k = per[e.a.to] = (per[e.a.to] || 0) + 1; B[0] += (k - 1 - (cnt[e.a.to] - 1) / 2) * 16;
+      var from = e.a.from !== 'kataribe' && anchorOf(e.a.from, _v2);
+      if (from && from[2] <= 1) A = from;
+      else { A = [K.clamp(B[0] - 150 - nOut * 40, 24, S.w - 24), yTop + 6]; if (Math.abs(A[0] - B[0]) < 60) A[0] = K.clamp(B[0] + 150, 24, S.w - 24); nOut++; from = null; }
+      var dx = B[0] - A[0], L = Math.sqrt(dx * dx + (B[1] - A[1]) * (B[1] - A[1]));
+      if (L < 12) { e.g.style.display = 'none'; return; }
       e.g.style.display = '';
-      var ux = dx / L, uy = dy / L, t0 = a ? 16 : 0, t1 = 18, bend = Math.min(70, L * 0.22) * (e.i % 2 ? -1 : 1);
-      var x0 = A[0] + ux * t0, y0 = A[1] + uy * t0, x1 = B[0] - ux * t1, y1 = B[1] - uy * t1, mx = (x0 + x1) / 2 - uy * bend, my = (y0 + y1) / 2 + ux * bend - (a ? Math.min(40, L * 0.15) : 0);
-      var d = 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
+      /* 弧の頂：両端の高い方よりさらに上。あいだに立つ人の頭の上も越える */
+      var lo = Math.min(A[0], B[0]), hi = Math.max(A[0], B[0]), peak = Math.min(A[1], B[1]) - Math.max(34, Math.abs(dx) * 0.22);
+      for (i = 0; i < tops.length; i++) if (tops[i][0] > lo + 10 && tops[i][0] < hi - 10) peak = Math.min(peak, tops[i][1] - 22);
+      peak = Math.max(yTop, peak);
+      var c1x, c1y, c2x, c2y;
+      if (from) { var ctl = Math.max(yTop - 24, Math.min(A[1], B[1]) - (Math.min(A[1], B[1]) - peak) / 0.75); c1x = A[0]; c1y = ctl; c2x = B[0]; c2y = ctl; }
+      else { c1x = A[0] + dx * 0.6; c1y = A[1]; c2x = B[0]; c2y = Math.min(A[1], B[1] - 30); }
+      var x0 = A[0], y0 = A[1] + (from ? -4 : 0), x1 = B[0], y1 = B[1] - 12;
+      var d = 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
       e.p.setAttribute('d', d); e.halo.setAttribute('d', d);
-      var hx = x1 - mx, hy = y1 - my, hl = Math.sqrt(hx * hx + hy * hy) || 1; hx /= hl; hy /= hl;
-      var s = 11, px = -hy, py = hx, tx = x1 + hx * s, ty = y1 + hy * s;
-      e.hd.setAttribute('d', 'M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (x1 + px * s * 0.62).toFixed(1) + ' ' + (y1 + py * s * 0.62).toFixed(1) + ' L' + (x1 - px * s * 0.62).toFixed(1) + ' ' + (y1 - py * s * 0.62).toFixed(1) + 'Z');
-      e.tx.setAttribute('x', ((x0 + 2 * mx + x1) / 4).toFixed(1)); e.tx.setAttribute('y', ((y0 + 2 * my + y1) / 4 - 7).toFixed(1));
+      var hx = x1 - c2x, hy = y1 - c2y, hl = Math.sqrt(hx * hx + hy * hy) || 1; hx /= hl; hy /= hl;
+      var s = 10, px = -hy, py = hx, tx = x1 + hx * s, ty = y1 + hy * s;
+      e.hd.setAttribute('d', 'M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (x1 + px * s * 0.6).toFixed(1) + ' ' + (y1 + py * s * 0.6).toFixed(1) + ' L' + (x1 - px * s * 0.6).toFixed(1) + ' ' + (y1 - py * s * 0.6).toFixed(1) + 'Z');
+      var mx = 0.125 * x0 + 0.375 * c1x + 0.375 * c2x + 0.125 * x1, my = 0.125 * y0 + 0.375 * c1y + 0.375 * c2y + 0.125 * y1;
+      e.tx.setAttribute('x', mx.toFixed(1)); e.tx.setAttribute('y', Math.max(yTop + 4, my - 8).toFixed(1));
     });
   }
 
@@ -573,8 +642,8 @@
     if (sp) { var fs = set.figScale || 1; S.ring.position.set(sp.root.position.x, sp.root.position.y + 0.03, sp.root.position.z); S.ring.scale.set(2.6 * fs, 1, 2.6 * fs); }
     S.ring.visible = rm.opacity > 0.01;
     /* 霞 */
-    var fogFar = S.mistOn ? 60 * Math.max(1, (set.figScale || 1)) + S.cam.dist : 240;
-    S.scene.fog.far += (fogFar - S.scene.fog.far) * (1 - Math.exp(-dt * 1.5)); S.scene.fog.near = S.mistOn ? S.cam.dist * 0.55 : 60;
+    var fogFar = S.mistOn ? 60 * Math.max(1, (set.figScale || 1)) + S.cam.dist : Math.max(240, S.cam.dist * 2.6);
+    S.scene.fog.far += (fogFar - S.scene.fog.far) * (1 - Math.exp(-dt * 1.5)); S.scene.fog.near = S.mistOn ? S.cam.dist * 0.55 : Math.max(60, S.cam.dist * 1.1); // 縦持ちの俯瞰（引きが遠い）で全体がかすまないように
     updateParticles(dt);
     S.renderer.render(S.scene, S.camera);
     updateArrows();
@@ -630,6 +699,7 @@
     if (!S.scene || S.act) return;
     n = n || 40;
     for (var i = 0; i < n; i++) { S.t += 0.05; for (var k in S.figs) S.figs[k].forEach(function (f) { f.update(0.05, S.t); }); }
+    if (S.focusFig && S.figs[S.focusFig] && S.focusOff) { var hh = headOf(S.focusFig, _v3); if (hh) S.goal.t.copy(hh).add(S.focusOff); }
     if (S.settleHook) S.settleHook(); else snapCam();
     draw(0.016);
   }
@@ -637,7 +707,7 @@
    * 主な人物の手前を遮る物の割合、画面の手前を大きくふさぐ物の割合 */
   function frameReport() {
     if (!S.scene || !S.set) return null;
-    var cam = S.camera, box = new T.Box3(), v = new T.Vector3(), rc = new T.Raycaster(), out = { figs: [] };
+    var cam = S.camera, box = new T.Box3(), v = new T.Vector3(), rc = new T.Raycaster(), out = { figs: [] }; rc.camera = cam;
     cam.updateMatrixWorld(true);
     var sr = S.safeRect ? S.safeRect() : { x0: 0, y0: 0, x1: S.w, y1: S.h * (1 - S.panel) };
     out.safe = sr; out.w = S.w; out.h = S.h;

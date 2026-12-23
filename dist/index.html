@@ -936,6 +936,8 @@ html.gj-big .gj-tool { font-size: 15px; }
 /* ---------- 上の帯は段の札より上（札が出ていてもメニュー・設定を押せる） ---------- */
 .gj-top { z-index: 6; }
 .gj-tool.gj-tog { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 719px) { .gj-tools .gj-tool.gj-tog.wide { display: none; } }
+@media (orientation: landscape) and (max-height: 520px) { .gj-tools .gj-tool.gj-tog.wide { display: none; } }
 .gj-tool.gj-tog[aria-pressed="false"] { color: rgba(255, 248, 230, .72); }
 .gj-tool.gj-tog[aria-pressed="false"] span { text-decoration: line-through; text-decoration-color: rgba(255, 248, 230, .45); }
 .gj-note { flex: none; font-style: normal; line-height: 1; }
@@ -1256,8 +1258,8 @@ html.gj-big .gj-tool { font-size: 15px; }
 /* 敬意の矢印 */
 .gj3-arrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .gj3-arrow-sonkei { --c: var(--gj3-sonkei); } .gj3-arrow-kenjo { --c: var(--gj3-kenjo); } .gj3-arrow-teinei { --c: var(--gj3-teinei); }
-.gj3-arrow-halo { fill: none; stroke: rgba(255,252,240,.9); stroke-width: 8; stroke-linecap: round; }
-.gj3-arrow-line { fill: none; stroke: var(--c); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 10 6; animation: gj3-flow 1s linear infinite; }
+.gj3-arrow-halo { fill: none; stroke: rgba(255,252,240,.85); stroke-width: 6; stroke-linecap: round; }
+.gj3-arrow-line { fill: none; stroke: var(--c); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 10 6; animation: gj3-flow 1s linear infinite; }
 .gj3-arrow-kenjo .gj3-arrow-line { stroke-dasharray: 2 7; }
 .gj3-arrow-teinei .gj3-arrow-line { stroke-dasharray: none; animation: none; }
 .gj3-arrow-head { fill: var(--c); stroke: rgba(255,252,240,.9); stroke-width: 1.5; stroke-linejoin: round; }
@@ -1314,6 +1316,25 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj3-map { top: calc(max(8px, env(safe-area-inset-top)) + 46px); }
 .gj3-note { top: calc(max(8px, env(safe-area-inset-top)) + 46px); }
 .gj3-hint { bottom: 62px; white-space: normal; text-align: center; }
+/* ---- 仕上げ（UI）：遊びの手がかり ---- */
+.gj3-kaimami-controls .gj3-hint { max-width: min(560px, calc(100% - 120px)); font-size: 14px; transition: background-color .25s, color .25s; }
+.gj3-hint.gj3-hint-on { background: #7d4f9e; color: #fff8ea; border-color: #f0c36a; }
+.gj3-chev { cursor: pointer; transition: background-color .2s, box-shadow .2s; }
+.gj3-chev:hover { background: rgba(93,58,122,.85); }
+.gj3-chev.gj3-show { background: rgba(176,125,26,.92); box-shadow: 0 0 0 3px rgba(255,236,170,.75), 0 0 18px rgba(240,195,106,.9); animation: gj3-nudge 1s ease-in-out infinite; }
+.gj3-chev.gj3-l.gj3-show { animation-name: gj3-nudge-l; }
+@keyframes gj3-nudge { 50% { transform: translate(4px, -50%); } }
+@keyframes gj3-nudge-l { 50% { transform: translate(-4px, -50%); } }
+.gj3-reticle { cursor: pointer; }
+.gj3-reticle.gj3-hit { filter: drop-shadow(0 0 10px rgba(240,195,106,.95)); }
+.gj3-reticle:not(.gj3-hit) svg { opacity: .85; }
+.gj3-reticle::after { content: ""; position: absolute; inset: 22%; border-radius: 50%; border: 1px dashed rgba(255,250,232,.5); pointer-events: none; }
+/* 歩く：自動で歩くボタンを目立たせ、地図の「あと何間」を大きく */
+.gj3-map-cap b { font-size: 1.3em; color: #b5432e; }
+.gj3-auto[data-a3="auto"]:not(.gj3-on) { box-shadow: 0 0 0 2px rgba(240,195,106,.8), 0 2px 8px rgba(40,24,10,.18); }
+@media (prefers-reduced-motion: reduce) { .gj3-chev.gj3-show { animation: none; } }
+/* 歩きながら読む文の札 */
+.gj-tag.flow { background: rgba(93,122,74,.14); color: #3d5a2e; border: 1px solid rgba(93,122,74,.4); }
 
 </style>
 </head>
@@ -6734,6 +6755,12 @@ html.gj-big .gj-tool { font-size: 15px; }
     if (HTEX[key]) return HTEX[key];
     var t = new T.TextureLoader().load(uri); t.encoding = T.sRGBEncoding; t.anisotropy = 4; t._gjShared = true;
     if (rep) t.wrapS = T.RepeatWrapping;
+    /* 画像を読み終えるまでの仮の 1 点。無いと Three.js は真っ黒で描き、遅い端末で顔が一瞬黒くなる */
+    if (doc && !t.image) {
+      var c = doc.createElement('canvas'), x; c.width = c.height = 1; x = c.getContext('2d');
+      if (x && !rep) { x.fillStyle = key === 'iris' ? '#2a1c14' : '#e8c8ae'; x.fillRect(0, 0, 1, 1); }
+      t.image = c; t.needsUpdate = true;
+    }
     return (HTEX[key] = t);
   }
   function headTex(role, q) { return dataTex(role + '|' + q, root.GJ3_HD_ASSETS.heads[role].tex[q]); }
@@ -7711,8 +7738,8 @@ html.gj-big .gj-tool { font-size: 15px; }
     M.surf(56, 6, function (u, v, o) {
       var a = u * 2 * PI, c = Math.cos(a), r = 0.0014*Math.sin(v*PI);
       o[0] = (0.068 + r) * Math.sin(a);
-      o[1] = 0.046 + 0.008*c + 0.012*v;
-      o[2] = (0.087 + r) * c - 0.004;
+      o[1] = 0.048 + 0.005*c + 0.021*v;
+      o[2] = (0.092 + r - 0.004*v) * c - 0.004;
     }, k, 4, 1, true, true);
     M.surf(24, 4, function (u, v, o) {          /* 巾子：後ろに立つ筒 */
       var th = u * PI * 2, rx = 0.03, rz = 0.026, y = 0.11 + v * 0.085;
@@ -8211,11 +8238,13 @@ html.gj-big .gj-tool { font-size: 15px; }
   /* 置き畳（平安の畳は敷きつめず、座る所にだけ置く）。heri: 'kourai' | 'ungen' */
   function tatami(g, x, z, ry, heri, w, d, y) {
     w = w || 1.9; d = d || 0.95; y = y || 0;
-    var t = K.grp(g, x, y, z, ry);
-    K.bx(t, w, 0.06, d, K.mat('#a39a62'), 0, 0.03, 0);
-    K.pl(t, w, d - 0.14, M().tatami, 0, 0.062, 0, w * 3, d * 6);
+    /* 畳は柱筋にそろえて置く（斜めに置くと浮いて傾いて見える）：向きを 90° 刻みに丸める */
+    ry = Math.round((ry || 0) / (PI / 2)) * (PI / 2);
+    var t = K.grp(g, x, y, z, ry), b = K.bx(t, w, 0.045, d, K.mat('#a39a62'), 0, 0.0225, 0);
+    b.castShadow = false;
+    K.pl(t, w, d - 0.14, M().tatami, 0, 0.046, 0, w * 3, d * 6);
     var hm = heri === 'ungen' ? M().ungen : M().kourai;
-    K.pl(t, w, 0.08, hm, 0, 0.063, d / 2 - 0.04, w * 2.2, 1); K.pl(t, w, 0.08, hm, 0, 0.063, -d / 2 + 0.04, w * 2.2, 1);
+    K.pl(t, w, 0.08, hm, 0, 0.047, d / 2 - 0.04, w * 2.2, 1); K.pl(t, w, 0.08, hm, 0, 0.047, -d / 2 + 0.04, w * 2.2, 1);
     return t;
   }
   /* 茵（しとね）：畳の上に置く、錦の縁の敷物 */
@@ -8507,7 +8536,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   function seiryoden(env) {
     var d = den(env, { back: ['fusuma', 'fusuma', 'misu', 'fusuma'] }), g = d.g, m = M();
     /* 昼の御座：繧繝縁の畳を二枚、その上に茵 */
-    tatami(g, 0.4, -2.9, 0, 'ungen', 1.9, 1.05); tatami(g, 0.4, -2.9, 0, 'ungen', 1.7, 0.95, 0.06); shitone(g, 0.4, -2.9, '#b5432e', 0.12); d.slots.kami[3] = 0.16;
+    tatami(g, 0.4, -2.9, 0, 'ungen', 1.9, 1.05); tatami(g, 0.4, -2.9, 0, 'ungen', 1.7, 0.95, 0.047); shitone(g, 0.4, -2.9, '#b5432e', 0.12); d.slots.kami[3] = 0.16;
     /* 御帳台（夜の御殿の手がかり）：黒塗りの柱に帷。天井は吹抜で省く */
     var cx = -2.6, cz = -3.2;
     K.bx(g, 2.0, 0.22, 1.7, m.kuro, cx, 0.11, cz); K.pl(g, 1.8, 1.5, m.tatami, cx, 0.225, cz, 5, 8);
@@ -8780,13 +8809,14 @@ html.gj-big .gj-tool { font-size: 15px; }
       lb.position.set(h.x, 4.6, h.z); g.add(lb);
     });
     /* 渡殿（殿舎をつなぐ廊）と、まわりの廊 */
-    function roka(x0, z0, x1, z1) {
+    /* open: 道のりの廊は屋根を載せない（人物が屋根の上に立って見えないように、吹き放ちの廊として見せる） */
+    function roka(x0, z0, x1, z1, open) {
       var dx = x1 - x0, dz = z1 - z0, L = Math.sqrt(dx * dx + dz * dz), ry = -Math.atan2(dz, dx), c = K.grp(g, (x0 + x1) / 2, 0, (z0 + z1) / 2, ry);
-      K.bx(c, L, 0.5, 1.5, m.slab, 0, 0.25, 0); K.bx(c, L, 0.12, 1.9, env.season === 'winter' ? K.mat('#e9edf0') : K.mat('#5a4636'), 0, 1.75, 0);
-      K.bx(c, L, 0.15, 0.21, m.wood, 0, 1.86, 0);
+      K.bx(c, L, 0.5, 1.5, m.slab, 0, 0.25, 0); if (!open) K.bx(c, L, 0.12, 1.9, env.season === 'winter' ? K.mat('#e9edf0') : K.mat('#5a4636'), 0, 1.75, 0);
+      if (!open) K.bx(c, L, 0.15, 0.21, m.wood, 0, 1.86, 0);
       var n = Math.max(1, Math.round(L / 1.6)); for (var k = 0; k <= n; k++) { K.bx(c, 0.1, 1.25, 0.1, m.hashira, -L / 2 + L * k / n, 1.1, 0.7); K.bx(c, 0.1, 1.25, 0.1, m.hashira, -L / 2 + L * k / n, 1.1, -0.7); }
     }
-    var R = PLAN.route; for (i = 1; i < R.length; i++) roka(R[i - 1][0], R[i - 1][1], R[i][0], R[i][1]);
+    var R = PLAN.route; for (i = 1; i < R.length; i++) roka(R[i - 1][0], R[i - 1][1], R[i][0], R[i][1], 1);
     roka(-5.5, -21.5, -8.5, -21.5); roka(5.5, -21.5, 8.5, -21.5); roka(15.5, -10, 20, -10); roka(-20, -6, -15.5, -6); roka(-12, -13.2, -12, -16.5); roka(0, -8.7, 0, -6); roka(0, 0, 0, 4);
     roka(-8.5, 8, -5.5, 8); roka(5.5, 8, 9, 8); roka(15, 8, 21, 8); roka(24, -17.5, 24, -13.5); roka(-24, -12.5, -24, -9.5); roka(-24, -21.5, -24, -18.5); roka(-18, 7, -15.5, 7);
     roka(-30, -29, 30, -29); roka(30, -29, 30, 14); roka(-30, -29, -30, 14);
@@ -8806,7 +8836,18 @@ html.gj-big .gj-tool { font-size: 15px; }
       kami: f(-6.6, 3, PI / 2), kamiL: f(-6.6, 7, PI / 2), kamiR: f(-5, 10, 0.5), naka: f(4, -14.8, 0), nakaL: f(-3, -14.8, 0.6), nakaR: f(8.6, -14.8, -0.6),
       shimo: f(17.6, -14.4, -0.4), shimoL: f(14.6, -14.8, 0.3), shimoR: f(19, -16.4, -PI / 2), sunoko: f(-6.4, -12.5, PI / 2), niwa: f(6, 1, 0), misu: f(-6.2, -7.2, PI / 2), to: f(-8.8, -0.8, 0)
     };
-    var d = { g: g, slots: slots, cam: { t: [1.5, 0, -8.5], az: -0.5, el: 0.9, rh: 31, rv: 21 }, figScale: 2.3, focusDist: 22, shadowR: 44, standing: 1, amb: { x: 0, z: -8, r: 30, y: 16 }, outdoor: 1 };
+    /* 道のりの廊のそばの立ち位置は、廊の床の上（中心線・高さ 0.5）へ寄せる */
+    Object.keys(slots).forEach(function (k) {
+      var sl = slots[k], j, best = 1.5, bx, bz;
+      for (j = 1; j < R.length; j++) {
+        var ax = R[j - 1][0], az = R[j - 1][1], ex = R[j][0] - ax, ez = R[j][1] - az, ll = ex * ex + ez * ez;
+        var t = Math.max(0, Math.min(1, ((sl[0] - ax) * ex + (sl[1] - az) * ez) / ll)), px = ax + ex * t, pz = az + ez * t;
+        var dd = Math.sqrt((sl[0] - px) * (sl[0] - px) + (sl[1] - pz) * (sl[1] - pz));
+        if (dd < best) { best = dd; bx = px; bz = pz; }
+      }
+      if (bx !== undefined) { sl[0] = bx; sl[1] = bz; sl[3] = 0.5; }
+    });
+    var d = { g: g, slots: slots, cam: { t: [1.5, 0, -8.5], az: -0.5, el: 0.9, rh: 31, rv: 21 }, figScale: 1.9, focusDist: 22, shadowR: 44, standing: 1, amb: { x: 0, z: -8, r: 30, y: 16 }, outdoor: 1 };
     return finish(d, env);
   }
 
@@ -8956,11 +8997,15 @@ html.gj-big .gj-tool { font-size: 15px; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   /* 画面をなぞって見回す。返り値の off() で外す。onDrag(dx, dy) は画面の幅に対する割合 */
-  function dragLook(S, onDrag) {
-    var cv = S.cv, id = null, lx = 0, ly = 0;
-    function down(e) { id = e.pointerId; lx = e.clientX; ly = e.clientY; try { cv.setPointerCapture(id); } catch (x) {} }
-    function move(e) { if (e.pointerId !== id) return; onDrag((e.clientX - lx) / Math.max(1, S.w), (e.clientY - ly) / Math.max(1, S.h)); lx = e.clientX; ly = e.clientY; e.preventDefault(); }
-    function up(e) { if (e.pointerId === id) id = null; }
+  function dragLook(S, onDrag, onTap) {
+    var cv = S.cv, id = null, lx = 0, ly = 0, sx = 0, sy = 0, st = 0, far = false;
+    function down(e) { id = e.pointerId; lx = sx = e.clientX; ly = sy = e.clientY; st = Date.now(); far = false; try { cv.setPointerCapture(id); } catch (x) {} }
+    function move(e) { if (e.pointerId !== id) return; if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 10) far = true; onDrag((e.clientX - lx) / Math.max(1, S.w), (e.clientY - ly) / Math.max(1, S.h)); lx = e.clientX; ly = e.clientY; e.preventDefault(); }
+    /* 動かさずに押して離したら「押した」（その場所を onTap へ。キャンバスの中の座標） */
+    function up(e) {
+      if (e.pointerId !== id) return; id = null;
+      if (onTap && !far && Date.now() - st < 900) { var r = cv.getBoundingClientRect(); onTap(e.clientX - r.left, e.clientY - r.top); }
+    }
     cv.style.touchAction = 'none';
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     return function () { cv.style.touchAction = ''; cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); };
@@ -8981,7 +9026,10 @@ html.gj-big .gj-tool { font-size: 15px; }
     var P = set.path, s0 = narrow ? P.len * 0.40 : 0, s1 = narrow ? P.len * 0.74 : P.len, span = s1 - s0;
     var s = s0, yaw = 0, pitch = 0, bob = 0, blockT = 0, hold = false, auto = false, busy = true, ended = false;
     var events = (cfg.events || []).slice().sort(function (a, b) { return a.at - b.at; }), ei = 0, doors = [];
-    var speed = span / (narrow ? 22 : 30), autoSpeed = span / (narrow ? 14 : 18);
+    /* 速さ：自動なら全行程を十数秒で歩く（本文を読む間は少しゆるめ、読み終える前に次の出来事へは進まない）。全体で 1 分を大きく下回る */
+    var speed = span / (narrow ? 11 : 15), autoSpeed = span / (narrow ? 10 : 14);
+    var readLeft = 0, standLeft = 0;   // いま出ている文を読む残り時間・立ち止まる残り時間（秒）
+    function readTime(x) { return clamp(String(x || '').replace(/[{}|【】「」]/g, '').length * 0.085, 2.2, 6); }
     var destination = narrow ? '奥の戸口まで' : '清涼殿まで';
     S.fovOver = S.w / S.h < 0.8 ? 62 : 50; ctx.resize();
 
@@ -9007,6 +9055,10 @@ html.gj-big .gj-tool { font-size: 15px; }
         mapAt = s;
         g2.clearRect(0, 0, mc.width, mc.height);
         g2.drawImage(background, 0, 0);
+        /* 歩いたところは濃い実線で（残りは点線のまま）。数字の「あと何間」と同じ s から描く */
+        g2.strokeStyle = '#b5432e'; g2.lineWidth = 3.5; g2.lineCap = 'round'; g2.beginPath();
+        for (var ss = s0, first = true; ss <= s + 0.01; ss += Math.max(0.5, span / 80)) { var pq = P.at(Math.min(ss, s)); if (first) { g2.moveTo(mx(pq.x / set.SC), mz(pq.z / set.SC)); first = false; } else g2.lineTo(mx(pq.x / set.SC), mz(pq.z / set.SC)); }
+        g2.stroke();
         var q = P.at(s); g2.fillStyle = '#b5432e'; g2.beginPath(); g2.arc(mx(q.x / set.SC), mz(q.z / set.SC), 6, 0, PI * 2); g2.fill();
         g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.stroke();
       }
@@ -9022,8 +9074,8 @@ html.gj-big .gj-tool { font-size: 15px; }
     au.setAttribute('aria-pressed', 'false');
     var hint = ctx.div('gj3-hint gj3-plate', ui);
     function hintText() {
-      hint.textContent = auto ? (busy ? '「次へ」で自動歩行を再開' : '本文が出るところで立ち止まります') :
-        '「進む」を押し続けて歩く。画面をなぞると見回せる';
+      hint.textContent = auto ? '自動で歩いています。本文は歩きながら読めます（「止まる」で立ち止まる）' :
+        '「進む」を押し続けて歩く（↑キー・W でも）。「自動で歩く」なら手を離して読めます';
     }
     hintText();
     var shade = ctx.div('gj3-shade', ui);
@@ -9058,30 +9110,32 @@ html.gj-big .gj-tool { font-size: 15px; }
       else if (k === 'whisper') { yaw = (ei % 2 ? 1 : -1) * 1.1; ctx.fx('dim'); }
       else if (doors.length) { clearDoors(); yaw = 0; }
     }
+    /* 出来事：文は「歩きながら」窓に流す（次へは要らない）。振り返った（block）ときだけ、読むあいだ立ち止まる */
+    var lookBackT = 0;
     function fire(ev) {
-      busy = true; setHold(false); go.disabled = true;
-      if (auto) { hint.style.opacity = 1; hintText(); }
       stage(ev);
       if (ev.fx && cb.meter) try { cb.meter(ev.fx); } catch (x) {}
-      ctx.say(cb, { w: ev.w, x: ev.x }).then(function () {
-        if (act.dead) return;
-        if (ev.kind === 'whisper' || ev.kind === 'dirt') { yaw = 0; pitch = 0; }
-        busy = false; go.disabled = false; hintText();
-      });
+      readLeft = readTime(ev.x);
+      if (ev.kind === 'block') standLeft = readLeft;
+      lookBackT = (ev.kind === 'whisper' || ev.kind === 'dirt') ? Math.min(readLeft, 2.4) : 0;
+      ctx.say(cb, { w: ev.w, x: ev.x, flow: true });
     }
     act.frame = function (dt, t, elapsed) {
+      var real = Math.min(elapsed === undefined ? dt : elapsed, 1);   // 描画が重い端末でも、歩く速さは実時間で
+      if (!busy) { readLeft = Math.max(0, readLeft - real); standLeft = Math.max(0, standLeft - real); }
+      if (lookBackT > 0 && !busy) { lookBackT -= real; if (lookBackT <= 0) { yaw = 0; pitch = 0; } }
       var nextEvent = events[ei], limit = nextEvent ? s0 + span * nextEvent.at : s1;
-      var moving = !busy && !ended && (hold || auto), doorStop = s1;
+      var moving = !busy && !ended && (hold || auto) && standLeft <= 0, doorStop = s1;
       doors.forEach(function (door) { if (door.at >= s) doorStop = Math.min(doorStop, door.at - 1.2); });
-      // 自動歩行だけ実時間で進め、描画が重い端末でも歩行だけが遅くならないようにする。
-      var walkDt = auto ? Math.min(elapsed, 1) : dt;
       if (doorStop <= s && doorStop < limit && !busy) {
-        blockT += Math.min(elapsed, 1);
-        if (blockT >= 1.25) { clearDoors(); blockT = 0; }
+        // 戸の前：読み終えるまで待つと、戸は何事もなかったように開く（進めなくならない）
+        blockT += real;
+        if (blockT >= Math.max(1.6, readLeft)) { clearDoors(); blockT = 0; }
       } else {
         blockT = 0;
         if (moving) {
-          s = Math.min(limit, doorStop, s + (auto ? autoSpeed : speed) * walkDt);
+          var v = (auto ? autoSpeed : speed) * (readLeft > 0 ? 0.6 : 1);
+          s = Math.min(limit, doorStop, s + v * real);
           bob += dt * 7;
         }
       }
@@ -9092,8 +9146,8 @@ html.gj-big .gj-tool { font-size: 15px; }
       S.cam.t.set(q.x, 1, q.z); S.cam.dist = 8;
       drawMap();
       if (busy || ended) return;
-      if (nextEvent && s >= limit) { ei++; fire(nextEvent); return; }
-      if (s >= s1 - 0.001 && ei >= events.length) {
+      if (nextEvent && s >= limit - 0.001 && readLeft <= 0) { ei++; fire(nextEvent); return; }
+      if (s >= s1 - 0.001 && ei >= events.length && readLeft <= 0) {
         ended = true; busy = true; go.disabled = au.disabled = true; hint.style.opacity = 0; clearDoors(); drawMap();
         ctx.say(cb, cfg.outro).then(function () { finish({ ok: true, kind: 'wataru' }); });
       }
@@ -9157,7 +9211,15 @@ html.gj-big .gj-tool { font-size: 15px; }
     cl.setAttribute('aria-label', '左を見る'); cr.setAttribute('aria-label', '右を見る');
     var au = button(ctx, 'gj3-auto gj3-plate', '手がかり', controls); au.setAttribute('data-a3', 'auto');
     hint.id = 'gj3-kaimami-hint';
-    hint.textContent = 'なぞるか〈 〉で見回す。輪が光ったら、輪を押すか、そのまま待つ。';
+    var HINT = {
+      look: '人の顔を輪の中に入れ、輪が金色に満ちるまでそのまま。見回すには画面をなぞるか〈 〉、人を押すとその人へ向きます',
+      hold: 'とらえました。輪が満ちるまで、そのまま……（輪を押してもよい）',
+      lost: '光っている〈 〉の方に、まだ人がいます。「手がかり」を押すと、その人へ向きます',
+      miss: 'そこには人がいません。人の顔のあたりを押すか、〈 〉で見回しましょう'
+    }, hintNow = '';
+    function setHint(k) { if (hintNow === k) return; hintNow = k; hint.textContent = HINT[k]; hint.classList.toggle('gj3-hint-on', k === 'hold'); }
+    setHint('look');
+    var idle = 0, missT = 0;
     function upNote() { note.innerHTML = 'あと <b>' + (targets.length - nFound) + '</b>'; }
     upNote();
     function nearest() { var best = null, bd = 1e9; targets.forEach(function (t) { if (!avail(t)) return; var p = S.figs[t.id][0].root.position, d = Math.abs(p.x - x); if (d < bd) { bd = d; best = t; } }); return best; }
@@ -9165,13 +9227,26 @@ html.gj-big .gj-tool { font-size: 15px; }
       if (busy || done) return;
       tx = clamp(tx + dx, -4.2, 5.6);
       tp = clamp(tp + dy, -0.3, 0.4);
-      autoT = null;
+      autoT = null; idle = 0;
+    }
+    /* 画面の人を押したら、その人の顔が輪の真ん中に来るよう向く（あとは輪が満ちるのを待つだけ） */
+    function tapAt(px, py) {
+      if (busy || done) return;
+      var best = null, bd = Math.max(56, Math.min(S.w, S.h) * 0.14);
+      targets.forEach(function (t) {
+        if (!avail(t)) return;
+        var p = ctx.headOf(t.id, v); if (!p) return; var q = ctx.scr(p);
+        if (q[2] > 1) return;
+        var d = Math.sqrt(Math.pow(q[0] - px, 2) + Math.pow(q[1] - (py + S.h * 0.04), 2));   // 顔から胸のあたりまでを当たりにする
+        if (d < bd) { bd = d; best = t; }
+      });
+      if (best) { autoT = best; idle = 0; } else { missT = 2.4; setHint('miss'); }
     }
     cl.addEventListener('click', function () { look(-1.1, 0); });
     cr.addEventListener('click', function () { look(1.1, 0); });
     ret.addEventListener('click', function () { if (cur && !busy && !done) discover(cur); });
     au.addEventListener('click', function () { if (!busy && !done) autoT = nearest(); });
-    var offDrag = dragLook(S, function (dx, dy) { look(-dx * 7.5, -dy * 0.8); });
+    var offDrag = dragLook(S, function (dx, dy) { look(-dx * 7.5, -dy * 0.8); }, tapAt);
     var offKeys = keys({
       ArrowLeft: function (d) { if (d) look(-1.1, 0); }, ArrowRight: function (d) { if (d) look(1.1, 0); },
       ArrowUp: function (d) { if (d) look(0, 0.08); }, ArrowDown: function (d) { if (d) look(0, -0.08); }
@@ -9194,7 +9269,7 @@ html.gj-big .gj-tool { font-size: 15px; }
           if (act.dead) return;
           if (nFound >= targets.length) { done = true; return ctx.say(cb, cfg.outro).then(function () { finish({ ok: true, kind: 'kaimami', found: nFound }); }); }
           if (runner && runT < 0 && targets.every(function (q) { return q.id === 'murasaki' || found[q.id]; })) { runT = 0; runner.root.visible = true; runner.setPose('run'); }
-          busy = false; controls.hidden = false;
+          busy = false; controls.hidden = false; idle = 0; setHint('look');
         });
     }
     act.frame = function (dt) {
@@ -9217,6 +9292,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       cam.updateMatrixWorld();
       S.cam.t.set(x, 1, 0); S.cam.dist = 7;
       if (busy || done) return;
+      if (missT > 0) missT -= dt;
       /* 輪の中にとらえているか */
       var cx = S.w / 2, cy = S.h * (1 - S.panel) / 2, r = ret.offsetWidth * 0.62, hit = null, hd = 1e9;
       targets.forEach(function (t) {
@@ -9233,15 +9309,21 @@ html.gj-big .gj-tool { font-size: 15px; }
         ring.setAttribute('stroke-dashoffset', 289);
       }
       if (hit) {
+        idle = 0;
         var progress = Math.min(1, (now - dwellSince) / 900);
         ring.setAttribute('stroke-dashoffset', 289 * (1 - progress));
-        if (progress === 1) discover(hit);
-      }
+        setHint('hold');
+        if (progress === 1) { cl.classList.remove('gj3-show'); cr.classList.remove('gj3-show'); discover(hit); return; }
+      } else idle += dt;
+      /* しばらく誰も輪に入らなければ、人のいる側の〈 〉を光らせる */
+      var nb = idle > 4 ? nearest() : null, px = nb ? S.figs[nb.id][0].root.position.x : x;
+      cl.classList.toggle('gj3-show', !!nb && px < x - 0.3); cr.classList.toggle('gj3-show', !!nb && px > x + 0.3);
+      if (!hit && missT <= 0) setHint(nb ? 'lost' : 'look');
     };
     ctx.say(cb, cfg.intro).then(function () {
       if (act.dead) return;
       if (!targets.length) return finish({ ok: true, kind: 'kaimami', found: 0 });
-      busy = false; controls.hidden = false;
+      busy = false; controls.hidden = false; idle = 0; setHint('look');
     });
   };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -9390,12 +9472,24 @@ html.gj-big .gj-tool { font-size: 15px; }
     S.renderer.setSize(S.w, S.h, false);
     S.camera.aspect = S.w / S.h;
     S.camera.fov = S.fovOver || (S.w / S.h < 0.8 ? 38 : 30);
-    /* 絵の中心を、文字の窓より上に残る領域の真ん中へ */
-    S.camera.setViewOffset(S.w, S.h, 0, S.h * S.panel / 2, S.w, S.h);
-    S.camera.updateProjectionMatrix();
+    measureTop();
+    /* 絵の中心を、上の帯と文字の窓のあいだに残る領域の真ん中へ */
+    viewOffset();
     S.svg.setAttribute('viewBox', '0 0 ' + S.w + ' ' + S.h);
+    if (S.legend) S.legend.style.top = Math.round((S.topF || 0) * S.h + 6) + 'px';
     if (S.set) { fitWide(); K.fitLabels(S.set.g, S.camera, S.h); labelDensity(); }
     if (S.act && S.act.resize) S.act.resize();
+  }
+  /* 上の帯（.gj-top）の高さを測る。人物の冠・頭が帯の下に隠れないよう、その分も除いて構図を決める（遊びの間は除かない） */
+  function measureTop() {
+    S.topF = 0;
+    var tb = doc.querySelector && doc.querySelector('.gj-top');
+    if (tb && tb.offsetHeight && S.wrap) { var d = tb.getBoundingClientRect().bottom - S.wrap.getBoundingClientRect().top; if (d > 0 && d < S.h * 0.2) S.topF = (d + 6) / S.h; }
+  }
+  function viewOffset() {
+    var tf = S.act ? 0 : (S.topF || 0);
+    S.camera.setViewOffset(S.w, S.h, 0, S.h * (S.panel - tf) / 2, S.w, S.h);
+    S.camera.updateProjectionMatrix();
   }
   function setQuality(q) {
     q = q === 'low' || q === 'lite' ? q : 'high'; if (q === S.q) return; S.q = q;
@@ -9452,6 +9546,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     makeParticles();
     (node.cast || []).forEach(function (c) { addFig(typeof c === 'string' ? { id: c } : c); });
     applyTouches();
+    if (!S.act) { var tf = S.topF; measureTop(); if (tf !== S.topF) resize(); }
     fitWide(true);
     /* 人物の用意より先に話し手が指定されていたら、用意ができたところで寄る */
     if (S.wantSpeaker && S.figs[S.wantSpeaker] && !S.speaker) speak(S.wantSpeaker);
@@ -9585,7 +9680,7 @@ html.gj-big .gj-tool { font-size: 15px; }
 
   /* ---------- カメラ ---------- */
   function tanF() { return Math.tan(S.camera.fov * PI / 360); }
-  function fitDist(rh, rv) { var t = tanF(); return Math.max(rv / (t * (1 - S.panel)), rh / (t * S.camera.aspect)) * 1.04; }
+  function fitDist(rh, rv) { var t = tanF(); return Math.max(rv / (t * Math.max(0.3, 1 - S.panel - (S.act ? 0 : S.topF || 0))), rh / (t * S.camera.aspect)) * 1.04; }
   function fitWide(instant) {
     if (!S.set || (S.focusAt && !instant)) return;
     var c = S.set.cam; S.focusAt = null;
@@ -9604,6 +9699,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     }
     return false;
   }
+  var WIDE_OK = [[-0.88, 0], [-0.6, 0], [-0.32, 0], [0.32, 0], [0.6, 0], [0.88, 0], [-0.45, 0.7], [0.45, 0.7]];   /* 絵の左右に引く視線（画面の幅・見せる高さの割合） */
   function focus(at, face) {
     if (!S.set || S.act) return;
     var c = S.set.cam, fs = S.set.figScale || 1, fd = S.set.focusDist || 5.2;
@@ -9617,10 +9713,17 @@ html.gj-big .gj-tool { font-size: 15px; }
       /* 顔が見える側へ回り込む。後ろ向きの人は斜め後ろ姿のまま（絵巻の後ろ姿） */
       var pref = c.az + K.clamp(Math.abs(d) < 1.9 ? d * 0.75 : -Math.sign(d) * (PI - Math.abs(d)) * 0.4, -1.0, 1.0);
       if (face) pref = ry + K.clamp(-d * 0.25, -0.5, 0.5);   /* 話し手：顔の正面側（少し斜め）から */
-      var close = fs < 1.6 || !!face;   /* 遠景の舞台（後宮・北山）は全身の寄り。話し手へは胸から上 */
+      var grp = S.figs[at].length > 1, close = (fs < 1.6 || !!face) && !grp;   /* 遠景の舞台（後宮・北山）は全身の寄り。話し手へは胸から上。何人かの組（上達部など）は皆を収める */
+      if (grp) pref = ry + K.clamp(-d * 0.25, -0.5, 0.5);
       /* 寄り：顔が読める胸から上（スマホでも顔が小さくならないよう、以前より詰める） */
       var rv = close ? 0.31 * sc : 1.4 * sc, rh = rv * 1.15;
       var ty = h.y - (close ? 0.1 : 0.5) * sc;
+      if (grp) {   /* 組の全員の頭のまん中を中心に、左右の広がりぶん引く */
+        var gx = 0, gz = 0, gy = 0, gr = 0; S.figs[at].forEach(function (o) { var p = o.headWorld(new T.Vector3()); gx += p.x; gy += p.y; gz += p.z; });
+        var gn = S.figs[at].length; gx /= gn; gy /= gn; gz /= gn;
+        S.figs[at].forEach(function (o) { var p = o.headWorld(new T.Vector3()); gr = Math.max(gr, Math.sqrt((p.x - gx) * (p.x - gx) + (p.z - gz) * (p.z - gz))); });
+        h = _v.set(gx, gy, gz); rh = Math.max(rh, gr + 0.5 * sc); rv = 0.75 * sc; ty = gy - 0.35 * sc;
+      }
       /* 嬰児を抱く人・抱かれた嬰児：胸の嬰児まで収める */
       if (close && (f.pose === 'hold' || f.held)) { rv = 0.4 * sc; ty = h.y - (f.held ? 0.06 : 0.17) * sc; rh = rv * 1.15; }
       /* 撫でる・撫でられる二人（体が重なるほどそばの二人も）：二人の頭のあいだを中心に、二人とも収まる大きさ。二人を結ぶ線を、二人の顔の向きの平均の側（前）から見る */
@@ -9632,6 +9735,8 @@ html.gj-big .gj-tool { font-size: 15px; }
         rh = Math.max(rh, sep / 2 + 0.3 * sc); rv = Math.max(rv, Math.abs(mh.y - h.y) / 2 + 0.34 * sc);
         h = _v.set((h.x + mh.x) / 2, Math.max(h.y, mh.y), (h.z + mh.z) / 2); ty = (Math.min(headOf(at, _v2).y, mh.y) + h.y) / 2 - 0.16 * sc;
       }
+      /* 冠・烏帽子・髪のいちばん上まで、少し余白を残して収める（下の端はそのまま） */
+      if (f.pose !== 'lie') { var top = headTopOf(at, h) + 0.07 * sc; if (top > ty + rv) { var bot = ty - rv; ty = (top + bot) / 2; rv = (top - bot) / 2; rh = Math.max(rh, rv); } }
       var dist = Math.max(close ? 0.9 : 4, fitDist(rh, rv));
       /* ほかの人物も遮る物として数える（頭の高さまで）。抱かれた嬰児・抱く人・撫でる相手は除く */
       S.figOcc = (S.set.occ || []).slice();
@@ -9639,14 +9744,21 @@ html.gj-big .gj-tool { font-size: 15px; }
       var els = f.pose === 'lie' ? [1.2, 1.05, 1.35] : close ? [0.24, 0.36, 0.5, 0.66] : [0.42, 0.6],   /* 伏している人は上から見下ろす */ offs = mh ? [0, 0.18, -0.18, 0.36, -0.36] : [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.8, -0.8], best = null, i, j;   /* 二人を収めるときは横からの向きを大きく崩さない */
       // 座って話す一人の顔は目の高さに近づけ、眉の影で伏し目になるのを避ける。
       if (close && !mh && f.pose === 'sit' && !f.held) els.unshift(0.11);
-      /* 遠い順に試し、どれも遮られるなら少しずつ近づく（顔は大きくなる） */
-      [1, 0.8, 0.62].forEach(function (kd) {
+      /* 遠い順に試し、どれも遮られるなら少しずつ近づく（顔は大きくなる）。
+       * はじめは、絵の左右の端寄りへの視線も遮られない所（手前の柱が画面の大きな部分をふさがない所）を探し、無ければ人物だけを見る */
+      var wideOk = function (cx, cy, cz, az, dd) {
+        var hw = dd * tanF() * S.camera.aspect, rx = Math.cos(az), rz = -Math.sin(az), q;
+        for (q = 0; q < WIDE_OK.length; q++) { var w = WIDE_OK[q]; if (blocked(cx, cy, cz, h.x + rx * hw * w[0], ty + rv * w[1], h.z + rz * hw * w[0])) return false; }
+        return true;
+      };
+      [[1, 1], [0.8, 1], [1, 0], [0.8, 0], [0.62, 0]].forEach(function (pass) {
+        var kd = pass[0];
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
           var az = pref + offs[i], el = els[j], ce = Math.cos(el), dd = dist * kd * narrow;
           var cx = h.x + dd * Math.sin(az) * ce, cy = ty + dd * Math.sin(el), cz = h.z + dd * Math.cos(az) * ce;
           var sx = Math.cos(az) * 0.2 * sc, sz = -Math.sin(az) * 0.2 * sc;   /* 肩の幅ぶん左右も */
           if (!blocked(cx, cy, cz, h.x, h.y, h.z) && !blocked(cx, cy, cz, h.x, h.y - 0.3 * sc, h.z) && !blocked(cx, cy, cz, h.x, ty - 0.2 * sc, h.z) &&
-              !blocked(cx, cy, cz, h.x + sx, h.y - 0.25 * sc, h.z + sz) && !blocked(cx, cy, cz, h.x - sx, h.y - 0.25 * sc, h.z - sz)) { best = [az, el, dd]; break; }
+              !blocked(cx, cy, cz, h.x + sx, h.y - 0.25 * sc, h.z + sz) && !blocked(cx, cy, cz, h.x - sx, h.y - 0.25 * sc, h.z - sz) && (!pass[1] || wideOk(cx, cy, cz, az, dd))) { best = [az, el, dd]; break; }
         }
       });
       if (!best) best = [pref, 0.75, dist * narrow];
@@ -9654,9 +9766,27 @@ html.gj-big .gj-tool { font-size: 15px; }
       S.goal.t.set(h.x, ty, h.z); S.goal.az = best[0]; S.goal.el = best[1]; S.goal.dist = best[2];
       var h0 = headOf(at, _v2); S.focusOff = new T.Vector3(h.x - h0.x, ty - h0.y, h.z - h0.z);   /* 頭から見た目標のずれ（二人を収めるときは二人のあいだ） */
     } else if (S.set.slots[at]) {
+      /* その立ち位置に人物がいれば、その人へ寄る（床だけを大写しにしない） */
+      var who = S.order.filter(function (k) { return S.figs[k][0].at === at && !S.figs[k][0].held; })[0];
+      if (who) { focus(who); return; }
       var s = S.set.slots[at]; S.focusAt = at;
       S.goal.t.set(s[0], (s[3] || 0) + 0.6 * fs, s[1]); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = fd * 1.5 * narrow;
     }
+  }
+  /* 冠・烏帽子・髪のいちばん上（世界の y） */
+  var _hb = T ? new T.Box3() : null;
+  function headTopOf(id, h) {
+    var f = S.figs[id][0], sc = f.root.scale.x || 1;
+    if (f.headG) { f.headG.updateMatrixWorld(true); _hb.setFromObject(f.headG); if (!_hb.isEmpty()) return K.clamp(_hb.max.y, h.y + 0.08 * sc, h.y + 0.55 * sc); }
+    return h.y + 0.16 * sc;
+  }
+  function frameIds(ids) {
+    var c = S.set.cam, cx = 0, cy = 0, cz = 0, r = 0, sc = 1, n = ids.length;
+    ids.forEach(function (k) { var p = headOf(k, _v2); cx += p.x / n; cy += p.y / n; cz += p.z / n; sc = S.figs[k][0].root.scale.x || 1; });
+    ids.forEach(function (k) { var p = headOf(k, _v2); r = Math.max(r, Math.sqrt((p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz))); });
+    S.focusAt = null; S.focusFig = null;
+    /* 頭の上に、矢印の弧と凡例のための余白を残す（目標を上げ、縦にも広めに） */
+    S.goal.t.set(cx, cy + 0.12 * sc, cz); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = Math.max(3, fitDist(r + 0.6 * sc, 1.15 * sc + r * 0.4));
   }
   function applyCam(dt) {
     var c = S.cam, g = S.goal, k = 1 - Math.exp(-dt * 3.2);
@@ -9764,30 +9894,51 @@ html.gj-big .gj-tool { font-size: 15px; }
       S.arrowEls.push({ a: a, g: g, halo: halo, p: p, hd: hd, tx: tx, i: i });
       if (!seen[kind]) { seen[kind] = 1; var li = div('gj3-legend-item gj3-legend-' + kind, S.legend, 'span'); li.innerHTML = '<i></i>' + KEIGO[kind] + '語'; }
     });
-    if (S.arrowList.some(function (a) { return a.from === 'kataribe'; })) { var n = div('gj3-legend-item gj3-legend-note', S.legend, 'span'); n.textContent = '手前から＝語り手（作者）'; }
+    if (S.arrowList.some(function (a) { return a.from === 'kataribe'; })) { var n = div('gj3-legend-item gj3-legend-note', S.legend, 'span'); n.textContent = '左上から＝語り手（作者）'; }
+    /* 矢印の両端の人物が皆、画面に収まり、頭の上に弧を描く余白が残る構図へ */
+    var ids = []; S.arrowList.forEach(function (a) { [a.from, a.to].forEach(function (k) { if (k && S.figs[k] && ids.indexOf(k) < 0) ids.push(k); }); });
+    if (ids.length > 1 && S.set && !S.act) frameIds(ids);
   }
   function scr(v) { v.project(S.camera); return [(v.x + 1) / 2 * S.w, (1 - v.y) / 2 * S.h, v.z]; }
+  /* 矢印は人物の頭の上を通す（顔・髪・装束を横切らない）。両端は冠・髪のいちばん上の少し上、
+   * 弧はあいだにいる人の頭より高く、上の帯より下。語り手（作者）からの矢印は、左上から弧を描いて頭の上へ降りる */
+  function anchorOf(id, v) {
+    var l = S.figs[id]; if (!l) return null;
+    var h = headOf(id, v); if (!h) return null;
+    var f = l[0], sc = f.root.scale.x || 1; h.y = (f.held ? h.y + 0.1 * sc : headTopOf(f.held || id, h)) + 0.05 * sc;
+    var p = scr(h); p[1] -= 8; return p;
+  }
   function updateArrows() {
     if (!S.arrowEls || !S.arrowEls.length) return;
-    var bottom = S.h * (1 - S.panel) - 6, nOut = 0;
+    var yTop = (S.topF || 0) * S.h + 16, nOut = 0, per = {}, cnt = {};
+    if (S.legend && !S.legend.hidden && S.legend.offsetHeight) yTop = Math.max(yTop, S.legend.offsetTop + S.legend.offsetHeight + 10);
+    S.arrowEls.forEach(function (e) { cnt[e.a.to] = (cnt[e.a.to] || 0) + 1; });
+    var tops = S.order.map(function (k) { return S.figs[k][0].held ? null : anchorOf(k, new T.Vector3()); }).filter(function (p) { return p && p[2] <= 1; });
     S.arrowEls.forEach(function (e) {
-      var b = headOf(e.a.to, _v), a, A, B;
-      if (!b) { e.g.style.display = 'none'; return; }
-      B = scr(_v); B[1] -= 4;
-      a = e.a.from !== 'kataribe' && headOf(e.a.from, _v2);
-      if (a) A = scr(_v2);
-      else { A = [K.clamp(B[0] + (nOut % 2 ? 90 : -70) - nOut * 14, 24, S.w - 24), bottom]; nOut++; }
-      var dx = B[0] - A[0], dy = B[1] - A[1], L = Math.sqrt(dx * dx + dy * dy);
-      if (L < 12 || B[2] > 1) { e.g.style.display = 'none'; return; }
+      var B = anchorOf(e.a.to, _v), A, i;
+      if (!B || B[2] > 1) { e.g.style.display = 'none'; return; }
+      var k = per[e.a.to] = (per[e.a.to] || 0) + 1; B[0] += (k - 1 - (cnt[e.a.to] - 1) / 2) * 16;
+      var from = e.a.from !== 'kataribe' && anchorOf(e.a.from, _v2);
+      if (from && from[2] <= 1) A = from;
+      else { A = [K.clamp(B[0] - 150 - nOut * 40, 24, S.w - 24), yTop + 6]; if (Math.abs(A[0] - B[0]) < 60) A[0] = K.clamp(B[0] + 150, 24, S.w - 24); nOut++; from = null; }
+      var dx = B[0] - A[0], L = Math.sqrt(dx * dx + (B[1] - A[1]) * (B[1] - A[1]));
+      if (L < 12) { e.g.style.display = 'none'; return; }
       e.g.style.display = '';
-      var ux = dx / L, uy = dy / L, t0 = a ? 16 : 0, t1 = 18, bend = Math.min(70, L * 0.22) * (e.i % 2 ? -1 : 1);
-      var x0 = A[0] + ux * t0, y0 = A[1] + uy * t0, x1 = B[0] - ux * t1, y1 = B[1] - uy * t1, mx = (x0 + x1) / 2 - uy * bend, my = (y0 + y1) / 2 + ux * bend - (a ? Math.min(40, L * 0.15) : 0);
-      var d = 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
+      /* 弧の頂：両端の高い方よりさらに上。あいだに立つ人の頭の上も越える */
+      var lo = Math.min(A[0], B[0]), hi = Math.max(A[0], B[0]), peak = Math.min(A[1], B[1]) - Math.max(34, Math.abs(dx) * 0.22);
+      for (i = 0; i < tops.length; i++) if (tops[i][0] > lo + 10 && tops[i][0] < hi - 10) peak = Math.min(peak, tops[i][1] - 22);
+      peak = Math.max(yTop, peak);
+      var c1x, c1y, c2x, c2y;
+      if (from) { var ctl = Math.max(yTop - 24, Math.min(A[1], B[1]) - (Math.min(A[1], B[1]) - peak) / 0.75); c1x = A[0]; c1y = ctl; c2x = B[0]; c2y = ctl; }
+      else { c1x = A[0] + dx * 0.6; c1y = A[1]; c2x = B[0]; c2y = Math.min(A[1], B[1] - 30); }
+      var x0 = A[0], y0 = A[1] + (from ? -4 : 0), x1 = B[0], y1 = B[1] - 12;
+      var d = 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
       e.p.setAttribute('d', d); e.halo.setAttribute('d', d);
-      var hx = x1 - mx, hy = y1 - my, hl = Math.sqrt(hx * hx + hy * hy) || 1; hx /= hl; hy /= hl;
-      var s = 11, px = -hy, py = hx, tx = x1 + hx * s, ty = y1 + hy * s;
-      e.hd.setAttribute('d', 'M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (x1 + px * s * 0.62).toFixed(1) + ' ' + (y1 + py * s * 0.62).toFixed(1) + ' L' + (x1 - px * s * 0.62).toFixed(1) + ' ' + (y1 - py * s * 0.62).toFixed(1) + 'Z');
-      e.tx.setAttribute('x', ((x0 + 2 * mx + x1) / 4).toFixed(1)); e.tx.setAttribute('y', ((y0 + 2 * my + y1) / 4 - 7).toFixed(1));
+      var hx = x1 - c2x, hy = y1 - c2y, hl = Math.sqrt(hx * hx + hy * hy) || 1; hx /= hl; hy /= hl;
+      var s = 10, px = -hy, py = hx, tx = x1 + hx * s, ty = y1 + hy * s;
+      e.hd.setAttribute('d', 'M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (x1 + px * s * 0.6).toFixed(1) + ' ' + (y1 + py * s * 0.6).toFixed(1) + ' L' + (x1 - px * s * 0.6).toFixed(1) + ' ' + (y1 - py * s * 0.6).toFixed(1) + 'Z');
+      var mx = 0.125 * x0 + 0.375 * c1x + 0.375 * c2x + 0.125 * x1, my = 0.125 * y0 + 0.375 * c1y + 0.375 * c2y + 0.125 * y1;
+      e.tx.setAttribute('x', mx.toFixed(1)); e.tx.setAttribute('y', Math.max(yTop + 4, my - 8).toFixed(1));
     });
   }
 
@@ -9823,8 +9974,8 @@ html.gj-big .gj-tool { font-size: 15px; }
     if (sp) { var fs = set.figScale || 1; S.ring.position.set(sp.root.position.x, sp.root.position.y + 0.03, sp.root.position.z); S.ring.scale.set(2.6 * fs, 1, 2.6 * fs); }
     S.ring.visible = rm.opacity > 0.01;
     /* 霞 */
-    var fogFar = S.mistOn ? 60 * Math.max(1, (set.figScale || 1)) + S.cam.dist : 240;
-    S.scene.fog.far += (fogFar - S.scene.fog.far) * (1 - Math.exp(-dt * 1.5)); S.scene.fog.near = S.mistOn ? S.cam.dist * 0.55 : 60;
+    var fogFar = S.mistOn ? 60 * Math.max(1, (set.figScale || 1)) + S.cam.dist : Math.max(240, S.cam.dist * 2.6);
+    S.scene.fog.far += (fogFar - S.scene.fog.far) * (1 - Math.exp(-dt * 1.5)); S.scene.fog.near = S.mistOn ? S.cam.dist * 0.55 : Math.max(60, S.cam.dist * 1.1); // 縦持ちの俯瞰（引きが遠い）で全体がかすまないように
     updateParticles(dt);
     S.renderer.render(S.scene, S.camera);
     updateArrows();
@@ -9880,6 +10031,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     if (!S.scene || S.act) return;
     n = n || 40;
     for (var i = 0; i < n; i++) { S.t += 0.05; for (var k in S.figs) S.figs[k].forEach(function (f) { f.update(0.05, S.t); }); }
+    if (S.focusFig && S.figs[S.focusFig] && S.focusOff) { var hh = headOf(S.focusFig, _v3); if (hh) S.goal.t.copy(hh).add(S.focusOff); }
     if (S.settleHook) S.settleHook(); else snapCam();
     draw(0.016);
   }
@@ -9887,7 +10039,7 @@ html.gj-big .gj-tool { font-size: 15px; }
    * 主な人物の手前を遮る物の割合、画面の手前を大きくふさぐ物の割合 */
   function frameReport() {
     if (!S.scene || !S.set) return null;
-    var cam = S.camera, box = new T.Box3(), v = new T.Vector3(), rc = new T.Raycaster(), out = { figs: [] };
+    var cam = S.camera, box = new T.Box3(), v = new T.Vector3(), rc = new T.Raycaster(), out = { figs: [] }; rc.camera = cam;
     cam.updateMatrixWorld(true);
     var sr = S.safeRect ? S.safeRect() : { x0: 0, y0: 0, x1: S.w, y1: S.h * (1 - S.panel) };
     out.safe = sr; out.w = S.w; out.h = S.h;
@@ -10702,7 +10854,8 @@ html.gj-big .gj-tool { font-size: 15px; }
   var LAYERS = [['yaku', '現代語訳', '訳'], ['chu', '語注', '語注'], ['hinshi', '品詞分解', '品詞'], ['keigo', '敬語', '敬語']];
   // 品詞の色分け（判定の順が大事：「補助動詞」「助動詞」は「動詞」より先に見る）
   var POS = [['jodoshi', /助動詞/, '助動詞'], ['joshi', /助詞/, '助詞'], ['doshi', /動詞/, '動詞'], ['keiyo', /形容/, '形容詞・形容動詞'], ['meishi', /名詞/, '名詞・代名詞'], ['fuku', /副詞|連体詞|接続詞|感動詞/, '副詞など']];
-  function posOf(h) { for (var i = 0; i < POS.length; i++) if (POS[i][1].test(h || '')) return POS[i][0]; return 'other'; }
+  // 「補助動詞」は字面に「助動詞」を含むので、まず動詞として見る
+  function posOf(h) { if (/補助動詞/.test(h || '')) return 'doshi'; for (var i = 0; i < POS.length; i++) if (POS[i][1].test(h || '')) return POS[i][0]; return 'other'; }
 
   var St = {
     layers: { yaku: true, chu: false, hinshi: false, keigo: false },   // 重ねている層
@@ -10993,7 +11146,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   'use strict';
   var G = root.GENJI = root.GENJI || {};
   var el = {}, handler = function () {}, typing = null, modalStack = [], timers = {}, lastFocus = null;
-  var ASK = { read: '読み解け', subject: '主語は誰か', keigo: '敬意の方向', kokoro: '心情を読む', judge: '決断', waka: '和歌' };
+  var ASK = { read: '読解', subject: '主語', keigo: '敬意の方向', kokoro: '心情', judge: '決断', waka: '和歌' };
   var BUBBLE = { hush: 'ささやき', anger: '怒り', think: '心の内', waka: '和歌', cry: '涙' };
   var NUM = '一二三四五六七八九';
   // 文字送り：一字ずつの間（ミリ秒）と、約物のあとの「間」
@@ -11422,7 +11575,9 @@ html.gj-big .gj-tool { font-size: 15px; }
     var cls = 'gj-say' + (gen ? ' gen' : '') + (narr ? ' narr' : ' line') + (m.b ? ' b-' + m.b : '');
     var tags = (gen ? '<span class="gj-tag gen" title="原文そのままの引用">原文</span>' : '') + (m.b && BUBBLE[m.b] ? '<span class="gj-tag bub b-' + m.b + '">' + BUBBLE[m.b] + '</span>' : '') + (m.label ? '<span class="gj-tag note">' + esc(m.label) + '</span>' : '');
     var wk = m.b === 'waka' ? wakaSplit(m.x) : null;
-    setBody({ who: speakerHTML(m.w, m.pov, tags), body: '<div class="' + cls + '" data-tap="1"><div class="gj-text" lang="ja"></div></div>', act: nav('next') }, 'gj-p-say' + (narr ? ' gj-p-narr' : ''));
+    // flow：遊びの最中に流れる文（歩きながら読む）。「次へ」は出さず、押さなくても遊びは続く
+    if (m.flow) tags += '<span class="gj-tag flow">歩きながら</span>';
+    setBody({ who: speakerHTML(m.w, m.pov, tags), body: '<div class="' + cls + '"' + (m.flow ? '' : ' data-tap="1"') + '><div class="gj-text" lang="ja"></div></div>', act: m.flow ? '' : nav('next') }, 'gj-p-say' + (narr ? ' gj-p-narr' : '') + (m.flow ? ' gj-p-flow' : ''));
     var node = el.body.querySelector('.gj-text');
     if (wk) {
       var U = G.Study.unitsHTML;
@@ -11504,7 +11659,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     wrong.forEach(function (i) { var b = el.float.querySelector('.gj-opt[data-i="' + i + '"]'); if (b) { b.disabled = true; b.classList.add('ng', 'tried'); } });
     var slot = el.body.querySelector('.gj-fb-slot');
     // 窓は小さいので、読み直しの知らせは一行に。着眼点はその下に出す
-    if (slot) slot.innerHTML = '<div class="gj-fb retry" role="status"><div class="gj-fb-h"><i class="gj-fb-i" aria-hidden="true">↺</i><b>もう一度、本文に戻ろう</b><span class="gj-fb-pick">' + (n.stem ? '【しるし】の語を読み直し、' : '') + (n.hint ? '着眼点を手がかりに、' : '') + '残りから選び直そう</span></div></div>';
+    if (slot) slot.innerHTML = '<div class="gj-fb retry" role="status"><div class="gj-fb-h"><i class="gj-fb-i" aria-hidden="true">↺</i><b>もう一度、本文に戻ろう</b><span class="gj-fb-pick">' + (n.stem ? '問う原文の、印のついた語を読み直し、' : '') + (n.hint ? '着眼点を手がかりに、' : '') + '残りから選び直そう</span></div></div>';
     sfx('retry');
     showHint();
     var first = el.float.querySelector('.gj-opt:not([disabled])');
@@ -11704,7 +11859,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     return '<dl class="gj-howto">' +
       R('進める', '文字の窓をタップ、または「次へ」。Enter・スペースキーでも進みます。文字が出ている途中で押すと、まず全文が出ます。') +
       R('原文と創作', '<span class="gj-tag gen">原文</span> の札がついた紫の文は、源氏物語の原文そのままの引用です。墨色の地の文・台詞は、場面をつかむための創作です。') +
-      R('問い', '解釈・主語・敬意の方向・心情・決断・和歌の 6 種類。授業モードでは、一度目に読み違えると答えは出さず、着眼点（ヒント）を見て選び直せます。読解率は一度目の答えで数えます。') +
+      R('問い', '「読解」「主語」「敬意の方向」「心情」「決断」「和歌」の 6 種類（問いの左上の札に出ます）。授業モードでは、一度目に読み違えると答えは出さず、着眼点（ヒント）を見て選び直せます。読解率は一度目の答えで数えます。') +
       R('敬意の方向', '<span class="gj-legend inline"><span class="k-sonkei"><i></i>尊敬</span><span class="k-kenjo"><i></i>謙譲</span><span class="k-teinei"><i></i>丁寧</span></span> 答えたあと、舞台の人物の間に矢印が出ます。') +
       R('帳面', '上の「原文帳」に読んだ原文が綴じられます。現代語訳・語注・品詞分解・敬語の層を重ねて読めます。「履歴」で、これまでの文と自分の答えを読み返せます。') +
       R('舞台を見る', '「文字を隠す」（H キー）で、文字の窓を隠して舞台だけを眺められます。') +
@@ -12357,6 +12512,12 @@ html.gj-big .gj-tool { font-size: 15px; }
       pov: chapterNow().pov,
       say: function (m) {
         if (!m || !m.x || my !== epoch) return Promise.resolve();
+        if (m.flow) {   // 遊びを止めない文：窓に出して記録し、すぐに戻る（「次へ」は要らない）
+          if (m.w) meet(m.w);
+          logLine(povId(m.w), m.x, m.src === 'gen');
+          UI.say({ w: m.w, pov: cb.pov, x: m.x, src: m.src, instant: meta.settings.instant, flow: true });
+          return Promise.resolve();
+        }
         return new Promise(function (res) {
           mode = 'actsay';
           if (m.w) meet(m.w);
