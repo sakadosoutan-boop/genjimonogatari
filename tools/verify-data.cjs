@@ -47,7 +47,11 @@ function verify(G, only) {
       ['title', 'text', 'yaku'].forEach((k) => { if (!g[k]) E(`原文 ${g.id}: ${k} がありません`); });
       (g.keigo || []).forEach((k) => {
         if (!S.keigoKinds.includes(k.kind)) E(`原文 ${g.id}: 敬語の kind が不正（${k.kind}）`);
-        [k.from, k.to].forEach((p) => { if (p && !isChar(p)) E(`原文 ${g.id}: 敬語の人物 ${p} がありません`); });
+        [k.from, k.to].forEach((p) => { if (!p || !isChar(p)) E(`原文 ${g.id}: 敬語「${k.w}」の from / to の人物 ${p} がありません`); });
+        /* 語に添えた「（前の語）」「（前後を含む形）」は場所を決める手がかり。どの形でも本文の中に見つかること */
+        const kw = G.plain(k.w || ''), ma = /^（([^（）]+)）(.+)$/.exec(kw), mb = /^(.+)（([^（）]+)）$/.exec(kw);
+        const seek = ma ? ma[1] + ma[2] : mb && mb[2].includes(mb[1]) ? mb[2] : kw;
+        if (!kw || !G.plain(g.text).replace(/[\s　]/g, '').includes(seek.replace(/[\s　]/g, ''))) E(`原文 ${g.id}: 敬語「${k.w}」が本文に見つかりません（印がつかない）`);
       });
       (g.hinshi || []).forEach((t) => { if (!t.s || !t.h) E(`原文 ${g.id}: hinshi は {s,h} で書く`); });
       if (g.hinshi && g.hinshi.length) {
@@ -63,6 +67,7 @@ function verify(G, only) {
     const nodeIds = {}, all = [];
     (ch.acts || []).forEach((act) => {
       if (!act.id || !act.title) E('act に id / title がありません');
+      if (act.meters !== undefined && act.meters !== false) E(`act ${act.id}: meters は false だけ（省くと出す）`);
       if (!(act.nodes || []).length) E(`act ${act.id}: nodes が空`);
       if (!act.nodes[0] || act.nodes[0].t !== 'scene') E(`act ${act.id}: 最初のノードは scene にする`);
       (act.nodes || []).forEach((n, i) => {

@@ -47,6 +47,7 @@ GENJI.registerChapter({
   pov: 'koui', povNote: 'あなたは桐壺の更衣',          // 視点人物
   intro: '表紙に出す二〜三行の紹介',
   meters: [ { id: 'oboe', name: '御おぼえ', desc: '…', init: 2, min: 0, max: 10, tone: 'good'|'bad'|'life' } ],
+  // act に meters: false と書くと、その段ではメーターを出さない（視点人物の死後など）
   acts: [ { id: 'k1', title: '第一段　いづれの御時にか', scope: '教科書'|null, minutes: 10, nodes: [ …ノード… ] } ],
   genbun: [ …原文の段… ],
   endings: { 'k-true': { title: '…', kind: 'true'|'ibun', x: '結末の文章' } },
@@ -100,6 +101,10 @@ GENJI.registerChapter({
   keigo: [ { w: 'たまふ', kind: 'sonkei', from: 'kataribe', to: 'mikado', note: '…' } ],
   bunpo: ['b-tamafu'] }
 ```
+
+- `keigo` の `w` は本文の中で印をつける語。同じ語が何度も出るときは、場所がわかるように前後の語を添える：`（さぶらひ）たまひ`（前の語）、`たまひ（のぞきたまひ）`（前後を含む形）。添えた語には印をつけない。検証は、`w` が本文に見つかることを確かめる。
+- `from` / `to` は必ず人物 id。舞台に出ない人（故大納言・典侍・仏・「人々」など）は、`chars.js` の `look` のない項目を使う。
+- 物語の中の並びは「原文の引用（`src: 'gen'`）→ 問い → `gen`（訳・語注・品詞）」。訳を見る前に、原文から答えられるようにする。
 
 ### 図鑑 `GENJI.registerBunpo([{ id, cat, title, yomi?, x, rei?: [{g, y}], }])`
 

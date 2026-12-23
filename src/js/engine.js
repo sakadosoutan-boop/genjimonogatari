@@ -99,6 +99,8 @@
     var ch = chapterNow();
     return (ch.meters || []).map(function (m) { return { id: m.id, name: m.name, desc: m.desc, tone: m.tone, min: m.min || 0, max: typeof m.max === 'number' ? m.max : 10, val: st.meters[m.id] }; });
   }
+  /** 画面に出すメーター。段に meters: false とあれば出さない（視点人物の死後など、増減のない段）。 */
+  function meterView() { var e = entry(st.node); return e && e.act.meters === false ? [] : meterList(); }
   /** 選択肢やノードの効果（メーターの増減・フラグ）を当てる。reason は「なぜ動いたか」の一言（画面の小さな札に出す）。 */
   function apply(o, reason) {
     if (!o) return;
@@ -112,7 +114,7 @@
       if (d) moved.push({ id: k, name: def.name, tone: def.tone, delta: d });
     });
     if (moved.length) {
-      UI.meters(meterList(), classroom());
+      UI.meters(meterView(), classroom());
       moved.forEach(function (x) { UI.bumpMeter(x.id, x.delta); });
       if (UI.meterNote) UI.meterNote(moved, reason ? clip(reason, 22) : '');
     }
@@ -239,9 +241,11 @@
     if (t === 'gen' && !G.Study.findGen(ch, n.g)) return brokenStory(key + ' の原文 ' + n.g + ' がありません');
 
     cleared.forEach(function (id) { cm.cleared[id] = 1; });
-    if (st.act !== act && !st.log.some(function (l) { return l[3] === 'act' && l[1] === e.act.title; })) logLine('', e.act.title, 0, 'act');
+    var turned = st.act !== act;
+    if (turned && !st.log.some(function (l) { return l[3] === 'act' && l[1] === e.act.title; })) logLine('', e.act.title, 0, 'act');
     st.act = act;
     st.node = key; cur = n;
+    if (turned) UI.meters(meterView(), classroom());
     if (!resuming) st.phase = null;
     UI.top({ ch: ch.title, act: e.act.title });
     if (t === 'end') return finish(n.e);
@@ -563,7 +567,7 @@
     st = state; cur = null; lastScene = null; screenNow = null;
     meta.last = st.ch;
     UI.hideScreen(); UI.closeModal();
-    UI.meters(meterList(), classroom());
+    UI.meters(meterView(), classroom());
     bgm('read');
     if (!G.stage) mountStage();
     var ix = index(st.ch), at = ix.keys.indexOf(st.node), sc = null, my = epoch;
@@ -603,7 +607,7 @@
     saveMeta();
     if (UI.modalId() === 'settings') UI.modalBody(UI.settingsHTML(meta.settings, { can3d: can3d(), now: stageName() }));
     else if (screenNow === 'title') showTitle();
-    if (st) UI.meters(meterList(), classroom());
+    if (st) UI.meters(meterView(), classroom());
   }
   function setMode(on) {
     meta.settings.classroom = !!on;

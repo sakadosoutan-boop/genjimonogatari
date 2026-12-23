@@ -10,6 +10,14 @@
     you:       { name: 'あなた', full: 'あなた', seal: '我' },
     kataribe:  { name: '語り手', full: '語り手（物語を語る女房）', seal: '語' },
 
+    /* 舞台には出ない人（look なし）。敬語の「誰から誰へ」で名を示すためだけに使う */
+    dainagon:  { name: '故大納言', yomi: 'こだいなごん', full: '故大納言（更衣の亡き父）', seal: '父' },
+    naishinosuke: { name: '典侍', yomi: 'ないしのすけ', full: '典侍（帝に仕える女官）', seal: '典' },
+    hitobito:  { name: '人々', yomi: 'ひとびと', full: '名の出ない人々', seal: '人' },
+    hotoke:    { name: '仏', yomi: 'ほとけ', full: '仏（持仏）', seal: '仏' },
+    kohimegimi:{ name: '故姫君', yomi: 'こひめぎみ', full: '故姫君（尼君の娘・少女の亡き母）', seal: '姫' },
+    hyobukyo:  { name: '兵部卿宮', yomi: 'ひょうぶきょうのみや', full: '兵部卿宮（少女の父・藤壺の兄）', seal: '兵' },
+
     /* 桐壺 */
     koui:      { name: '桐壺の更衣', yomi: 'きりつぼのこうい', full: '桐壺の更衣（光源氏の母）', seal: '桐',
                  look: { kind: 'juni', colors: ['#c9a9d6', '#e7d6ee', '#f6f0f8', '#8fae7e'], note: '藤・薄色の襲。はかなげに' } },

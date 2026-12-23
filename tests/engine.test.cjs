@@ -450,3 +450,72 @@ test('並べ替え：▲▼で一つずつ動き、押したボタンにフォ�
   assert.equal((await result).ok, true);
   w.close();
 });
+
+test('原文帳の敬語の層：どの敬語も本文に印がつき、誰から誰へが名前で出る', () => {
+  const w = boot(), G = w.GENJI, S = G.Study.state.layers, was = Object.assign({}, S);
+  Object.assign(S, { yaku: false, chu: false, hinshi: false, keigo: true });
+  let n = 0;
+  ['kiritsubo', 'wakamurasaki'].forEach((id) => {
+    const ch = G.chapters[id];
+    ch.genbun.filter((g) => (g.keigo || []).length).forEach((g) => {
+      const box = w.document.createElement('div'); box.innerHTML = G.Study.genHTML(ch, g);
+      box.querySelectorAll('.gj-gen-text rt').forEach((r) => r.remove());
+      g.keigo.forEach((k, i) => {
+        const at = [...box.querySelectorAll('.gj-gen-text .q-' + i)];
+        const word = k.w.replace(/（[^）]*）/g, '');
+        assert.equal(at.map((e) => e.textContent).join(''), word, id + ' ' + g.id + ' ' + k.w);
+        n++;
+      });
+      box.querySelectorAll('.gj-gen-keigo .gj-plate-n').forEach((p) => assert.ok(p.textContent.trim(), id + ' ' + g.id + ' 名前のない矢印'));
+    });
+  });
+  assert.ok(n > 130, '確かめた敬語 ' + n);
+  Object.assign(S, was);
+});
+
+test('若紫も桐壺も、訳（原文の段）を見せる前に、その原文を問う', () => {
+  const w = boot(), G = w.GENJI;
+  const norm = (s) => G.plain(s || '').replace(/[「」『』、。\s　]/g, '');
+  ['kiritsubo', 'wakamurasaki'].forEach((id) => {
+    const ch = G.chapters[id], text = {}, seen = [], late = [];
+    ch.genbun.forEach((g) => { text[g.id] = norm(g.text); });
+    ch.acts.forEach((a) => a.nodes.forEach((n, i) => {
+      if (n.t === 'gen') seen.push(n.g);
+      if (n.t !== 'ask' || n.k === 'judge' || !n.stem) return;
+      const parts = n.stem.split('…').map(norm).filter((p) => p.length > 3);
+      if (seen.some((g) => parts.some((p) => text[g].includes(p)))) late.push(a.id + '#' + i);
+    }));
+    assert.deepEqual(late, [], id + ': 訳のあとに問うている');
+  });
+});
+
+test('meters: false の段では、メーターを出さない', () => {
+  const w = boot(), E = w.GENJI.Engine, d = w.document;
+  E.start('kiritsubo', 'k5');
+  assert.ok(d.querySelectorAll('.gj-meter').length > 0, '更衣が生きている段では出る');
+  E.start('kiritsubo', 'k6');
+  assert.equal(d.querySelectorAll('.gj-meter').length, 0, '終の段では出さない');
+});
+
+test('桐壺の「心地」は、どの選び方でも第四段までは残り、第五段の別れの前に尽きる', () => {
+  const G = boot().GENJI, ch = G.chapters.kiritsubo, def = ch.meters.find((m) => m.id === 'kokochi');
+  const run = (pick) => {
+    let v = def.init; const at = {};
+    const add = (fx) => { if (fx && typeof fx.kokochi === 'number') v = Math.max(def.min, Math.min(def.max, v + fx.kokochi)); };
+    ch.acts.forEach((a) => {
+      a.nodes.forEach((n) => {
+        if (n.id === 'k5-saigo') at.saigo = v;
+        if (n.t === 'set') add(n.fx);
+        if (n.t === 'ask') add({ kokochi: pick(n.o.map((o) => (o.fx && o.fx.kokochi) || 0)) });
+        if (n.t === 'game') ((n.cfg && n.cfg.events) || []).forEach((e) => add(e.fx));
+      });
+      at[a.id] = v;
+    });
+    return at;
+  };
+  [Math.min, Math.max].forEach((f) => {
+    const at = run((xs) => f(...xs));
+    assert.ok(at.k4 > 0, '第四段の終わりに ' + at.k4);
+    assert.equal(at.saigo, 0);
+  });
+});

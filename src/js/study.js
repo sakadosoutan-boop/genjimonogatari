@@ -62,6 +62,19 @@
     return [map[at], map[at + w.length - 1] + 1];
   }
 
+  /** 敬語の語を探す。「（さぶらひ）たまひ」「たまひ（のぞきたまひ）」のように添えた前後の語は、場所を決めるためだけに使う。
+   *  → 印をつける [始, 終) か null */
+  function keigoRange(us, w, from) {
+    var m = /^（([^（）]+)）(.+)$/.exec(w = G.plain(w)), n = /^(.+)（([^（）]+)）$/.exec(w), word = m ? m[2] : n ? n[1] : w, r = null;
+    if (m) r = findRange(us, m[1] + m[2], from);
+    else if (n && n[2].indexOf(n[1]) >= 0) r = findRange(us, n[2], from);
+    if (!r) return findRange(us, word, from);
+    // 添えた語の中での位置：前に添えた形は終わり、あとに添えた形は最後に出るところ
+    var at = null, x = findRange(us, word, r[0]);
+    while (x && x[1] <= r[1]) { at = x; x = findRange(us, word, x[0] + 1); }
+    return at;
+  }
+
   /* ---------- 名札・敬意の矢印（UI からも使う） ---------- */
   function charOf(id) { return (G.chars && G.chars[id]) || { name: id || '', seal: String(id || '?').charAt(0) }; }
   function sealHTML(id) {
@@ -87,7 +100,7 @@
     if (L.keigo) {
       var cur = {};
       (g.keigo || []).forEach(function (k, n) {
-        var r = findRange(us, k.w, cur[k.w] || 0);
+        var r = keigoRange(us, k.w, cur[k.w] || 0);
         if (r) { cur[k.w] = r[1]; add(r, 'gj-u-k k-' + k.kind + ' q-' + n); }
       });
     }
@@ -287,7 +300,7 @@
   }
 
   G.Study = {
-    state: St, units: units, unitHTML: unitHTML, unitsHTML: unitsHTML, findRange: findRange,
+    state: St, units: units, unitHTML: unitHTML, unitsHTML: unitsHTML, findRange: findRange, keigoRange: keigoRange,
     sealHTML: sealHTML, plate: plate, arrowHTML: arrowHTML, keigoName: KEIGO,
     genHTML: genHTML, layersHTML: layersHTML, findGen: findGen, openBook: openBook, openZukan: openZukan, openChars: openChars, castOf: castOf, handle: handle
   };
