@@ -199,6 +199,11 @@
     // 男性は眉間の隆起を抑え、鼻先を少し引く。若い顔は下顎を短く。
     if (role !== 'female') for (i = 0; i < n * 3; i += 3) {
       var ax = Math.abs(pos[i]), yy = pos[i + 1], zz = pos[i + 2];
+      // 冠に隠れる額の上部だけを内側に収め、俯いた時の突き抜けを防ぐ。
+      if (look.person === 'mikado' || look.person === 'kandachime') {
+        var tuck = smooth(0.049, 0.068, yy) * smooth(0.032, 0.07, zz);
+        pos[i + 2] -= 0.012 * tuck;
+      }
       var socket = Math.exp(-Math.pow((ax - Math.abs(A.anchors.eyes[0].center[0])) / 0.022, 2) - Math.pow((yy - eyeY) / 0.019, 2)) * smooth(0.036, 0.061, zz);
       var rise = face ? face.slant * (ax - eyeX) : 0;
       pos[i + 1] += socket * (rise + (yy - eyeY) * (face ? face.aperture - 1 : role === 'young' ? 0.42 : 0.21));

@@ -6032,7 +6032,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   }
   function face(p,high) {
     var lastY, row;
-    return surface(high?144:72,high?152:69,function(u,v){
+    var mesh=surface(high?144:72,high?152:69,function(u,v){
       var a=(u-.5)*2*PI; a-=.59*Math.sin(a);
       var y=p.chin+(117-p.chin)*v;
       if(y!==lastY) {row=section(p,y);lastY=y;}
@@ -6044,6 +6044,17 @@ html.gj-big .gj-tool { font-size: 15px; }
       y+=chinBlend*((p.baby?1.2:2.3)*gauss((z-21)/23,0)-2*gauss((z+20)/19,0));
       return [x,y,z,c<0 ? (x<0?.02:.98) : .5+x/180,(y+90)/220];
     });
+    // 笑みを解くときは口角と頬を一緒に下げる。UV は変えず、発話も重ねる。
+    var pos=mesh.attributes.position, neutral=pos.clone();
+    for(var i=0;i<pos.count;i++){
+      var x=Math.abs(pos.getX(i)*1000), y=pos.getY(i)*1000;
+      if(pos.getZ(i)<.02)continue;
+      var corner=gauss((x-p.lip)/8,(y-p.my)/6), cheek=gauss((x-32)/16,(y+11)/15);
+      neutral.setY(i,pos.getY(i)-.001*((1-p.f[10])*corner+1.35*cheek));
+      neutral.setZ(i,pos.getZ(i)-.0009*cheek);
+    }
+    mesh.morphAttributes.position=[neutral];
+    return mesh;
   }
   function neck(p) {
     return surface(40,16,function(u,v){
@@ -6352,7 +6363,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     if(!data) data=cache[key]={ base:paint(p), eyes:expressions(p), lips:lips(p), neck:neck(p) };
     if(!data[q]) data[q]={skin:face(p,high),hair:p.monk?null:coiffure(p,high),locks:p.monk?null:locks(p,high)};
     var group=new T.Group(), jaw={value:0}, blink={value:0};
-    var mat=new T.MeshStandardMaterial({map:data.base,roughness:.77,side:T.DoubleSide});
+    var mat=new T.MeshStandardMaterial({map:data.base,morphTargets:true,roughness:.77,side:T.DoubleSide});
     mat.onBeforeCompile=function(sh){
       sh.uniforms.eyePaint={value:data.eyes};sh.uniforms.lipPaint={value:data.lips};
       sh.uniforms.blink=blink;sh.uniforms.jaw=jaw;
@@ -6386,7 +6397,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       add(data[q].hair,data.hairMat);
       add(data[q].locks,p.infant?cache.down:cache.locks);
     }
-    return {g:group,skin:skin,mats:[mat],jaw:jaw,blink:blink,lids:[]};
+    return {g:group,skin:skin,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
   }
   G.buildPortrait=build;
 })(typeof window!=='undefined'?window:globalThis);
@@ -6594,6 +6605,11 @@ html.gj-big .gj-tool { font-size: 15px; }
     // 男性は眉間の隆起を抑え、鼻先を少し引く。若い顔は下顎を短く。
     if (role !== 'female') for (i = 0; i < n * 3; i += 3) {
       var ax = Math.abs(pos[i]), yy = pos[i + 1], zz = pos[i + 2];
+      // 冠に隠れる額の上部だけを内側に収め、俯いた時の突き抜けを防ぐ。
+      if (look.person === 'mikado' || look.person === 'kandachime') {
+        var tuck = smooth(0.049, 0.068, yy) * smooth(0.032, 0.07, zz);
+        pos[i + 2] -= 0.012 * tuck;
+      }
       var socket = Math.exp(-Math.pow((ax - Math.abs(A.anchors.eyes[0].center[0])) / 0.022, 2) - Math.pow((yy - eyeY) / 0.019, 2)) * smooth(0.036, 0.061, zz);
       var rise = face ? face.slant * (ax - eyeX) : 0;
       pos[i + 1] += socket * (rise + (yy - eyeY) * (face ? face.aperture - 1 : role === 'young' ? 0.42 : 0.21));

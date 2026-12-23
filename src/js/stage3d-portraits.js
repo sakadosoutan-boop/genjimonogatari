@@ -148,7 +148,7 @@
   }
   function face(p,high) {
     var lastY, row;
-    return surface(high?144:72,high?152:69,function(u,v){
+    var mesh=surface(high?144:72,high?152:69,function(u,v){
       var a=(u-.5)*2*PI; a-=.59*Math.sin(a);
       var y=p.chin+(117-p.chin)*v;
       if(y!==lastY) {row=section(p,y);lastY=y;}
@@ -160,6 +160,17 @@
       y+=chinBlend*((p.baby?1.2:2.3)*gauss((z-21)/23,0)-2*gauss((z+20)/19,0));
       return [x,y,z,c<0 ? (x<0?.02:.98) : .5+x/180,(y+90)/220];
     });
+    // 笑みを解くときは口角と頬を一緒に下げる。UV は変えず、発話も重ねる。
+    var pos=mesh.attributes.position, neutral=pos.clone();
+    for(var i=0;i<pos.count;i++){
+      var x=Math.abs(pos.getX(i)*1000), y=pos.getY(i)*1000;
+      if(pos.getZ(i)<.02)continue;
+      var corner=gauss((x-p.lip)/8,(y-p.my)/6), cheek=gauss((x-32)/16,(y+11)/15);
+      neutral.setY(i,pos.getY(i)-.001*((1-p.f[10])*corner+1.35*cheek));
+      neutral.setZ(i,pos.getZ(i)-.0009*cheek);
+    }
+    mesh.morphAttributes.position=[neutral];
+    return mesh;
   }
   function neck(p) {
     return surface(40,16,function(u,v){
@@ -468,7 +479,7 @@
     if(!data) data=cache[key]={ base:paint(p), eyes:expressions(p), lips:lips(p), neck:neck(p) };
     if(!data[q]) data[q]={skin:face(p,high),hair:p.monk?null:coiffure(p,high),locks:p.monk?null:locks(p,high)};
     var group=new T.Group(), jaw={value:0}, blink={value:0};
-    var mat=new T.MeshStandardMaterial({map:data.base,roughness:.77,side:T.DoubleSide});
+    var mat=new T.MeshStandardMaterial({map:data.base,morphTargets:true,roughness:.77,side:T.DoubleSide});
     mat.onBeforeCompile=function(sh){
       sh.uniforms.eyePaint={value:data.eyes};sh.uniforms.lipPaint={value:data.lips};
       sh.uniforms.blink=blink;sh.uniforms.jaw=jaw;
@@ -502,7 +513,7 @@
       add(data[q].hair,data.hairMat);
       add(data[q].locks,p.infant?cache.down:cache.locks);
     }
-    return {g:group,skin:skin,mats:[mat],jaw:jaw,blink:blink,lids:[]};
+    return {g:group,skin:skin,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
   }
   G.buildPortrait=build;
 })(typeof window!=='undefined'?window:globalThis);

@@ -4,7 +4,7 @@
 //   - 8 つの舞台 × 光で描け、真っ白・真っ黒にならない。コンソールのエラーが 0
 //   - 全人物 × stage-spec.js の全姿勢を高精細版で作れる。寄り（focus）で顔が文字の窓（下 4 割）より上に来る
 //   - 画質 lite では簡素な人形のまま。遊び（wataru・kaimami）が最後まで進む
-//   - 女性・子どもは新しい頭（lady / woman / ama / girl。tools/build-heian-heads.py）で、肌の画像・まつ毛・まぶたの開き角がそろう。データは 8MB 以下
+//   - 女性・子どもは新しい頭（lady / woman / ama / girl。stage3d-portraits.js）で、肌の画像・左右の瞬きと表情がそろう。データは 8MB 以下
 //   - 一枚 HTML（dist/index.html）でも、埋め込んだデータから高精細の人物を作れる
 // QUICK=1 で舞台と姿勢の組み合わせを減らす。
 const path = require('node:path');
@@ -90,22 +90,34 @@ async function heian(browser) {
   assert.ok(mb < 8, '裏読み込みのデータは 8MB 以下（' + mb.toFixed(2) + ' MB）');
   const { p, errors } = await open(browser, { width: 1280, height: 800 }, 'stage=kiritsubo&bare=1&cast=koui:kami');
   await hdReady(p);
-  const WANT = { koui: 'lady', fujitsubo: 'lady', kokiden: 'woman', nyobo: 'lady', haha: 'matron', shonagon: 'matron', myobu: 'woman', amagimi: 'ama', murasaki: 'girl', inuki: 'girl', wakamiya: 'girl', ichinomiya: 'girl' };
+  const WANT = { koui: 'lady', fujitsubo: 'lady', kokiden: 'woman', nyobo: 'woman', haha: 'matron', shonagon: 'matron', myobu: 'woman', amagimi: 'ama', murasaki: 'girl', inuki: 'girl', wakamiya: 'girl', ichinomiya: 'girl' };
   for (const id of Object.keys(WANT)) {
     await p.evaluate((id) => { const St = window.GENJI.Stage3D; St.setScene({ stage: 'kiritsubo', light: 'day', cast: [{ id: id, at: 'naka' }] }); St.focus(id); }, id);
     await p.waitForFunction((id) => { const f = window.GENJI.Stage3D._state.figs[id][0]; let ok = true; f.root.traverse((o) => { const im = o.isMesh && o.material && o.material.map && o.material.map.image; if (im && im.tagName === 'IMG' && !im.complete) ok = false; }); return ok; }, id, { timeout: 20000 });
     const r = await p.evaluate((id) => {
       const S = window.GENJI.Stage3D._state, f = S.figs[id][0];
       for (let i = 0; i < 40; i++) f.update(0.05, i * 0.05);
-      const h = f.head, skin = h.skin, lash = h.lids.filter((l) => l.children.length).length;
+      const h = f.head, skin = h.skin, atlas = h.eyeAtlas.image;
+      // 左右別に、開眼時と閉眼時の不透明な画素数を比較する。
+      const ctx = atlas.getContext('2d'), w = atlas.width / 2, ht = atlas.height / 8;
+      function coverage(side, frame) {
+        const pixels = ctx.getImageData(side*w, frame*ht, w, ht).data;
+        let count = 0;
+        for (let i=3; i<pixels.length; i+=4) if (pixels[i] > 160) count++;
+        return count;
+      }
+      const eyes = [0,1].map(side => [coverage(side,0), coverage(side,7)]);
+      f.blinkT=2; f.blink=.57; f.update(.01,2);
+      const closed = h.blink.value; f.update(.1,2.1);
+      const opened = h.blink.value;
       const St = window.GENJI.Stage3D, mo = skin.geometry.morphAttributes.position; St.pose(id, 'weep'); for (let i = 0; i < 40; i++) f.update(0.05, i * 0.05); const weep = skin.morphTargetInfluences ? skin.morphTargetInfluences[0] : 0; St.pose(id, 'sit'); for (let i = 0; i < 40; i++) f.update(0.05, i * 0.05);
-      return { morph: !!(mo && mo.length === 1), weep, role: f.headLook.role, uv: !!skin.geometry.attributes.uv, map: !!(skin.material.map && skin.material.map.image && skin.material.map.image.width >= 512), lids: h.lids.length, lash, open: h.open, sd: window.GENJI.Stage3D._probe().sd };
+      return { morph: !!(mo && mo.length === 1), weep, role: f.headLook.role, uv: !!skin.geometry.attributes.uv, map: !!(skin.material.map && skin.material.map.image && skin.material.map.image.width >= 512), eyes, closed, opened, sd: window.GENJI.Stage3D._probe().sd };
     }, id);
     assert.equal(r.role, WANT[id], id + ': 頭は ' + WANT[id]);
     assert.ok(r.uv && r.map, id + ': 肌の画像（UV つき）');
     assert.ok(r.morph && r.weep > 0.5, id + ': 表情（微笑み）を泣く姿勢でゆるめる（' + r.weep + '）');
-    assert.equal(r.lids, 2, id + ': まぶた 2 つ'); assert.equal(r.lash, 2, id + ': まつ毛 2 つ');
-    assert.ok(r.open < -0.2 && r.open > -0.8, id + ': まぶたの開き角（' + r.open + '）');
+    for (const [open, shut] of r.eyes) assert.ok(shut > 0 && open > shut*2, id + ': 左右の瞼が閉じる');
+    assert.ok(r.closed > .95 && r.opened < .05, id + ': 瞬きから開眼へ戻る');
     assert.ok(r.sd > 6, id + ': 絵が単色でない');
   }
   assert.deepEqual(errors, [], '新しい頭: エラーなし');
