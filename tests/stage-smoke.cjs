@@ -170,6 +170,16 @@ async function heian(browser) {
           const {position,uv,normal} = geo.attributes;
           if (position.count !== raw.v || geo.index.count !== raw.t*3 || !normal.array.every(Number.isFinite))
             throw new Error(id+' '+q+' 人体メッシュの形状が不正');
+          // 顔と首は閉じた面。各辺を共有する三角形が過不足なく2枚あること。
+          const edges = new Map(), index = geo.index.array;
+          for (let i=0; i<index.length; i++) {
+            const a=index[i], b=index[i%3===2 ? i-2 : i+1];
+            const key=Math.min(a,b)*position.count+Math.max(a,b);
+            edges.set(key, (edges.get(key)||0)+1);
+          }
+          for (const count of edges.values()) {
+            if (count!==2) throw new Error(id+' '+q+' 頭部の辺に隙間または重複がある');
+          }
           let samples = 0;
           for (let i=0;i<position.count;i++) {
             if (position.getZ(i) < .052 || Math.abs(position.getY(i)) > .048) continue;

@@ -12,6 +12,8 @@
 
 [正面の変更前後](assets/visual-review/gu-front.jpg)、[斜めの変更前後](assets/visual-review/gu.jpg)、[女性の一覧](assets/visual-review/women.jpg)、[男性と女性を同じ照明で比較](assets/visual-review/court.jpg)で確認できます。
 
+成人女性の鼻筋と口元は人体メッシュの起伏を少し強め、閉眼に合わせて眼窩と眼球の境界の陰影をなじませています。近景・遠景とも、顔と首の各辺をちょうど2枚の三角形が共有することを検査します。[正面の陰影](assets/visual-review/shading-front.jpg)、[斜めから見た陰影](assets/visual-review/shading-side.jpg)、[まばたきと発話の8段階](assets/visual-review/blinksteps.jpg)で確認できます。
+
 [源氏の烏帽子と顔立ち](assets/visual-review/hikaru.jpg)は、立烏帽子の反りを維持しながら後端を髪に沿わせ、眉から目の距離、鼻背、口元と顎先を調整しました。装束と顔の見え方は[『光る君へ』の一条天皇と藤原公任](https://m.tribe-m.jp/news/detail?news_id=43870)を参考にしました。寸法はゲームのモデルを計測して決めています。[顔の美しさと黄金比に関する総説](https://pubmed.ncbi.nlm.nih.gov/38228978/)を踏まえ、固定比率は採用していません。
 
 [髪を隠した比較](assets/visual-review/faces.jpg)と[源氏の三方向](assets/visual-review/genji.jpg)、[源氏の変更前後](assets/visual-review/genji-comparison.jpg)で見比べられます。`tests/stage-smoke.cjs` では同一解像度で顔の幅と奥行きを測り、全断面が一致する配役がないかを確認します。

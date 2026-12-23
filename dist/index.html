@@ -6185,7 +6185,9 @@ html.gj-big .gj-tool { font-size: 15px; }
       X-=Math.sign(X)*temple*(p.id==='kokiden'?5.6:p.id==='nyobo'?4.4:1.4);
       var target=ref(X,Y);
       var fit=fade(17,48,z)*fade(18,46,target)*fade(61,36,Math.abs(X))*fade(-76,-57,Y)*fade(85,60,Y);
-      Z+=(target-Z)*fit*(.62+.28*eye+.08*nose);
+      // 眼窩の縁と輪郭を固定し、鼻・口・頬だけ人体メッシュの起伏を少し多く残す。
+      var relief=fade(48,26,Math.abs(X))*fade(-63,-42,Y)*fade(26,6,Y);
+      Z+=(target-Z)*fit*(.62+.28*eye+.08*nose-.14*relief*(1-eye));
       pos.set([X*.001,Y*.001,Z*.001],i*3);
       var ty=Y+90;
       if(Y<-54)ty+=(14-ty)*fade(-54,-77,Y)*fade(67,32,Z);
@@ -6212,7 +6214,7 @@ html.gj-big .gj-tool { font-size: 15px; }
         n.lerp(base,blend*(.32+.57*fade(.72,.08,n.z)));
       }
       var seam=gauss(X/13,(Y-p.ny)/6)+gauss(X/16,(Y-p.my)/5);
-      if(Z>55&&seam>.01)n.lerp(base.set(0,0,1),Math.min(.68,seam*.7));
+      if(Z>55&&seam>.01)n.lerp(base.set(0,0,1),Math.min(.57,seam*.61));
       n.normalize();normals.setXYZ(i,n.x,n.y,n.z);
     }
     return g;
@@ -6354,6 +6356,11 @@ html.gj-big .gj-tool { font-size: 15px; }
     shade(0,-p.ny+3,12,5,'#a950473b');
     shade(0,-p.ny-2,5,3,'#fff5df9a');
     shade(0,-p.my+7,13,4,'#983d3528');
+    if(!p.kid&&!p.monk){
+      shade(0,-p.my+8,p.lip*.86,4.8,'#7b443324');
+      shade(0,-p.ny+4,10,4.4,'#87433033');
+      shade(0,-p.ny-13,4,17,'#fffbef52');
+    }
     [-1,1].forEach(function(side){
       ctx.save();ctx.scale(side,1);
       shade(52,-p.ey+2,16,48,'#ba6c5123');
@@ -6361,8 +6368,18 @@ html.gj-big .gj-tool { font-size: 15px; }
       shade(p.f[8],-p.ny+2.6,p.f[7]*.36,1.47,p.kid?'#8d453f80':'#8d453fb0');
       shade(p.f[7],-p.ny-12,6,15,'#96493636');
       shade(p.f[8]+4,-p.ny,3,5,'#ab645330');
+      if(!p.kid&&!p.monk){
+        shade(p.f[7]+2,-p.ny-14,7,18,'#82493831');
+        shade(39,-p.my-8,21,23,'#924c3d20');
+        shade(33,-p.ey+14,18,8,'#fff4df38');
+      }
       ctx.translate(p.ex,-p.ey);
       shade(0,-4,25,12,'#9d454a54');
+      if(!p.kid&&!p.monk){
+        shade(-p.ew*.73,-4,10,9,'#66352c35');
+        shade(0,p.eh+2,p.ew,2.7,'#fff3dc3a');
+        shade(1,p.eh+4,p.ew,2.4,'#9b58461f');
+      }
       if(p.monk) {
         path('M-10 -10 Q-2 -12 10 -9','#79514162',.6);
         path('M2 9 Q12 8 17 4','#79514155',.65);
@@ -6458,6 +6475,12 @@ html.gj-big .gj-tool { font-size: 15px; }
           }
           g.fillStyle='#1d141b';g.beginPath();g.arc(0,-.3,r*(p.kid?.62:.55),0,PI*2);g.fill();
           g.translate(1.22,.42);line(upper,'#39212265',3.4);
+          if(!p.kid&&!p.monk){
+            // 上瞼が白目と虹彩に落とす影。閉じる途中も同じ輪郭で切り抜く。
+            var shadow=g.createLinearGradient(0,-p.eh,0,p.eh);
+            shadow.addColorStop(0,'#371d1a88');shadow.addColorStop(.64,'#56302918');shadow.addColorStop(1,'#69393000');
+            g.fillStyle=shadow;g.fillRect(-18,-12,36,25);
+          }
           g.fillStyle='#fffcf4';g.beginPath();g.ellipse(-1.22-side*2,-1.65,1.1,.87,.2,0,PI*2);g.fill();
           g.fillStyle='#ffedcdb0';g.beginPath();g.arc(-1+side*2,2.4,.44,0,PI*2);g.fill();
           g.restore();
@@ -6708,7 +6731,12 @@ html.gj-big .gj-tool { font-size: 15px; }
       if(source) {
         // 粗い首の面でも、顎の下から襟への影を画素単位でなだらかに落とす。
         sh.uniforms.landmarks={value:new T.Vector3(p.ex,p.ey,p.chin)};
-        sh.vertexShader='varying vec3 localHead;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+        // 閉眼時は眼窩と眼球の境目をまたいで上瞼の丸みに沿う法線を使う。
+        sh.vertexShader='varying vec3 localHead; uniform vec3 landmarks; uniform float blink;\n'+sh.vertexShader.replace('#include <defaultnormal_vertex>',
+          'vec2 lid=(vec2(abs(position.x),position.y)*1000.-landmarks.xy);'+
+          'float cover=smoothstep(.2,.95,blink)*(1.-smoothstep(.9,1.5,length(lid/vec2(16.,8.))))*smoothstep(.036,.055,position.z);'+
+          'vec3 lidNormal=normalize(vec3(sign(position.x)*(.19+.016*lid.x),.031*lid.y,1.));'+
+          'objectNormal=mix(objectNormal,lidNormal,cover);\n#include <defaultnormal_vertex>').replace('#include <begin_vertex>',
           '#include <begin_vertex>\n localHead=position*1000.;');
         sh.fragmentShader='varying vec3 localHead; uniform vec3 landmarks;\n'+sh.fragmentShader.replace('#include <color_fragment>',
           '#include <color_fragment>\n'+
