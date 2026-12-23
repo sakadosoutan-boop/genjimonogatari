@@ -59,6 +59,7 @@ async function figures(browser, viewport, label) {
   await hdReady(p);
   const ids = await p.evaluate(() => Object.keys(window.GENJI.chars).filter((k) => window.GENJI.chars[k].look));
   const poses = await p.evaluate(() => window.GENJI.stageSpec.poses);
+  const profiles = new Map();
   for (const id of ids) {
     const r = await p.evaluate(([id, poses, quick]) => {
       const St = window.GENJI.Stage3D, S = St._state;
@@ -71,9 +72,28 @@ async function figures(browser, viewport, label) {
       /* 寄ったときの顔の位置：画面の上 6 割の中、左右も画面の内側 */
       const v = new THREE.Vector3(); f.headWorld(v); v.project(S.camera);
       const x = (v.x + 1) / 2 * S.w, y = (1 - v.y) / 2 * S.h;
+      // 衣装・髪・色を除き、同じ解像度の素顔で幅と前方への張り出しを比較する。
+      // 同じメッシュへの退行を検出するための数値検査。似顔の判定は別途画像で行う。
+      out.sections = S.figs[id].map(actor => {
+        const pos = actor.heads.low.skin.geometry.attributes.position;
+        const bands = Array.from({length: 12}, () => [0,0]);
+        for (let j=0; j<pos.count; j++) {
+          const b = bands[Math.floor(pos.getY(j)*100)+7];
+          if (!b || pos.getZ(j)<.015) continue;
+          b[0] = Math.max(b[0], Math.round(Math.abs(pos.getX(j))*1000));
+          b[1] = Math.max(b[1], Math.round(pos.getZ(j)*1000));
+        }
+        return bands.flat();
+      });
       return Object.assign(out, { x, y, w: S.w, h: S.h, panel: S.panel, sd: pr.sd, jaw: f.head && f.head.jaw ? 1 : 0 });
     }, [id, poses, QUICK]);
     assert.ok(r.hd, label + ' ' + id + ': 高精細版');
+    r.sections.forEach((bands,i) => {
+      const key = bands.join(','), actor = id+'['+i+']';
+      assert.ok(bands.every(Number.isFinite) && bands.some(n=>n>0), actor+' の顔の断面を取得');
+      assert.ok(!profiles.has(key), actor+' と '+profiles.get(key)+' が全断面で同形');
+      profiles.set(key,actor);
+    });
     assert.equal(r.poses.length, QUICK ? 4 : poses.length, label + ' ' + id + ': 姿勢');
     assert.ok(r.y > 0 && r.y < r.h * (1 - r.panel), label + ' ' + id + ': 寄りの顔は文字の窓より上（y=' + Math.round(r.y) + '）');
     assert.ok(r.x > 0 && r.x < r.w, label + ' ' + id + ': 寄りの顔は画面の内側');

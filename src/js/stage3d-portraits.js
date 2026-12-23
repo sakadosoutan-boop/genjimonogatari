@@ -83,21 +83,55 @@
     kata1:      [.56,.67,-.28,.11,6.45,3,3.4,9.3,6.8,-14,-2.3,5.7,18,32],
     kata2:      [1.02,.68,.12,-.27,5.9,3.6,4.3,7.8,6,-18,-.6,4.7,21,36]
   };
+  // 『鴻門の会』の portrait_form と EYE_FORMS の考え方を、襟まで続く断面に適用。
+  // 6つの幅補正は額・こめかみ・頬骨・下頬・下顎角・顎先の順（片側 mm）。
+  // 他の値は頬骨の張り、頬の窪み、顎先の投影、鼻根、鼻先、小鼻、上瞼と下瞼の開き、
+  // まぶたのかぶり、目の下の厚み、左右差。小鼻は肌の陰影にも同じ位置を使う。
+  function planes(widths,crest,hollow,chin,root,tip,ala,upper,lower,hood,bag,asym) {
+    return {widths:widths,crest:crest,hollow:hollow,chin:chin,root:root,tip:tip,
+      ala:ala,upper:upper,lower:lower,hood:hood,bag:bag,asym:asym};
+  }
+  var forms={
+    genji:      planes([0,1,1,-1,1,1],2.6,2.1,2,1.8,.6,-.55,.93,.73,.8,.25,.38),
+    youngGenji: planes([1,1,0,1,0,-1],1,.2,.9,.5,-.3,-.15,.98,.82,.5,.45,.18),
+    koui:       planes([1,0,1,3,1,-2],.8,-1.5,-.6,-.5,-.7,-.4,1.02,.83,.35,.5,-.35),
+    fujitsubo:  planes([0,-1,0,-2,-2,-3],2.2,1.3,1.6,1.4,.6,.1,.83,.93,.65,.25,.48),
+    kokiden:    planes([0,-1,2,-1,3,3],3.4,2.6,2,2,1.4,.9,.82,.69,1.25,.4,-.7),
+    haha:       planes([0,-1,-1,3,4,2],1.1,-1.5,.4,.2,1.5,1.35,.75,.99,1.6,1.65,.75),
+    shonagon:   planes([0,1,0,2,3,4],.8,-1.9,1.6,-.6,.2,1.6,.84,.79,1.25,1.1,-.65),
+    amagimi:    planes([0,-2,1,-3,-3,-1],2.7,3.3,-1,1.1,2,.6,.66,.92,1.95,2.1,-.85),
+    sozu:       planes([0,-2,0,1,1,3],2.3,1.7,2,.8,2.3,2,.72,.93,2,2.2,.8),
+    myobu:      planes([0,1,1,-1,-2,0],2.1,2,.5,1.6,.4,-.4,.89,.74,.9,.8,.6),
+    nyobo:      planes([0,1,-1,2,0,1],.6,-2.1,-.7,-.5,-1,.65,1.1,.85,.45,.7,-.36),
+    otona:      planes([0,0,-1,0,2,-1],1.6,1,1.8,1,1,.35,.78,.85,1.1,.8,.42),
+    kata:       planes([0,0,0,-1,0,-2],1.5,.75,.8,.65,0,0,.85,.82,.6,.4,.2),
+    kata1:      planes([1,1,1,2,1,2],1,-1.3,.4,-.75,-.8,.85,1.08,.72,.55,.35,.35),
+    kata2:      planes([0,-1,0,-3,-2,-2],2.3,2.1,1,1.8,1.5,-.6,.75,.83,1.2,.8,-.5),
+    infant:     planes([0,0,0,2,2,0],0,-2,-1,-.6,-.8,-.3,.95,.96,.25,.3,0),
+    wakamiya:   planes([1,0,-1,2,1,0],.2,-2.2,-1,-.85,-.45,.45,.97,.97,.3,.45,.12),
+    ichinomiya: planes([0,1,-1,0,3,3],1.25,.5,1.6,1.15,.25,.8,.84,.68,.95,.45,-.34),
+    murasaki:   planes([1,0,1,1,-1,-2],1.1,-.8,.3,-.4,-.6,-.3,1.07,.78,.35,.58,-.26),
+    inuki:      planes([1,0,-1,1,1,1],.65,-1.45,-.6,-.8,-.4,.6,.93,.91,.6,.3,.37),
+    warawabe:   planes([0,1,1,0,-1,-2],.8,-.5,0,.3,-.2,.22,1.1,.66,.5,.36,.17),
+    warawabe1:  planes([0,0,0,1,1,3],.4,-1,.5,-.25,.6,.7,.77,.96,.7,.55,-.32)
+  };
   // 目頭から目尻へ。顔の彫りと瞬きのテクスチャを同じ断面から求める。
   function lid(p,t,lower) {
     var f=p.f, a=lower?1:0;
-    return .45*(1-t)+(lower?.79:-.96)*p.eh*Math.pow(Math.max(0,1-t*t),f[a])*(1+t*f[a+2]);
+    return .45*(1-t)+(lower?p.form.lower:-p.form.upper)*p.eh*Math.pow(Math.max(0,1-t*t),f[a])*(1+t*f[a+2]);
   }
   function profile(look) {
     var name=look.person || 'infant', v=look.variant || 0;
     var id=(v && roles[name+v]) ? name+v : name;
     var r=roles[id] || roles.kata, c=contours[id] || contours.kata;
     var kid=r[1]>=-64, infant=id==='infant', baby=id==='wakamiya'||infant;
-    var bones=anatomy[id]||anatomy.kata;
-    return {id:id,bones:bones,f:features[id]||features.kata,w:r[0],chin:r[1],ey:r[2],ex:c[3],ew:r[3],eh:r[4],tilt:r[5],arch:r[6],
+    var bones=anatomy[id]||anatomy.kata, form=forms[id]||forms.kata;
+    var face=(features[id]||features.kata).slice();
+    face[8]+=form.ala;
+    return {id:id,bones:bones,form:form,f:face,w:r[0],chin:r[1],ey:r[2],ex:c[3],ew:r[3],eh:r[4],tilt:r[5],arch:r[6],
       nose:r[7],lip:r[8],hair:r[9],kid:kid,baby:baby,infant:infant,genji:id==='genji',monk:id==='sozu',
       old:look.role==='ama'||look.role==='matron'||id==='sozu',contour:c,part:c[6],cut:c[7],
-      my:bones[10],ny:(features[id]||features.kata)[9]};
+      my:bones[10],ny:face[9]};
   }
   // 役ごとの下顎角、下顎幅、頬の幅と高さ、こめかみ幅、
   // オトガイ・口元・頬上部の前後位置、頬の厚み、首幅、口の高さ。
@@ -134,7 +168,7 @@
     var base=p.genji?-142:p.kid?-108:-125, jaw=p.baby?5:8;
     var cheek=Math.max(j+22,d[3]), mid=(j+cheek)*.5;
     // 正中の高さ、側面の高さ、後頭部の高さ、半幅、前端、側面の奥行、後端
-    return [
+    var rings=[
       [base,base,base,n+9,n+2,-10,-n-18],
       [base+15,base+15,base+15,n+3,n,-9,-n-13],
       [h-16,j-34,j-32,n,n-2,-9,-n-14],
@@ -151,6 +185,12 @@
       [66,66,66,w-5,68,-11,-90],[85,85,85,w-12,56,-11,-77],
       [101,101,101,w-26,39,-11,-61],[112,112,112,24,17,-12,-41],[117,117,117,0,-12,-12,-12]
     ];
+    // 幅は輪を補間する前に入れ、下顎角から首へ、額から頭頂へなめらかに戻す。
+    var w0=p.form.widths;
+    var offsets=[0,0,0,0,w0[5]*.4,w0[5],w0[4],(w0[4]+w0[3])*.5,w0[3],
+      (w0[3]+w0[2])*.5,w0[2],(w0[2]+w0[1])*.5,w0[1],w0[0]];
+    offsets.forEach(function(dx,k){rings[k][3]+=dx;});
+    return rings;
   }
   function interpolate(rows,t) {
     var i=Math.min(rows.length-2,Math.floor(t)), f=t-i;
@@ -165,20 +205,30 @@
   }
   function sculpt(p,x,y) {
     var ax=Math.abs(x), dx=ax-p.ex, dy=y-p.ey, ny=y-p.ny, my=y-p.my;
-    var f=p.f, b=f[7], wing=ax-f[8];
+    var f=p.f, b=f[7], wing=ax-f[8], m=p.form;
     var bridge=gauss(x/b,(ny-13)/(p.ey-p.ny)*1.45)*p.nose*(p.genji?.72:p.baby?.42:p.old?.68:.59);
+    bridge+=m.root*gauss(x/7,(dy-2)/18);
     var tipHeight=p.old?8.2:p.genji?7.4:p.kid?5.4:6.4;
     var tip=p.nose*(.55*gauss(x/(b*.89),ny/tipHeight)+.24*gauss(wing/(b*.51),(ny+2)/3.6))
       -.62*gauss(wing/2.6,(ny+3)/1.8);
+    tip+=m.tip*gauss(x/8.8,(ny-.6)/6.2)+.6*m.ala*gauss(wing/4.6,(ny+1)/4);
+    tip-=.75*gauss((wing-3.8)/2.3,ny/4.8);
     var cheek=p.bones[8]*gauss((ax-f[13])/20,(y-p.bones[3])/17);
+    // 頬骨直下の凹面と口の横の柔らかな膨らみを分離。幼児ではここに丸みを残す。
+    cheek+=m.crest*.83*gauss((ax-43)/17,(y-p.bones[3])/19)
+      -m.hollow*.72*gauss((ax-39)/19,(y-p.my*.78)/19)
+      +Math.sign(x)*m.asym*gauss((ax-32)/18,(y+8)/33);
     var orbit=-f[6]*gauss(dx/21,dy/13)+3.2*gauss(dx/12,dy/7)+1.9*gauss(dx/19,(dy-12)/7);
+    orbit+=m.hood*gauss(dx/16,(dy-8)/4.7)+m.bag*gauss(dx/15,(dy+8)/4.3)
+      -.34*m.bag*gauss((dx-1)/17,(dy+12)/3.8);
     var t=dx/p.ew, d=-dy+t*p.tilt*.5;
     if(Math.abs(t)<1) {
       var upper=d-lid(p,t,false), lower=d-lid(p,t,true);
-      orbit+=(1-t*t)*(.88*gauss(0,(upper+1)/1.85)-.56*gauss(0,(upper+f[5]+1)/1.5)+.66*gauss(0,(lower-1.5)/2));
+      orbit+=(1-t*t)*(.88*gauss(0,(upper+1)/1.85)-(.42+.21*m.hood)*gauss(0,(upper+f[5]+1)/1.65)+.66*gauss(0,(lower-1.5)/2));
     }
     var lips=gauss(x/p.lip,my/9)*(2.6+1.3*gauss(x/p.lip,(my-1.8)/2.2)+1.55*gauss(x/p.lip,(my+2.6)/2.2))
       -.46*gauss(x/2.4,(my-7)/4)-.56*gauss(x/12,(my+7)/3);
+    lips+=m.chin*gauss(x/17,(y-p.chin-10)/9)-.8*gauss(x/14,(my+8)/3.1);
     return bridge+tip+cheek+orbit+lips+(p.genji?1.65:p.kid?.8:1.3)*gauss(x/(p.contour[0]*.64),(y-p.chin-9)/8);
   }
   function surface(n,m,fn) {
@@ -273,13 +323,17 @@
         path('M2 9 Q12 8 17 4','#79514155',.65);
         path('M-16 28 Q-8 32 -5 45','#79514138',.9);
       }
+      if(p.form.bag>1) {
+        shade(0,10,18,4,'#88514520');
+        path('M-10 7 Q-3 12 9 9','#9356474b',.52);
+      }
       if(p.old) {
         shade(3,7,15,3,'#8b514342');
         path('M-13 21 Q-9 25 -7 34','#8b504536',.72);
         path('M12 2 L19 4','#8e574844',.52);
         path('M5 6 Q10 6 15 3','#9e564750',.58);path('M13 0 L18 1','#9e564745',.48);}
       shade(0,4,19,6,'#c26c6048');
-      ctx.save();ctx.translate(0,-p.contour[4]);
+      ctx.save();ctx.translate(0,-p.contour[4]+side*p.form.asym);
       // 眉頭・眉山・眉尻を左右の目の幅から独立して描く。
       var brows={
         genji:'M-18 -.4 C-10 -1 2 -5.8 10 -5 Q16 -4 22 -1 Q13 -3 9 -3 C1 -2 -14 4 -18 1Z',
@@ -352,7 +406,7 @@
           sclera.addColorStop(0,'#fffbf2');sclera.addColorStop(.7,'#f2e2d7');sclera.addColorStop(1,'#c98779');
           g.fillStyle=sclera;g.fillRect(-18,-12,36,25);
           g.translate(-1.22,-.42);
-          var r=p.f[4]*(p.id==='murasaki'?1.1:p.id==='ichinomiya'?.93:p.id==='koui'?1.07:p.id==='kokiden'?.94:1), iris=g.createRadialGradient(0,1,1,0,0,r);
+          var r=p.f[4]*(p.id==='murasaki'?1.06:p.id==='ichinomiya'?.93:p.id==='koui'?1.07:p.id==='kokiden'?.94:1), iris=g.createRadialGradient(0,1,1,0,0,r);
           iris.addColorStop(0,'#372128');iris.addColorStop(.7,p.old?'#725042':p.id==='murasaki'?'#663e39':p.id==='inuki'?'#915b39':p.genji?'#563233':'#814e35');iris.addColorStop(.92,'#402929');iris.addColorStop(1,'#221921');
           g.fillStyle=iris;g.beginPath();g.arc(0,0,r,0,PI*2);g.fill();
           for(var h=0;h<34;h++){
@@ -419,7 +473,11 @@
     var length=p.infant?9:p.genji?19:short?36:p.id==='amagimi'?153:p.id==='murasaki'?225:p.kid?160:215;
     var hairline=p.hair-39*b*b-4*Math.exp(-Math.pow((a-p.part/67)/.14,2));
     if(p.old) hairline+=3*Math.sin(a*3)+3.5*gauss((a+.32)/.33,0);
-    if(p.id==='fujitsubo') hairline-=7*gauss((a-.18)/.31,0);
+    if(p.id==='fujitsubo') hairline-=11*gauss((a-.18)/.37,0);
+    if(p.id==='koui') hairline-=6*gauss((a+.44)/.33,0);
+    if(p.id==='nyobo') hairline-=9*gauss((a-.36)/.42,0);
+    if(p.id==='myobu') hairline-=10*gauss((a+.26)/.35,0);
+    if(p.id==='amagimi') hairline+=5*gauss(a/.6,0);
     if(p.id==='kokiden') hairline+=5*gauss(a/.46,0);
     if(p.kid&&!short) hairline=p.id==='murasaki'?60:p.id==='inuki'?50:47;
     if(p.baby) hairline=(p.infant?83:56)-30*b*b;
@@ -433,6 +491,11 @@
     var r=Math.sin(t), top=Math.cos(t), ridge=p.baby?1.3:3.5;
     var x=(p.w+(p.baby?9:p.genji?4:short?8:6))*r*Math.sin(a)*(1+(short?-.07:.17)*q*q);
     var y=25+(p.baby?103:p.genji?95:99)*top+(edge-25)*q;
+    if(!short){
+      var volume=p.id==='kokiden'?6:p.id==='haha'?4:p.id==='nyobo'?3:p.id==='fujitsubo'?2:0;
+      x+=volume*r*Math.sin(a)*fade(-15,48,y);
+      y+=volume*top;
+    }
     var z=-11+r*c*(c>0?(p.baby?96:short?92:90):95)-q*q*(short?3:74);
     if(!short) {
       // 襟足は背中の束へすぼめ、肩の後ろに切り口が浮かないようにする。
@@ -495,6 +558,17 @@
             tuft([[rootX,93,35],[rootX+sd*9,76,63],[sd*39+swing*.43,66-l0*.7,65-l0*.32],
               [sd*(56+offset*.65),40,50-offset],[sd*(64+offset*.62),2,35-offset],
               [sd*(67+offset*.64),cut*(1.25+rand()*.47),30-offset]],l0%3===0?8:1.8,rand()*.92,l0%3!==0);
+          }
+        }
+        // 片側の鬢を耳の前へ流し、反対側は頬の輪郭が見えるようにする。
+        var sweepSide={koui:-1,fujitsubo:1,myobu:-1,nyobo:1,otona:-1,kata:1,kata1:-1,kata2:1,murasaki:1};
+        if(sweepSide[p.id]===sd){
+          var sway=p.id==='koui'?9:p.id==='myobu'?13:p.kid?5:7;
+          for(var l1=0;l1<(high?7:3);l1++){
+            var drift=l1*1.18, reach=cut*(.66+.31*rand());
+            tuft([[p.part+sd*11,94,42],[sd*38,66,63],[sd*(54+drift),38,56-drift],
+              [sd*(59+drift),6,50-drift],[sd*(60-sway+drift),-43,53-drift],
+              [sd*(58-sway+drift),reach,50+rand()*7]],l1===2?7:1.6,rand()*.85,l1!==2);
           }
         }
         // 後ろへ抜ける大きい流れ。分け目の左右で異なる弧を描く。
@@ -563,8 +637,9 @@
       var a=u*2*PI,rad=1-v,y=Math.sin(a)*rad, z=Math.cos(a)*rad;
       var fold=4.2*gauss((rad-.81)/.14,0)+2.3*gauss((rad-.47)/.17,(y-.18)/.75);
       var bulge=8.5*fade(1,.73,rad)+fold-2*gauss(z/.35,y/.5);
-      var x=p.w-6+bulge+z*1.4+y*1.2;
-      return [side*x,y*p.f[12]+4, -2+z*(10+2*y)-y*4,.5+.14*side,.058-.032*rad];
+      var temple=(p.bones[2]+p.bones[4])*.5;
+      var x=temple-5+bulge-z*2.8+y*1.2-3.2*y*y;
+      return [side*x,y*p.f[12]+4, -2+z*(10+2*y)-y*4,.5+.14*side,.054-.019*rad];
     });
   }
   function build(look,q) {

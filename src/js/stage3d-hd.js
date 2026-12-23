@@ -175,6 +175,23 @@
     koremitsu: features(0.16, 1.48, 0.98, 0.56, 42, 5.6, 4, -2, 3, 2, 1.7),
     hijiri: features(-0.15, 1.05, 1.05, 0.52, 42, -2, 3, 3, -3, 1, 0.8)
   };
+  // 「鴻門の会」の portrait_form と同じく、額・こめかみ・頬骨・頬・顎角・顎先の幅を別々に補間する。
+  var BANDS = [0.085, 0.045, 0.005, -0.025, -0.047, -0.067];
+  function planes(face, widths, hollow, angle, ala, hood, bag) {
+    Object.assign(face, { widths: widths, hollow: hollow, angle: angle, ala: ala, hood: hood, bag: bag });
+  }
+  planes(FEATURES.mikado,    [1, 1.01, 1.04, 1.06, 1.03, 1], 1.2, 1, -0.4, 1.2, 0.9);
+  planes(FEATURES.koremitsu, [1, 1.02, 1.05, 1.03, 1.06, 1.03], 1.4, 2, 1.4, 0.6, 0.3);
+  planes(FEATURES.hijiri,    [1, 0.99, 1.04, 0.98, 0.97, 1.04], 3, 0, -0.6, 2, 2.4);
+  planes(COURT[0], [1, 0.99, 1, 0.96, 0.95, 0.91], 2.5, -1, -1.3, 0.5, 0.3);
+  planes(COURT[1], [1, 1.04, 1.10, 1.13, 1.12, 1.10], -1.6, 0, 2, 0.8, 1.2);
+  planes(COURT[2], [1, 1.02, 1.02, 1.05, 1.09, 1.15], 2, 2.4, 0.4, 1.6, 1.4);
+  function bandWidth(face, y) {
+    var i = 1;
+    while (i < BANDS.length - 1 && y < BANDS[i]) i++;
+    return K.lerp(face.widths[i], face.widths[i-1], smooth(BANDS[i], BANDS[i-1], y));
+  }
+  function bell(x, w) { return Math.exp(-x * x / (w * w)); }
   var COURT_LIFT = [0, 0.006, -0.005];
   function mouthHeight(role, look) {
     if (look.person === 'kandachime') return -0.036 + COURT_LIFT[look.variant || 0];
@@ -204,7 +221,7 @@
         var tuck = smooth(0.049, 0.068, yy) * smooth(0.032, 0.07, zz);
         pos[i + 2] -= 0.012 * tuck;
       }
-      var socket = Math.exp(-Math.pow((ax - Math.abs(A.anchors.eyes[0].center[0])) / 0.022, 2) - Math.pow((yy - eyeY) / 0.019, 2)) * smooth(0.036, 0.061, zz);
+      var socket = smooth(0, 0.014, ax) * Math.exp(-Math.pow((ax - Math.abs(A.anchors.eyes[0].center[0])) / 0.022, 2) - Math.pow((yy - eyeY) / 0.019, 2)) * smooth(0.036, 0.061, zz);
       var rise = face ? face.slant * (ax - eyeX) : 0;
       pos[i + 1] += socket * (rise + (yy - eyeY) * (face ? face.aperture - 1 : role === 'young' ? 0.42 : 0.21));
       if (face) pos[i] += Math.sign(pos[i]) * (ax - eyeX) * (face.span - 1) * socket;
@@ -212,15 +229,21 @@
       var nose = Math.exp(-ax * ax / 0.0005 - yy * yy / 0.00049) * smooth(0.065, 0.092, zz);
       var lower = front * smooth(0.016,-0.044,yy);
       var court = look.person === 'kandachime', v = look.variant || 0;
-      var jaw = court ? [-0.04,0.14,0.04][v] : look.person === 'koremitsu' ? 0.095 : look.person === 'hijiri' ? -0.07 : 0;
-      pos[i] *= 1 - nose * (court ? 0.05 + v * .08 : 0.14) + jaw * lower;
+      pos[i] *= 1 - nose * 0.11;
       if (court) pos[i + 1] += COURT_LIFT[v] * lower;
       pos[i + 1] += (youth ? 0.009 : 0.004) * smooth(0.012, -0.068, yy) * front;
       pos[i + 2] -= nose * (youth ? 0.006 : 0.004);
       if (face) {
-        var cheek = Math.exp(-Math.pow((ax - 0.042) / 0.022, 2) - Math.pow((yy + 0.008) / 0.026, 2));
-        var chin = Math.exp(-Math.pow(ax / 0.029, 2) - Math.pow((yy + 0.063) / 0.015, 2));
-        pos[i + 2] += 0.001 * (face.bridge * nose + front * (face.cheek * cheek + face.chin * chin));
+        var side = Math.sign(pos[i]) * smooth(0, 0.008, ax);
+        var cheek = bell(ax - 0.044, 0.017) * bell(yy - 0.003, 0.019);
+        var chin = bell(ax, 0.029) * bell(yy + 0.063, 0.015);
+        var neck = smooth(-0.087, -0.063, yy);
+        pos[i] *= 1 + (bandWidth(face, yy) - 1) * neck * front;
+        pos[i] += 0.001 * side * front * (face.angle * bell(ax - 0.041, 0.016) * bell(yy + 0.05, 0.013)
+          + face.ala * bell(ax - 0.012, 0.007) * bell(yy + 0.01, 0.011));
+        pos[i + 2] += 0.001 * front * (face.bridge * (0.75 * nose + 0.42 * bell(ax, 0.007) * bell(yy - 0.018, 0.019))
+          + face.cheek * cheek + face.chin * chin - face.hollow * bell(ax - 0.039, 0.016) * bell(yy + 0.026, 0.018)
+          + bell(ax - eyeX, 0.018) * (face.hood * bell(yy - eyeY - 0.009, 0.005) + face.bag * bell(yy - eyeY + 0.010, 0.006)));
         pos[i + 1] += 0.001 * face.smile * front * Math.exp(-Math.pow((ax - 0.019) / 0.009, 2) - Math.pow((yy + 0.04) / 0.012, 2));
       }
     }
@@ -254,9 +277,26 @@
     g.setAttribute('position', new T.BufferAttribute(pos, 3));
     g.setAttribute('color', new T.BufferAttribute(col, 3));
     g.setIndex(new T.BufferAttribute(R.idx, 1));
+    // 若い男性の原型には鼻根で左右の面が重なる細い帯がある。断面を揃え、光の筋を消す。
+    if (role === 'young') for (i = 0; i < n * 3; i += 3) {
+      var px = pos[i], py = pos[i + 1], pz = pos[i + 2];
+      var band = smooth(0.006, 0.002, Math.abs(px)) * smooth(0.009, 0.017, py) * smooth(0.04, 0.031, py) * smooth(0.074, 0.082, pz);
+      var ridge = 0.0843 + 17 * Math.pow(py - 0.03, 2) + 0.0016 * smooth(0.027, 0.014, py) - 110 * px * px;
+      pos[i + 2] = K.lerp(pz, ridge, band);
+    }
     weldNormals(g); g.computeBoundingSphere();
     /* 首の下（襟に隠れる帯）は網目が粗く陰影が筋になるので、法線を円筒の向きにならす */
     var NN = g.attributes.normal;
+    if (face) {
+      var normal = new T.Vector3();
+      for (i = 0; i < n; i++) {
+        var xN = pos[i * 3], yN = pos[i * 3 + 1], zN = pos[i * 3 + 2];
+        var blend = smooth(0.006, 0.0018, Math.abs(xN)) * smooth(-0.004, 0.014, yN) * smooth(0.048, 0.033, yN) * smooth(0.065, 0.08, zN);
+        if (!blend) continue;
+        normal.set(xN * 180, (0.031 - yN) * 24, 1).normalize();
+        NN.setXYZ(i, K.lerp(NN.getX(i), normal.x, blend), K.lerp(NN.getY(i), normal.y, blend), K.lerp(NN.getZ(i), normal.z, blend));
+      }
+    }
     for (i = 0; i < n; i++) {
       var yy = pos[i * 3 + 1], f = smooth(-0.07, -0.1, yy); if (f <= 0) continue;
       var nx = pos[i * 3], nz = pos[i * 3 + 2] + 0.015, l = Math.sqrt(nx * nx + nz * nz) || 1;
@@ -407,9 +447,11 @@
           'float browF=(vFace.y-yF)/(' + width.toFixed(5) + '*(1.-0.55*tF));\n' +
           'float inkF=exp(-browF*browF)*smoothstep(0.,0.15,tF)*(1.-smoothstep(0.64,1.,tF))*smoothstep(0.04,0.06,vFace.z);\n' +
           'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.035,0.018,0.021),inkF*' + (monk ? '0.57' : '0.96') + ');\n' +
+          (person === 'hijiri' ? 'float scalpF=smoothstep(0.054,0.109,vFace.y-0.33*vFace.z+0.25*xF); diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.76,.84),scalpF);\n' : '') +
           'float lipF=exp(-pow(xF/0.017,4.)-pow(abs(vFace.y+' + (-my).toFixed(4) + ')/0.005,2.))*smoothstep(0.053,0.069,vFace.z);\n' +
           'float eyeF=exp(-pow(abs(xF-0.026)/0.017,4.)-pow(abs(vFace.y-0.031-(' + (face ? face.slant : 0).toFixed(3) + ')*(xF-0.026))/0.004,2.))*smoothstep(0.045,0.060,vFace.z);\n' +
-          'diffuseColor.rgb*=vec3(1.,1.-0.31*lipF,1.-0.19*lipF)*(1.-eyeF*0.60);');
+          'float foldF=exp(-pow(abs(xF-0.025)/0.016,4.)-pow(abs(vFace.y-0.027-(' + (face ? face.slant : 0).toFixed(3) + ')*(xF-0.026))/0.004,2.))*smoothstep(0.047,0.063,vFace.z);\n' +
+          'diffuseColor.rgb*=vec3(1.,1.-0.31*lipF,1.-0.19*lipF)*(1.-eyeF*0.49-foldF*0.32);');
         sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(0.20,0.155,0.15);');
       }
       sh.vertexShader = 'uniform float uJaw;\nuniform float uMY;\n' + sh.vertexShader.replace('#include <begin_vertex>',
@@ -519,7 +561,7 @@
   function makeEyes(role, look, skin, q) {
     if (isHeian(role)) return makeEyesH(role, look, q);
     var A = root.GJ3_HD_ASSETS.heads[role], grp = new T.Group(), lids = [];
-    var white = new T.MeshStandardMaterial({ color: lin(role === 'female' ? '#d9cdc2' : '#cdbfae'), roughness: 0.28 });
+    var white = new T.MeshStandardMaterial({ color: lin(role === 'female' ? '#d9cdc2' : '#cdbfae'), roughness: 0.48 });
     var iris = new T.MeshStandardMaterial({ map: irisTex(), roughness: 0.18 }); iris.map.encoding = T.sRGBEncoding;
     var lidM = new T.MeshStandardMaterial({ color: lin(look.lid || look.tone), roughness: 0.6 });
     var seg = q === 'low' ? 20 : 36;
@@ -527,14 +569,19 @@
       var eg = new T.Group(); eg.position.fromArray(e.center); if (e.scale) eg.scale.fromArray(e.scale);
       var f = featuresOf(look);
       eg.scale.y *= f ? 1 + (f.aperture - 1) * 0.72 : role === 'young' ? 1.38 : 1.18;
-      if (f) { eg.scale.x *= f.span; eg.rotation.z = Math.sign(e.center[0]) * Math.atan(f.slant); }
+      if (f) { eg.scale.x *= f.span * 1.09; eg.position.x *= bandWidth(f, e.center[1]); eg.position.z -= 0.00032; eg.rotation.z = Math.sign(e.center[0]) * Math.atan(f.slant); }
       var R = e.radius;
       var ball = new T.Mesh(new T.SphereGeometry(R, seg, seg * 0.7 | 0), white); eg.add(ball);
+      if (f) {
+        // 目尻まで白目が届かないときも、裏に暖色の薄い陰を残す。
+        var inner = new T.Mesh(ball.geometry, lidM);
+        inner.scale.set(1.48, 1.05, 0.84); inner.position.z = -0.003; eg.add(inner);
+      }
       // 虹彩を球面に沿わせ、中心が白目の内側へ沈むのを防ぐ。
       var radius = R * (f ? f.iris * 1.115 : role === 'young' ? 0.59 : 0.55);
       var ir = new T.Mesh(irisGeoH(R, radius), iris); eg.add(ir);
       if (f) { addGlint(eg, R, radius); addGlint(eg, R, radius, true); }
-      ir.scale.x = 1 / Math.sqrt(eg.scale.x);
+      ir.scale.x = 1 / Math.sqrt(eg.scale.x); ir.position.z = 0.00018;
       /* 上まぶた：目の球より少し大きい半球。x 軸まわりに回して伏せる */
       var lid = new T.Mesh(new T.SphereGeometry(R * 1.06, seg, 8, 0, PI * 2, 0, PI / 2), lidM);
       eg.add(lid); lids.push(lid);
@@ -1340,16 +1387,23 @@
   /* 冠：頭にかぶる甲・髻を入れる巾子（こじ）・纓（えい）。帝は立纓（纓を立てる） */
   HFig.prototype._kanmuri = function (ryu) {
     var M = new Mesher(), k = lin('#ffffff');
-    M.surf(32, 8, function (u, v, o) {          /* 甲：頭頂をおおう浅い椀 */
+    M.surf(48, 12, function (u, v, o) {          /* 甲：頭頂をおおう浅い椀 */
       var th = u * PI * 2, a = v * PI * 0.5, rx = 0.067, rz = 0.086;
-      o[0] = Math.sin(th) * Math.cos(a) * rx; o[2] = Math.cos(th) * Math.cos(a) * rz - 0.003; o[1] = 0.055 + Math.sin(a) * 0.074 + (Math.cos(th) > 0 ? 0.004 * Math.cos(th) : 0.008 * Math.cos(th) * Math.cos(a));
+      o[0] = Math.sin(th) * Math.pow(Math.cos(a), 0.78) * rx; o[2] = Math.cos(th) * Math.pow(Math.cos(a), 0.78) * rz - 0.003; o[1] = 0.067 + Math.sin(a) * 0.064 + 0.009 * Math.cos(th) * Math.cos(a);
     }, k, 4, 1, true, true);
     // 冠の裾を額まで折り返す。俯いた時も髪と冠の境に地肌が出ないようにする。
     M.surf(56, 6, function (u, v, o) {
-      var a = u * 2 * PI, c = Math.cos(a), r = 0.0014*Math.sin(v*PI);
-      o[0] = (0.068 + r) * Math.sin(a);
-      o[1] = 0.048 + 0.005*c + 0.021*v;
-      o[2] = (0.092 + r - 0.004*v) * c - 0.004;
+      var a = u * 2 * PI, c = Math.cos(a), r = 0.0006*Math.sin(v*PI);
+      o[0] = (0.067 + r) * Math.sin(a);
+      o[1] = 0.059 + 0.011*c + 0.011*v;
+      o[2] = (0.091 + r - 0.001*v) * c - 0.004;
+    }, k, 4, 1, true, true);
+    // 額に沿う縁。内側へ折り返して生え際との隙間を閉じる。
+    M.surf(48, 8, function (u, v, o) {
+      var th = u * PI * 2, a = PI * 2 * v, lip = Math.cos(a);
+      o[0] = Math.sin(th) * (0.061 + 0.0074 * lip);
+      o[2] = Math.cos(th) * (0.08 + 0.0087 * lip) - 0.003;
+      o[1] = 0.060 + 0.011 * Math.cos(th) + 0.0016 * Math.sin(a);
     }, k, 4, 1, true, true);
     M.surf(24, 4, function (u, v, o) {          /* 巾子：後ろに立つ筒 */
       var th = u * PI * 2, rx = 0.03, rz = 0.026, y = 0.11 + v * 0.085;
@@ -1369,8 +1423,8 @@
       var rx = K.lerp(0.071, 0.062, smooth(0, 0.7, v)) * round, rz = K.lerp(0.083, 0.07, smooth(0, 0.7, v)) * round;
       var dent = 0.014 * Math.exp(-Math.pow(th / 0.45, 2)) * smooth(0.3, 0.6, v) * (1 - smooth(0.75, 0.95, v));
       var crumple = 0.0025 * Math.sin(th * 7 + seed + v * 11) * smooth(0.1, 0.5, v) + 0.0015 * Math.sin(v * 37 + th * 3);
-      var lean = 0.06 * v * v;
-      o[0] = Math.sin(th) * (rx + crumple); o[2] = Math.cos(th) * (rz + crumple - dent) - 0.009 - lean; o[1] = 0.056 + v * h - top * 0.02;
+      var lean = 0.06 * v * v; rz += 0.013 * (1 - smooth(0, 0.38, v));
+      o[0] = Math.sin(th) * (rx + crumple); o[2] = Math.cos(th) * (rz + crumple - dent) - 0.009 - lean; o[1] = 0.06 + v * h - top * 0.02 + 0.009 * Math.cos(th) * (1 - v);
     }, k, 4, 3, true, true);
     return M.build();
   };
