@@ -85,13 +85,13 @@
   }
   /* 几帳：土居・足・手（横木）に帷（かたびら）を垂らす */
   function kicho(g, env, x, z, ry, style, y) {
-    var st = { fuyu: ['#f6f1e6', '#b79ad0', '#b5432e'], beni: ['#f8ece2', '#c8483c', '#c9a44a'], ao: ['#f1f3ea', '#7fa58a', '#5a3d6e'], nibi: ['#e6e3dc', '#8c8a86', '#4a4640'] }[style || 'fuyu'];
+    var st = { fuyu: ['#faf2ed', '#a78ac5', '#735684'], beni: ['#fae1d4', '#b63736', '#ba843a'], ao: ['#f1f3ea', '#7fa58a', '#5a3d6e'], nibi: ['#e6e3dc', '#8c8a86', '#4a4640'] }[style || 'fuyu'];
     var k = K.grp(g, x, y || 0, z, ry), w = 1.3, h = 1.25;
     occ(x - Math.cos(ry || 0) * 0.33, z + Math.sin(ry || 0) * 0.33, 0.36, (y || 0) + h); occ(x + Math.cos(ry || 0) * 0.33, z - Math.sin(ry || 0) * 0.33, 0.36, (y || 0) + h);
     K.bx(k, 0.5, 0.07, 0.22, M().kuro, 0, 0.035, 0);
     K.bx(k, 0.035, h, 0.035, M().kuro, -0.1, h / 2, 0); K.bx(k, 0.035, h, 0.035, M().kuro, 0.1, h / 2, 0);
     K.bx(k, w + 0.1, 0.035, 0.035, M().kuro, 0, h, 0);
-    var cl = K.grp(k, 0, h, 0); cl.userData.dyn = true;
+    var cl = K.grp(k, 0, h, 0.012);  // 帷が静止したときも支柱の前面から離す cl.userData.dyn = true;
     var mat = K.mat('#ffffff', { map: K.tex.katabira(style || 'fuyu', st[0], st[1], st[2]), side: T.DoubleSide });
     for (var i = 0; i < 4; i++) { var p = new T.Mesh(K.G.vplane(), mat); p.scale.set(w / 4 - 0.01, h - 0.08, 1); p.position.set(-w / 2 + (i + 0.5) * w / 4, -(h - 0.08) / 2 - 0.01, 0.02); p.castShadow = true; cl.add(p); }
     env.sway.push({ o: cl, ax: 'x', amp: 0.012, ph: x * 2 + z, frontOnly: true });
@@ -335,7 +335,7 @@
     var d = den(env, { back: ['fusuma', 'misu', 'fusuma', 'kabe'] }), g = d.g;
     tatami(g, 0.4, -2.9, 0, 'kourai'); shitone(g, 0.4, -2.9, '#b79ad0'); d.slots.kami[3] = 0.1;
     tatami(g, -2.2, -1.2, 1.25, 'kourai'); tatami(g, 2.6, -1.2, -1.3, 'kourai');
-    kicho(g, env, -1.5, -3.3, 0.25, 'fuyu'); kicho(g, env, 3.9, -1.6, -1.2, 'ao');
+    kicho(g, env, -1.5, -3.3, 0.25, 'fuyu'); kicho(g, env, 3.9, -1.6, -1.2, 'fuyu');
     byobu(g, 2.4, -3.9, 0, 4);
     toudai(g, env, 1.5, -2.6);
     K.bx(g, 0.5, 0.3, 0.32, M().kuro, -0.9, 0.15, -3.5); K.bx(g, 0.3, 0.03, 0.2, K.mat('#efe6d0'), -0.9, 0.32, -3.5);   // 文箱
@@ -433,7 +433,8 @@
     K.bx(g, 0.5, 0.04, 0.16, m.kuro, -1.25, 0.36, 1.2, 0.5); K.bx(g, 0.04, 0.3, 0.14, m.kuro, -1.45, 0.2, 1.1, 0.5); K.bx(g, 0.04, 0.3, 0.14, m.kuro, -1.05, 0.2, 1.3, 0.5);
     K.bx(g, 0.3, 0.02, 0.12, K.mat('#efe6d0'), -1.25, 0.39, 1.2, 0.5);
     tatami(g, 1.9, -1.1, -0.4, 'kourai'); kicho(g, env, 3.6, -2.6, -0.9, 'nibi'); kicho(g, env, -2.4, -2.8, 0.3, 'nibi');
-    toudai(g, env, 0.9, -2.6);
+    // 尼君と若紫の寄りで、灯の光が若紫の頭に重ならないよう棚側へ寄せる。
+    toudai(g, env, -1.15, -2.6);
     /* 手前（西面）の御簾：少し上げて。俯瞰では中が見えるよう、巻き上げた形だけ */
     for (i = -1; i < 4; i++) misu(g, env, d.x0 + (i + 0.5) * KEN, d.fz, KEN - 0.2, 0, opt.kaimami ? (i === 1 || i === 2 || i === 0 ? 1.5 : 0.95) : 1.7);
     /* 庭：山桜、小柴垣 */

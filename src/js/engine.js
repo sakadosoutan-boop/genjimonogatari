@@ -360,7 +360,7 @@
       persist();
       return UI.askRetry(n, [i]);
     }
-    var right = n.o.filter(function (x) { return x.ok; })[0], firstOk = !!o.ok && !retried;
+    var rights = n.o.filter(function (x) { return x.ok; }), right = rights[0], firstOk = !!o.ok && !retried;
     st.q++; if (firstOk) st.ok++;
     var as = st.astat[st.act] = Array.isArray(st.astat[st.act]) ? st.astat[st.act] : [0, 0];
     as[0]++; if (firstOk) as[1]++;
@@ -371,8 +371,8 @@
     apply(eff, firstOk ? '読み解いた' : '読み違えた');
     to = eff.go || nextOf(key);
     var first = retried ? n.o[p.first] : o;
-    st.picks.push({ k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: optLabel(right) });
-    if (st.picks.length > 60) st.picks.shift();
+    st.picks.push({ k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: rights.map(optLabel).join('／'),
+      retry: retried ? optLabel(o) : null });
     logLine(chapterNow().pov, optLabel(o), 0, 'a', o.ok ? (retried ? 2 : 1) : 0);
     st.phase = { node: key, kind: 'feedback', choice: i, ok: !!o.ok, retried: retried, after: to, r: eff.r || null, rw: eff.rw || null };
     persist();
@@ -505,15 +505,22 @@
     var ch = chapterNow(), cm = chMeta(st.ch), e = ch.endings[eid];
     stopActivity();
     stg('arrows', null); stg('speak', null);
-    if (st.act) cm.cleared[st.act] = 1;
+    // 授業の異聞は寄り道。本筋にしおりを挟み、今回の成績は最後に一度だけ集計する。
+    var resume = classroom() && e.kind === 'ibun' && cur.next;
+    if (resume && !entry(resume)) return brokenStory('本文の戻り先 ' + resume + ' がありません');
+    if (!resume && st.act) cm.cleared[st.act] = 1;
     cm.endings[eid] = 1;
     mode = 'end';
     bgm('title');
-    cm.save = null;
-    cm.q = (cm.q || 0) + st.q; cm.ok = (cm.ok || 0) + st.ok;
+    if (resume) {
+      cm.save = Object.assign({}, st, { node: resume, phase: null });
+    } else {
+      cm.save = null;
+      cm.q = (cm.q || 0) + st.q; cm.ok = (cm.ok || 0) + st.ok;
+    }
     saveMeta();
     screenNow = 'end';
-    UI.ending({ ch: ch, ending: e, q: st.q, ok: st.ok, picks: st.picks, meters: meterList(), furikaeri: ch.furikaeri || [],
+    UI.ending({ ch: ch, ending: e, resume: !!resume, q: st.q, ok: st.ok, picks: st.picks, meters: meterList(), furikaeri: ch.furikaeri || [],
       acts: (ch.acts || []).map(function (a) { var x = st.astat[a.id]; return { id: a.id, title: a.title, q: x ? x[0] : 0, ok: x ? x[1] : 0 }; }),
       bound: (ch.genbun || []).filter(function (g) { return cm.gen[g.id]; }).length, genTotal: (ch.genbun || []).length });
   }

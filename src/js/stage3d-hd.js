@@ -1760,6 +1760,10 @@
   HFig.prototype.setPose = function (name, instant, opt) {
     var TAB = F.POSE_TABLE, P = TAB[name] || TAB.sit, k, self = this;
     this.pose = TAB[name] ? name : 'sit'; name = this.pose;
+    // 御簾内の藤壺は扇を持つ上体ごと若宮側へ向け、目元を見せる。
+    if (this.id === 'fujitsubo' && name === 'fan') {
+      P = Object.assign({}, P, { yaw: -0.29, hp: 0.05 });
+    }
     // 平常時は肩の上に耳を置く。手の位置も同じ姿勢で解く。
     if (this.id === 'genji' && (name === 'sit' || name === 'stand')) {
       P = Object.assign({}, P, { lean: name === 'sit' ? 0.025 : 0.015, hp: 0.025 });
@@ -1860,6 +1864,18 @@
     var open = this.fem ? -0.04 : -0.48, shut = 0.62, b = this.blink > 0 ? Math.sin(this.blink * PI) : 0;
     var low = P.anim === 'weep' || this.pose === 'bow' ? 0.25 : 0;
     var h = this.head; if (h) {
+      if (h.sway) {
+        // 走りから立ち止まると、肩の毛先だけが少し遅れて揺れ戻る。
+        var run = P.anim === 'run', wave = Math.sin(t * (run ? 9 : 2.6) + ph - .7);
+        var flare = run ? .88 : this.pose === 'stand' ? .56 : .13;
+        var swing = (run ? .9 : this.pose === 'stand' ? .49 : .11) * wave - .7 * c.hy;
+        var follow = 1 - Math.exp(-dt * 7);
+        for (i = 0; i < h.sway.length; i++) {
+          var tip = h.sway[i];
+          tip[0] += (flare + .09 * wave - tip[0]) * follow;
+          tip[1] += (swing - tip[1]) * follow;
+        }
+      }
       if (h.open != null) { open = h.open; low = low ? 0.45 : 0; }
       for (i = 0; i < h.lids.length; i++) h.lids[i].rotation.x = open + low + (shut - open - low) * b;
       /* 口：話し手だけ、音節ほどの速さで小さく開け閉め */

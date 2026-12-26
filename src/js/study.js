@@ -114,12 +114,21 @@
     }).join('') + '<button type="button" class="' + cls + (tab ? '' : ' sub') + '" data-st="vert"' + at + ' aria-pressed="' + (vt ? 'true' : 'false') + '" aria-label="縦書きにする"' + (L.hinshi && has.hinshi ? ' title="品詞分解は横書きで見せます"' : '') + '><i aria-hidden="true"></i><span>縦書き</span></button>';
     return k + (tab ? '' : '</div>');
   }
+  // 考証メモで確認した大島本系の校訂本文との違い。本文・設問の読みは切り替えない。
+  var variants = {
+    w04: '「日もいと長きに」を「人なくて」、「小柴垣のもと」を「小柴垣のほど」、「持仏」を「仏」とする本文もあります。日の長さと人の不在で、源氏の手持ちぶさたの理由はどう変わるでしょう。',
+    w06: '「十ばかりにやあらむ」の「に」がない本文もあります。ここでは「に」を断定の助動詞「なり」の連用形として読みます。',
+    w08: '「少納言の乳母とぞ」を「少納言の乳母とこそ」とする本文もあります。係助詞の違いに注意しましょう。',
+    w15: '「まうでざりける」を、縮めた形の「までざりける」とする本文もあります。',
+    w16: '「光源氏」を「光る源氏」とする本文もあります。',
+    w19: '「女は」を「女人は」とする本文もあります。'
+  };
   function genHTML(ch, g, opts) {
     opts = opts || {};
     var L = St.layers, vt = vertical() && !L.hinshi;   // 品詞の札は横書きで見せる
     var has = hasOf(g);
     var k = '<div class="gj-gen' + (opts.compact ? ' compact' : '') + '" data-ch="' + esc(ch.id) + '" data-g="' + esc(g.id) + '"' + (opts.compact ? ' data-compact="1"' : '') + (opts.noLayers ? ' data-nolayers="1"' : '') + '>';
-    k += '<div class="gj-gen-h"><span class="gj-tag gen">原文</span><b>' + rich(g.title) + '</b>' + (g.scope ? '<span class="gj-scope">' + esc(g.scope) + '</span>' : '') + '</div>';
+    k += '<div class="gj-gen-h"><span class="gj-tag gen">原文</span><b>' + rich(g.title) + '</b>' + (g.scope ? '<span class="gj-scope">' + esc(g.scope === '教科書' ? '教科書採録例' : g.scope) + '</span>' : '') + '</div>';
     if (!opts.noLayers) k += layersHTML(ch, g, false);
     // 重ねた層の凡例と、押すと出る説明の場所
     var leg = '';
@@ -133,6 +142,11 @@
       return '<div class="gj-kg"><em class="gj-u-k k-' + esc(x.kind) + '">' + rich(x.w) + '</em>' + arrowHTML(x) + (x.note ? '<p>' + rich(x.note) + '</p>' : '') + '</div>';
     }).join('') + '</div>';
     if (L.chu && has.chu) k += '<dl class="gj-gen-chu">' + g.chu.map(function (c) { return '<div><dt>' + rich(c.w) + '</dt><dd>' + rich(c.x) + '</dd></div>'; }).join('') + '</dl>';
+    if (!opts.compact) {
+      var variant = ch.id === 'wakamurasaki' && variants[g.id];
+      k += '<details class="gj-source"><summary>本文の出典' + (variant ? 'と異文' : '') + '</summary><p>渋谷栄一校訂『源氏物語』を参照し、表記を一部整えました。異文は『新編日本古典文学全集』の形を補注で確認できた箇所で採用しています。お手元の教科書とは異なる場合があります。</p>' +
+        (variant ? '<p>' + esc(variant) + '</p>' : '') + '</details>';
+    }
     var bs = (g.bunpo || []).filter(function (b) { return G.bunpo && G.bunpo[b]; });
     if (bs.length) k += '<div class="gj-gen-bunpo"><span>図鑑</span>' + bs.map(function (b) { return '<button type="button" class="gj-chip link" data-st="zukan" data-id="' + esc(b) + '">' + rich(G.bunpo[b].title) + '</button>'; }).join('') + '</div>';
     return k + '</div>';
@@ -156,7 +170,7 @@
     k += '<div class="gj-book-list" role="tablist">' + list.map(function (g, i) {
       var ok = open(g);
       return '<button type="button" role="tab" class="gj-book-tab' + (cur && g.id === cur.id ? ' on' : '') + (info.bound[g.id] ? ' bound' : '') + '" data-st="bookgo" data-id="' + esc(g.id) + '"' + (ok ? '' : ' disabled') + ' aria-selected="' + (cur && g.id === cur.id) + '"' + (info.bound[g.id] ? ' title="綴じた段"' : '') + '>' +
-        '<small>' + (i + 1) + '</small>' + (ok ? G.esc(G.plain(g.title)) : '（まだ読んでいない段）') + (g.scope ? '<i>' + esc(g.scope) + '</i>' : '') + '</button>';
+        '<small>' + (i + 1) + '</small>' + (ok ? G.esc(G.plain(g.title)) : '（まだ読んでいない段）') + (g.scope ? '<i>' + esc(g.scope === '教科書' ? '教科書採録例' : g.scope) + '</i>' : '') + '</button>';
     }).join('') + '</div>';
     k += cur ? genHTML(ch, cur) : '<p class="gj-empty">まだ綴じた段がありません。物語を読み進めると、ここに原文が綴じられます。</p>';
     if (cur) {
@@ -225,7 +239,11 @@
   }
   function openChars(chId) {
     var ch = G.chapters[chId]; if (!ch) return;
-    var k = '<div class="gj-chars">' + castOf(ch).map(function (id) {
+    var k = '<details class="gj-source"><summary>装束と化粧の見方</summary>' +
+      '<p>人物の表情が伝わるよう、引眉やお歯黒などの化粧は省きました。衣の重ねの数や文様も簡略化しています。</p>' +
+      (ch.id === 'kiritsubo' ? '<p>帝の冠の後ろに付く帯を「纓（えい）」といいます。時代によって形が変わり、ここでは高い位置で後ろに反る姿に描きました。</p>' :
+       ch.id === 'wakamurasaki' ? '<p>若紫の「白き衣、山吹などのなえたる」は、白い衣の上に、表が薄朽葉色で裏が黄色の衣を重ねた姿と解釈しました。</p>' : '') +
+      '</details><div class="gj-chars">' + castOf(ch).map(function (id) {
       var c = G.chars[id], cut = (ch.cutin || {})[id] || [];
       return '<div class="gj-char">' + (G.Stage2D && G.Stage2D.dollSVG ? G.Stage2D.dollSVG(id) : sealHTML(id)) +
         '<div><h4>' + esc(cut[0] || c.name) + (id === ch.pov ? '<span class="gj-scope">あなた</span>' : '') + '</h4>' +

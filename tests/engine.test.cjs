@@ -70,7 +70,28 @@ for (const id of ['kiritsubo', 'wakamurasaki']) {
   test(id + '：はじめから本文どおりの結末まで通る（授業モード）', async () => {
     const w = boot(), E = w.GENJI.Engine, ch = w.GENJI.chapters[id];
     E.start(id);
-    await playToEnd(w);
+    // 決断を二度ともいったん保留して全62問を通る。最後の心情は誤答後、二つ目の読みを選ぶ。
+    let retried = false;
+    await playToEnd(w, { pick(n) {
+      if (id !== 'kiritsubo') return -1;
+      if (n.k === 'judge') return n.o.findIndex(o => /inamu|shibashi/.test(o.go || ''));
+      if (n.q.includes('藤壺を慕う幼い若宮')) {
+        if (retried) return n.o.map(o => !!o.ok).lastIndexOf(true);
+        retried = true;
+        return n.o.findIndex(o => !o.ok);
+      }
+      return -1;
+    } });
+    if (id === 'kiritsubo') {
+      const rows = w.document.querySelectorAll('.gj-picks li'), text = w.GENJI.UI.summaryText();
+      assert.equal(rows.length, 62);
+      assert.equal((text.match(/^[0-9]+[.] [○△◇]/gm) || []).length, rows.length);
+      for (const out of [w.document.querySelector('.gj-picks').textContent, text]) {
+        assert.match(out, /父の遺言。「本意」/);
+        assert.match(out, /再回答：幼い心に/);
+        assert.match(out, /本文の読み：顔も知らない母.*／幼い心に/);
+      }
+    }
     const st = E._state(), cm = E._meta().ch[id];
     assert.equal(ch.endings[st.ending || Object.keys(cm.endings)[0]].kind, 'true', '本文どおりの結末');
     assert.equal(Object.keys(cm.gen).length, ch.genbun.length, '原文の段がすべて綴じられる');
@@ -121,6 +142,26 @@ test('保存が使えなくても起動して遊べる', async () => {
   w.GENJI.Engine.start('kiritsubo');
   for (let i = 0; i < 30; i++) { step(w); await tick(1); }
   assert.ok(w.GENJI.Engine._state().node, '進められる');
+});
+
+test('授業の異聞は未完の段にしおりを残し、再開しても読解率を二重計上しない', async () => {
+  for (const [id, act, target] of [['kiritsubo', 'k0', 'k0-kisaki'], ['kiritsubo', 'k2', 'k2-owari'], ['wakamurasaki', 'w3', 'w3-saruha']]) {
+    const w = boot(), E = w.GENJI.Engine;
+    E.start(id, act === 'w3' ? 'w2' : act);
+    await playToEnd(w, { pick: n => n.k === 'judge' ? n.o.findIndex(o => /inamu|shibashi|ibun/.test(o.go || '') || o.fx?.kehai === 2) : -1 });
+    const cm = E._meta().ch[id];
+    assert.equal(cm.save.node, target);
+    assert.equal(cm.cleared[act], undefined);
+    assert.equal(cm.q, undefined);
+    const q = cm.save.q, bound = Object.keys(cm.gen).length;
+    const button = w.document.querySelector('.gj-end [data-gj="continue"]');
+    assert.match(button.textContent, /本文の分岐に戻る/);
+    button.click();
+    assert.equal(E._state().node, target);
+    assert.equal(E._state().q, q);
+    assert.equal(Object.keys(cm.gen).length, bound);
+    w.close();
+  }
 });
 
 test('挑戦モード：三つの異聞の結末に届き、表紙の記録に残る', async () => {

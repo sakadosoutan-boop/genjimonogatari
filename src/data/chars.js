@@ -42,7 +42,7 @@
     amagimi:   { name: '尼君', yomi: 'あまぎみ', full: '尼君（若紫の祖母）', seal: '尼',
                  look: { kind: 'ama', colors: ['#8c8a86', '#c8c6c0', '#efeeea'], note: '四十余ばかり。尼削ぎの髪、白く上品' } },
     murasaki:  { name: '若紫', yomi: 'わかむらさき', full: '若紫（十ばかりの少女・のちの紫の上）', seal: '紫',
-                 look: { kind: 'shojo', colors: ['#f4efe2', '#d9a441', '#e7c56a'], note: '白き衣、山吹などのなえたる' } },
+                 look: { kind: 'shojo', colors: ['#dfac68', '#efc64e', '#fff9ee'], note: '白き衣、山吹などのなえたる' } },
     shonagon:  { name: '少納言の乳母', yomi: 'しょうなごんのめのと', full: '少納言の乳母（若紫の世話役）', seal: '乳',
                  look: { kind: 'juni', colors: ['#8a5a44', '#d2a679', '#efe2c8', '#55704f'], note: '髪ゆるるかにいと長く' } },
     otona:     { name: '女房', yomi: 'にょうぼう', full: '尼君に仕える大人の女房', seal: '房',

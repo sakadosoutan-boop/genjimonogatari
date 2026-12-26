@@ -344,6 +344,16 @@
   .gj-cutin p { font-size: .74em; }
   .gj-cutin .gj-seal { font-size: 1.15em; }
 }
+/* 縦長の小画面では、長い選択肢だけを上帯と本文の間でスクロールする。 */
+@media (orientation: portrait) and (max-width: 719px) {
+  .gj-float-opts {
+    --gj-used: calc(var(--gj-safe-t) + var(--gj-safe-b) + var(--gj-top-h) + var(--gj-win-h) + var(--gj-tab-h) + 24px);
+    max-height: calc(100vh - var(--gj-used));
+    max-height: calc(100dvh - var(--gj-used));
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  }
+  .gj-float-opts .gj-opt:focus-visible { outline-offset: -4px; }
+}
 /* 横向きのスマホ：文字の窓を右に寄せ、左に舞台を広く残す。高さが足りないので、名札・札・選択肢は窓の中に並べ、窓ごと送る */
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --gj-top-h: 44px; }
