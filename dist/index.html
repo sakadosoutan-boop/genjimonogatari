@@ -152,7 +152,7 @@ html.gj-noruby rt { display: none; }
 .gj-doll { width: 56px; height: 47px; flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
 }
 
 </style>
@@ -361,7 +361,7 @@ html.gj-noruby rt { display: none; }
 /* 浮かべる選択肢（窓の上・舞台の上）。答えたら消える */
 .gj-float { position: absolute; left: 0; right: 0; bottom: calc(100% + var(--gj-tab-h) + 6px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; pointer-events: none; }
 .gj-float > * { pointer-events: auto; }
-.gj-float-opts { grid-column: 1; grid-row: 1; align-self: end; display: grid; gap: 6px; justify-items: stretch; animation: gj-rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+.gj-float-opts { grid-column: 1; grid-row: 1; align-self: end; display: grid; gap: 6px; justify-items: stretch; animation: gj-panel-in .2s ease both; }
 .gj-float .gj-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .gj-float .gj-opt { min-height: 52px; background: rgba(251, 247, 238, .86); border-color: rgba(184, 146, 58, .62); color: var(--gj-sumi); font-weight: 600; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35) inset, 0 6px 18px rgba(24, 12, 34, .22); }
 .gj-float .gj-opt:hover:not(:disabled) { background: rgba(255, 253, 248, .97); }
@@ -376,7 +376,7 @@ html.gj-noruby rt { display: none; }
 .gj-float .gj-opts.subject .gj-plate { flex-direction: row; gap: 8px; }
 .gj-float .gj-opts.subject .gj-seal { font-size: 1.1em; }
 .gj-stem-float { grid-column: 2; grid-row: 1; align-self: end; position: relative; margin: 0; max-width: 220px; max-height: calc(100vh - var(--gj-safe-t) - var(--gj-top-h) - var(--gj-win-h) - var(--gj-tab-h) - 48px); overflow: auto;
-  padding: 24px 10px 10px; border: 1px solid rgba(142, 53, 72, .45); border-radius: 6px; background: rgba(255, 253, 247, .86); box-shadow: inset 0 0 0 3px rgba(255, 253, 247, .5), inset 0 0 0 4px rgba(142, 53, 72, .14), 0 6px 18px rgba(24, 12, 34, .2); animation: gj-rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+  padding: 24px 10px 10px; border: 1px solid rgba(142, 53, 72, .45); border-radius: 6px; background: rgba(255, 253, 247, .86); box-shadow: inset 0 0 0 3px rgba(255, 253, 247, .5), inset 0 0 0 4px rgba(142, 53, 72, .14), 0 6px 18px rgba(24, 12, 34, .2); animation: gj-panel-in .2s ease both; }
 .gj-stem-float .gj-stem-k { left: auto; right: 8px; }
 .gj-stem-float .gj-stem { writing-mode: vertical-rl; height: min(13em, calc(100vh - var(--gj-safe-t) - var(--gj-top-h) - var(--gj-win-h) - var(--gj-tab-h) - 100px)); min-height: 6em; line-height: 2; margin: 0 auto; }
 .gj-opts { display: grid; gap: 8px; }
@@ -1050,6 +1050,55 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj-mode4 .gj-seg small { padding-left: 0; }
 @media (max-width: 560px) { .gj-mode4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .gj-sh small { margin-left: 8px; font-size: .72em; font-weight: 400; color: var(--gj-usuzumi); letter-spacing: .04em; }
+
+/* 問いと原文の順を数字でつなぎ、選択中も人物の顔を残す。 */
+.gj-step { color: var(--gj-suou); margin-right: .65em; font-size: .84em; white-space: nowrap; }
+.gj-choose { justify-self: start; padding: 3px 12px; border-radius: 5px; background: #432c50; color: #fff9ed; font-weight: 600; font-size: 14px; line-height: 1.45; }
+.gj-float-opts.scrollable .gj-choose::after { content: "　↕ スクロール"; color: #ffdf9b; font-weight: 400; }
+.gj-opts.subject .gj-plate .gj-seal { display: none; }
+.gj-gauge { margin-bottom: 8px; padding: 10px 14px; border-left: 4px solid var(--gj-line); }
+.gj-gauge.current { border-color: var(--gj-murasaki); background: var(--gj-usuyo); }
+.gj-gauge p { margin: 3px 0; }
+@media (min-width: 720px) and (min-height: 521px) {
+  .gj-float-opts { max-height: min(38vh, calc(74vh - var(--gj-win-h) - var(--gj-top-h) - var(--gj-tab-h) - 26px)); overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (orientation: portrait) and (max-width: 719px) {
+  .gj-float-opts { max-height: min(36vh, calc(100vh - var(--gj-used) - 108px)); max-height: min(36dvh, calc(100dvh - var(--gj-used) - 108px)); }
+}
+
+/* 問い、原文、選択肢の順に読む。解説に移ると通常の本文窓に戻る。 */
+.gj-answering .gj-cutin, .gj-answering .gj-caption { visibility: hidden; }
+@media (orientation: portrait), (min-height: 521px) {
+  .gj-p-ask.gj-noact { bottom: calc(var(--gj-safe-b) + 10px + var(--gj-float-h)); background-color: rgba(255,250,235,.95); }
+  .gj-p-ask.gj-noact .gj-float { display: block; top: calc(100% + 6px); bottom: auto; }
+  .gj-p-ask.gj-noact .gj-opt { background-color: rgba(255,252,244,.96); }
+}
+@media (min-width: 720px) and (min-height: 521px) {
+  .gj-p-ask.gj-with-source { --excerpt: min(31%, 300px); }
+  .gj-with-source .gj-wmain { margin-right: var(--excerpt); }
+  .gj-with-source .gj-stem-float {
+    position: absolute; right: 0; top: calc(-1 * var(--gj-win-h) - 4px);
+    width: var(--excerpt); max-width: none; direction: rtl; height: calc(var(--gj-win-h) - 4px); max-height: none;
+    border-width: 0 0 0 1px; border-radius: 0 8px 8px 0; padding: 22px 8px 4px;
+    background: rgba(239,226,208,.55); box-shadow: none;
+  }
+  .gj-with-source .gj-stem-float .gj-stem-k { direction: ltr; }
+  .gj-with-source .gj-stem-float .gj-stem { direction: ltr; height: 100%; min-height: 0; line-height: 1.75; }
+}
+@media (min-width: 720px) and (max-width: 940px) {
+  .gj-top .gj-tools .wide { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .gj-p-ask .gj-float .gj-opts:not(.short):not(.subject) { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 359px) and (orientation: portrait) {
+  html.gj-big .gj-p-ask.gj-noact { --gj-win-h: 156px; width: calc(100% - 12px); }
+  html.gj-big .gj-float-opts { max-height: min(37vh, calc(100vh - var(--gj-used) - 85px)); }
+  html.gj-big .gj-float .gj-opts:not(.subject) { grid-template-columns: 1fr; }
+  html.gj-big .gj-float .gj-opts:not(.subject) .gj-opt { padding: 5px 7px; gap: 6px; line-height: 1.35; }
+  html.gj-big .gj-float .gj-opts:not(.subject) .gj-opt.ng .gj-opt-m { left: 7px; right: auto; }
+}
 
 </style>
 <style>
@@ -7678,7 +7727,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     return g;
   };
   /* 曲線に沿う帯（髪の房・纓・紐）。pts を通り、幅 w(t)、厚み bulge、面の向き out */
-  function strip(M, pts, widths, bulge, out, nv, col, alphaFn, nu) {
+  function strip(M, pts, widths, bulge, out, nv, col, alphaFn, nu, drape) {
     var curve = new T.CatmullRomCurve3(pts.map(function (p) { return new T.Vector3(p[0], p[1], p[2]); }), false, 'centripetal');
     nv = nv || 16; nu = nu || 4;
     /* out が関数のときは、その点での外向き（頭の表面の法線）に帯を寝かせる（房が顔から突き出た板にならない） */
@@ -7695,6 +7744,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     M.surf(nu, nv, function (u, v, o) {
       var k = Math.round(v * nv), p = P[k], sd = S[k], n = N[k], w = W[k], a = u - 0.5, b = (typeof bulge === 'function' ? bulge(v) : bulge) * (1 - 4 * a * a);
       o[0] = p.x + sd.x * a * w + n.x * b; o[1] = p.y + sd.y * a * w + n.y * b; o[2] = p.z + sd.z * a * w + n.z * b;
+      if (drape) drape(o);
     }, col, 1, 1, false, false, alphaFn);
     return M;
   }
@@ -8379,12 +8429,32 @@ html.gj-big .gj-tool { font-size: 15px; }
     function fromHead(y, z) { var yy = ho.y + y * hs, zz = ho.z + z * hs, y2 = yy * ch - zz * sh, z2 = yy * sh + zz * ch; return fromUpper(Hn + y2, z2); }
     function fromUpper(y, z) { return [0, wy + y * ca - z * sa, y * sa + z * ca]; }
     var r = K.rng(this.seed * 31 | 0), N = this.tier === 'low' || this.far ? 6 : 10, white = lin('#ffffff'), j;
-    var spine = [];
+    var spine = [], drape;
     if (P.lie) {
       var h0 = fromHead(-0.05, -0.09);
       spine = [h0, [0.05, 0.05, h0[2] - 0.2], [0.18, 0.03, h0[2] - 0.45], [0.36, 0.025, h0[2] - 0.68], [0.6, 0.02, h0[2] - 0.8]];
     } else {
-      var sk = this._lower(!!P.st).userData.info, R = sk.foot(PI), o = [0, 0, 0], k2;
+      var sk = this._lower(!!P.st).userData.info, o = [0, 0, 0], k2;
+      var skirtBack = [];
+      for (k2 = 0; k2 <= 64; k2++) {
+        var edge = sk.S(PI, k2 / 64, 0.025, o).slice();
+        if (!skirtBack.length || edge[1] < skirtBack[skirtBack.length - 1][1]) skirtBack.push(edge);
+      }
+      // Catmull-Rom interpolation can cut through the robe between spine points.
+      // Keep the complete ribbon behind the skirt, including its backing.
+      drape = function (point) {
+        var y = point[1];
+        if (y > skirtBack[0][1] + 0.06) return;
+        for (var i = 1; i < skirtBack.length; i++) {
+          var upper = skirtBack[i - 1], lower = skirtBack[i];
+          if (y < lower[1]) continue;
+          var t = K.clamp((upper[1] - y) / (upper[1] - lower[1]), 0, 1);
+          var z = K.lerp(upper[2], lower[2], t);
+          var pull = 1 - smooth(skirtBack[0][1], skirtBack[0][1] + 0.06, y);
+          point[2] += Math.min(0, z - point[2]) * pull;
+          return;
+        }
+      };
       spine.push(fromHead(-0.038, -0.085), fromHead(-0.1, -0.104), fromUpper(Hn - 0.1, -0.142), fromUpper(Hn * 0.5, -0.16));
       /* 腰から下は裾の面（背の側）をなぞる。裾の面は表の衣の S() と同じ式 */
       var last = spine[spine.length - 1], zs = [];
@@ -8397,12 +8467,12 @@ html.gj-big .gj-tool { font-size: 15px; }
     /* 新しい頭：肩で広がり、背の上の方でゆるく束ねて（元結）、そこから床へ広がる */
     var widths = P.lie ? [0.14, 0.26, 0.32, 0.3, 0.12] : hzL ? [0.095, 0.17, 0.2, 0.115, 0.125, 0.17, 0.22, 0.26, 0.29, 0.31, 0.3] : [0.14, 0.18, 0.22, 0.25, 0.28, 0.3, 0.32, 0.34, 0.34, 0.3];
     /* 下地の一枚（房のすき間から下の衣が透けないように） */
-    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4);
+    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4, drape);
     for (j = 0; j < N; j++) {
       var f = (j + 0.5) / N - 0.5, len = 0.93 + r() * 0.07, wig = (r() - 0.5) * 0.02, lay = (j % 2) * 0.004 + r() * 0.002;
       var pts = spine.map(function (q, k) { var t = k / (spine.length - 1), wd = widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))]; return [q[0] + f * wd + wig * Math.sin(t * 9 + j), q[1] + lay * (1 - t * 0.6), q[2] - lay]; });
       var cut = Math.max(2, Math.round(pts.length * len)); pts = pts.slice(0, cut);
-      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))] / N) * 2.2; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3);
+      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))] / N) * 2.2; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3, drape);
     }
     this.longHair = this._mesh(this.pivot, M.build(), this.hmat); this.longHair.renderOrder = 2;
     if (this.motoyui) { this.motoyui.geometry.dispose(); this.pivot.remove(this.motoyui); this.motoyui = null; }
@@ -10089,7 +10159,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   }
   function resize() {
     if (!S.renderer) return;
-    var r = S.wrap.getBoundingClientRect();
+    var prevAspect = S.camera.aspect, r = S.wrap.getBoundingClientRect();
     S.w = Math.max(1, Math.round(r.width)); S.h = Math.max(1, Math.round(r.height));
     var dpr = root.devicePixelRatio || 1;
     S.renderer.setPixelRatio(S.q === 'high' ? Math.min(2, dpr) : Math.min(1.5, Math.max(1, dpr)));
@@ -10103,6 +10173,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     if (S.legend) S.legend.style.top = Math.round((S.topF || 0) * S.h + 6) + 'px';
     if (S.set) { fitWide(); K.fitLabels(S.set.g, S.camera, S.h); labelDensity(); }
     if (S.act && S.act.resize) S.act.resize();
+    if (!S.act && S.set && S.focusFig && prevAspect !== S.camera.aspect) focus(S.focusFig, S.faceFocus);
   }
   /* 上の帯（.gj-top）の高さを測る。人物の冠・頭が帯の下に隠れないよう、その分も除いて構図を決める（遊びの間は除かない） */
   function measureTop() {
@@ -10110,9 +10181,24 @@ html.gj-big .gj-tool { font-size: 15px; }
     var tb = doc.querySelector && doc.querySelector('.gj-top');
     if (tb && tb.offsetHeight && S.wrap) { var d = tb.getBoundingClientRect().bottom - S.wrap.getBoundingClientRect().top; if (d > 0 && d < S.h * 0.2) S.topF = (d + 6) / S.h; }
   }
+  // 選択肢に残された領域に同じ構図を収める。人物と障害物の位置関係は変えない。
+  function questionRoom(top, left) {
+    S.questionTop = top; S.questionLeft = left;
+    if (S.renderer && S.camera && S.h) viewOffset();
+  }
   function viewOffset() {
     var tf = S.act ? 0 : (S.topF || 0);
-    S.camera.setViewOffset(S.w, S.h, 0, S.h * (S.panel - tf) / 2, S.w, S.h);
+    var bottom = S.panel, x = 0, zoom = 1;
+    if (!S.act && S.questionTop) {
+      bottom = Math.max(bottom, 1 - (S.questionTop - 8) / S.h);
+      zoom = K.clamp((1 - bottom - tf) / (1 - S.panel - tf), .25, 1);
+    } else if (!S.act && S.questionLeft) {
+      x = (S.w - S.questionLeft) / 2;
+      zoom = S.questionLeft / S.w;
+      bottom = 0;
+    }
+    S.camera.zoom = zoom;
+    S.camera.setViewOffset(S.w, S.h, x, S.h * (bottom - tf) / 2, S.w, S.h);
     S.camera.updateProjectionMatrix();
   }
   function setQuality(q) {
@@ -10327,7 +10413,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   function focus(at, face) {
     if (!S.set || S.act) return;
     var c = S.set.cam, fs = S.set.figScale || 1, fd = S.set.focusDist || 5.2;
-    S.focusFig = null;
+    S.focusFig = null; S.faceFocus = !!face;
     if (!at || at === 'wide') { S.focusAt = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); return; }
     var narrow = S.camera.aspect < 0.8 ? 1.25 : 1;
     if (S.figs[at]) {
@@ -10355,13 +10441,28 @@ html.gj-big .gj-tool { font-size: 15px; }
       var solo = close && at === 'murasaki' && (f.pose === 'stand' || f.pose === 'run') &&
         !(S.contact && (S.contact.a === at || S.contact.b === at));
       if (solo) { pref = ry + 0.45; narrow = 1; }
-      var mate = close && !solo && mateOf(at), mh = mate && headOf(mate, new T.Vector3());
+      // 元服前の回想では、若宮に寄るときも父帝の顔を画面に残す。
+      var courtPair = at === 'wakamiya' && S.node.stage === 'seiryoden' && S.figs.mikado && S.figs.fujitsubo;
+      var mate = courtPair ? 'mikado' : close && !solo && mateOf(at);
+      var mh = mate && headOf(mate, new T.Vector3());
       if (mh) {
         var mp = S.figs[mate][0].root.position, sep = Math.sqrt((mh.x - h.x) * (mh.x - h.x) + (mh.z - h.z) * (mh.z - h.z)), aa = Math.atan2(mp.x - f.root.position.x, mp.z - f.root.position.z);   /* 向きは体の位置で（礼・泣く姿勢では頭どうしが寄って向きが定まらない） */
         var mry = S.figs[mate][0].root.rotation.y, want = Math.atan2(Math.sin(ry) + Math.sin(mry), Math.cos(ry) + Math.cos(mry)), c1 = aa + PI / 2, c2 = aa - PI / 2, d1 = Math.abs(Math.atan2(Math.sin(c1 - want), Math.cos(c1 - want))), d2 = Math.abs(Math.atan2(Math.sin(c2 - want), Math.cos(c2 - want)));
-        pref = d1 < d2 ? c1 : c2;
+        if (courtPair) {
+          // 向かい合う二人は、舞台の正面に近い側から横顔を捉える。
+          pref = Math.cos(c1 - c.az) > Math.cos(c2 - c.az) ? c1 : c2;
+        } else {
+          pref = d1 < d2 ? c1 : c2;
+        }
         rh = Math.max(rh, sep / 2 + 0.3 * sc); rv = Math.max(rv, Math.abs(mh.y - h.y) / 2 + 0.34 * sc);
         h = _v.set((h.x + mh.x) / 2, Math.max(h.y, mh.y), (h.z + mh.z) / 2); ty = (Math.min(headOf(at, _v2).y, mh.y) + h.y) / 2 - 0.16 * sc;
+      }
+      if (courtPair && mh) {
+        var childHead = headOf(at, _v2);
+        var pairTop = Math.max(headTopOf(at, childHead), headTopOf(mate, mh)) + 0.18 * sc;
+        var pairBottom = Math.min(childHead.y, mh.y) - 0.44 * sc;
+        ty = (pairTop + pairBottom) / 2;
+        rv = (pairTop - pairBottom) / 2;
       }
       /* 冠・烏帽子・髪のいちばん上まで、少し余白を残して収める（下の端はそのまま） */
       if (f.pose !== 'lie') { var top = headTopOf(at, h) + 0.07 * sc; if (top > ty + rv) { var bot = ty - rv; ty = (top + bot) / 2; rv = (top - bot) / 2; rh = Math.max(rh, rv); } }
@@ -10413,6 +10514,7 @@ html.gj-big .gj-tool { font-size: 15px; }
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
           var az = pref + offs[i], el = els[j], ce = Math.cos(el), dd = dist * kd * narrow;
           var cx = h.x + dd * Math.sin(az) * ce, cy = ty + dd * Math.sin(el), cz = h.z + dd * Math.cos(az) * ce;
+          if (courtPair && (kd < 1 || blocked(cx, cy, cz, mh.x, mh.y, mh.z))) continue;
           if (behindBlind && cx >= S.set.x0 - 0.06) continue;
           if (pass[2] && !clearOutline(cx, cy, cz)) continue;
           var sx = Math.cos(az) * 0.2 * sc, sz = -Math.sin(az) * 0.2 * sc;   /* 肩の幅ぶん左右も */
@@ -10741,7 +10843,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   }
 
   G.Stage3D = {
-    supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel,
+    supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel, questionRoom: questionRoom,
     setScene: setScene, focus: focusNode, speak: speak, pose: pose, fx: fx, arrows: arrows, activity: activity,
     _probe: probe, _state: S, _settle: settle, _frame: frameReport
   };
@@ -11875,6 +11977,12 @@ html.gj-big .gj-tool { font-size: 15px; }
     ui.addEventListener('input', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-st') && G.Study) G.Study.handle(t.getAttribute('data-st'), t); });
     document.addEventListener('keydown', onKey);
     el.body.addEventListener('scroll', checkMore);
+    root.addEventListener('resize', floatRoom);
+    if (root.ResizeObserver) {
+      var observer = new root.ResizeObserver(floatRoom);
+      observer.observe(el.panel);
+      observer.observe(el.float);
+    }
     return el;
   }
   function onClick(e) {
@@ -11965,12 +12073,21 @@ html.gj-big .gj-tool { font-size: 15px; }
     checkMore();
     return el.body;
   }
-  /** 浮かべた選択肢の高さを、絵巻の舞台に知らせる（絵巻はその分だけ上に縮めて、人物が選択肢に隠れないようにする）。 */
+  /** 選択肢の高さを測り、絵巻と3Dの両方で人物が見える範囲を更新する。 */
   function floatRoom() {
-    var fo = !el.panel.hidden && !el.float.hidden && el.float.querySelector('.gj-float-opts'), h = fo ? fo.offsetHeight + 6 : 0;
+    if (!root.document || !el.panel.isConnected) return;
+    var fo = el.reveal.hidden && !el.panel.hidden && !el.float.hidden && el.float.querySelector('.gj-float-opts'), h = fo ? fo.offsetHeight + 6 : 0;
     // 速く読み進めても、前の場面のメーター通知が選択肢の上に残らないようにする。
-    if (fo) el.notes.replaceChildren();
-    try { document.documentElement.style.setProperty('--gj-float-h', h + 'px'); } catch (e) {}
+    if (fo && el.notes.childElementCount) el.notes.replaceChildren();
+    var side = fo && root.matchMedia && root.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
+    document.documentElement.style.setProperty('--gj-float-h', h + 'px');
+    el.root.classList.toggle('gj-answering', !!fo);
+    if (G.stage && G.stage.questionRoom) {
+      var top = fo ? el.panel.getBoundingClientRect().top - el.wtabs.parentNode.offsetHeight : 0;
+      G.stage.questionRoom(fo && !side ? Math.max(1, top) : 0, side ? el.panel.getBoundingClientRect().left : 0);
+    }
+    if (fo) fo.classList.toggle('scrollable', fo.scrollHeight > fo.clientHeight + 1);
+    checkMore();
   }
   /** 上のふちの札だけを描きかえる（原文の層を切りかえたときなど）。 */
   function tabs(html) { el.wtabs.innerHTML = (html || '') + HIDE; }
@@ -12003,7 +12120,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   function meters(list, classroom) {
     el.meters.innerHTML = (list || []).map(function (m) {
       var span = (m.max - m.min) || 1, p = Math.max(0, Math.min(100, (m.val - m.min) / span * 100));
-      return '<button type="button" class="gj-meter t-' + esc(m.tone || 'good') + '" data-gj="meter" data-id="' + esc(m.id) + '" title="' + esc(m.name + '：' + (m.desc || '')) + '" aria-label="' + esc(m.name + ' ' + m.val + '／' + m.max) + '">' +
+      return '<button type="button" class="gj-meter t-' + esc(m.tone || 'good') + '" data-gj="meter" data-id="' + esc(m.id) + '" title="' + esc(m.name + '：' + (m.desc || '')) + '" aria-haspopup="dialog" aria-label="' + esc(m.name + ' ' + m.val + '／' + m.max + '　意味を見る') + '">' +
         '<span>' + esc(m.name) + '</span><b><i style="width:' + p.toFixed(0) + '%"></i></b><em>' + m.val + '</em></button>';
     }).join('');
     el.meters.classList.toggle('ref', !!classroom);
@@ -12128,8 +12245,8 @@ html.gj-big .gj-tool { font-size: 15px; }
       '<div class="gj-chapter-head">' + (chapterArt(c.id) || kumo()) + '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖</span><h1>' + esc(c.title) + '</h1><p class="gj-chapter-sub">' + esc(c.sub || '') + '</p></div>' +
       '<p class="gj-pov">' + (G.Study ? G.Study.sealHTML(c.pov) : '') + esc(c.povNote || '') + '</p>' +
       '<p class="gj-intro">' + rich(c.intro || '') + '</p>' +
-      (c.id === 'kiritsubo' ? '<p class="gj-title-note">入内や再出仕を断り続けると異聞に進みます。三つのメーターは更衣の境遇を表します。</p>' :
-        c.id === 'wakamurasaki' ? '<p class="gj-title-note">垣間見で少女がこちらを向いたとき、気配が5以上なら異聞に進みます。</p>' : '') +
+      (c.id === 'kiritsubo' ? '<p class="gj-title-note">入内や再出仕を断り続けると異聞に進みます。上の数字を押すと、帝の寵愛・周囲の非難・更衣の体調を確認できます。</p>' :
+        c.id === 'wakamurasaki' ? '<p class="gj-title-note">垣間見で少女がこちらを向いたとき、気配が5以上なら異聞に進みます。上の数字を押すと意味がわかります。</p>' : '') +
       '<div class="gj-chapter-go">' +
       (m.hasSave ? '<button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(c.id) + '">続きから<small>' + esc(m.where || '') + '</small></button>' : '') +
       '<button type="button" class="gj-btn' + (m.hasSave ? '' : ' gold') + '" data-gj="start" data-ch="' + esc(c.id) + '">はじめから読む</button>' + reviewButton(c.id) + '</div>' +
@@ -12338,19 +12455,19 @@ html.gj-big .gj-tool { font-size: 15px; }
   }
   /** 問い：窓には問いの一文だけ。選択肢は窓の上に、問う原文は広い画面では右に縦書きの帯で浮かべる（狭い画面では窓の中）。 */
   function ask(n, m) {
-    var stem = n.stem ? '<span class="gj-stem-k">問う原文</span><div class="gj-stem" lang="ja">' + rich(n.stem) + '</div>' : '';
+    var stem = n.stem ? '<span class="gj-stem-k">② 原文</span><div class="gj-stem" lang="ja">' + rich(n.stem) + '</div>' : '';
     var short = n.k !== 'subject' && n.o.every(function (o) { return G.plain(o.x || '').length <= 13; });
     var tag = '<span class="gj-tag k-' + esc(n.k) + '">' + (ASK[n.k] || '問い') + '</span>';
-    var body = '<div class="gj-ask k-' + esc(n.k) + (n.stem ? ' has-stem' : '') + '"><p class="gj-ask-q">' + rich(n.q) + '</p>' +
+    var body = '<div class="gj-ask k-' + esc(n.k) + (n.stem ? ' has-stem' : '') + '"><p class="gj-ask-q"><span class="gj-step">① 問い</span>' + rich(n.q) + '</p>' +
       (n.stem ? '<div class="gj-stem-wrap gj-stem-in">' + stem + '</div>' : '') +
       '<div class="gj-fb-slot"></div>' +
       (n.hint ? '<div class="gj-hint" hidden><b>着眼点</b><p>' + rich(n.hint) + '</p></div>' : '') +
       '<p class="gj-askfoot">' + (n.k === 'judge' ? '<span class="gj-judge-p">あなたなら、どうする？</span>' : '') + '<span class="gj-keyhint">1〜' + m.order.length + ' キーでも選べます</span></p></div>';
     var float = (n.stem ? '<div class="gj-stem-wrap gj-stem-float" role="note" aria-label="問う原文">' + stem + '</div>' : '') +
-      '<div class="gj-float-opts">' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
+      '<div class="gj-float-opts"><div class="gj-choose">' + (n.stem ? '③' : '②') + ' 答えを選ぶ</div>' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
       m.order.map(function (i, kk) { return optHTML(n, n.o[i], i, kk); }).join('') + '</div></div>';
     var tabs = n.hint ? '<button type="button" class="gj-wtab gj-hint-b" data-gj="hint" aria-pressed="false" title="着眼点（ヒント）を見る"><i aria-hidden="true">？</i><span>ヒント</span></button>' : '';
-    setBody({ who: n.w ? speakerHTML(n.w, m.pov, null, tag) : speakerHTML(null, null, null, tag), tabs: tabs, body: body, float: float }, 'gj-p-ask' + (n.k === 'judge' ? ' gj-p-judge' : ''));
+    setBody({ who: n.w ? speakerHTML(n.w, m.pov, null, tag) : speakerHTML(null, null, null, tag), tabs: tabs, body: body, float: float }, 'gj-p-ask' + (n.stem ? ' gj-with-source' : '') + (n.k === 'judge' ? ' gj-p-judge' : ''));
     if (m.hinted) showHint();
     if (m.wrong && m.wrong.length) askRetry(n, m.wrong);
     else { var f = el.float.querySelector('.gj-opt'); if (f && f.focus && !('ontouchstart' in root)) try { f.focus({ preventScroll: true }); } catch (e) {} }
@@ -12407,7 +12524,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     if (fo) fo.parentNode.removeChild(fo);
     el.float.hidden = !el.float.querySelector('.gj-stem-float');
     el.panel.classList.toggle('gj-has-float', !el.float.hidden);
-    el.panel.classList.remove('gj-noact');
+    el.panel.classList.remove('gj-noact', 'gj-with-source');
     floatRoom();
     var slot = el.body.querySelector('.gj-fb-slot');
     if (slot) slot.innerHTML = feedbackHTML(n, m);
@@ -12449,6 +12566,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   function textHidden(on) {
     el.root.classList.toggle('gj-text-hidden', !!on);
     el.reveal.hidden = !on;
+    floatRoom();
   }
 
   /* ---------- 帯・札・暗転・お知らせ ---------- */
@@ -13477,7 +13595,16 @@ html.gj-big .gj-tool { font-size: 15px; }
       var s = meta.settings; meta = blankMeta(); meta.settings = s; saveMeta();
       UI.closeModal(); showTitle(); UI.toast('記録を消しました');
     },
-    meter: function (b) { var m = meterList().filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]; if (m) UI.toast(m.name + '：' + (m.desc || '') + (classroom() ? '（授業モードでは参考）' : '')); },
+    meter: function (b) {
+      if (!st) return;
+      var id = b.getAttribute('data-id'), ch = chapterNow();
+      var list = meterList().map(function (m) {
+        return '<div class="gj-gauge' + (id === m.id ? ' current' : '') + '"><b>' + G.esc(m.name) + '　' + m.val + '／' + m.max + '</b><p>' + G.esc(m.desc || '') + '</p></div>';
+      }).join('');
+      var how = ch.id === 'kiritsubo' ? '入内や再出仕を断り続けると異聞へ進みます。三つの数値は更衣の境遇を示します。' :
+        ch.id === 'wakamurasaki' ? '少女がこちらを向いた場面の決断後、気配が5以上なら異聞へ進みます。心ひかれは源氏の気持ちを示します。' : '';
+      UI.modal({ id: 'meters', title: '数値の見方', html: list + '<p>「異聞」は原文とは異なる結末です。' + how + (classroom() ? '授業モードでは異聞から本文に戻れます。' : '') + '</p><p>読解率は読解問題に一度目で正解した割合です。登場人物として行動を選ぶ「決断」は採点に含みません。</p>' });
+    },
     hide: function () { UI.textHidden(true); },
     reveal: function () { UI.textHidden(false); },
     closemodal: function () { UI.closeModal(); },

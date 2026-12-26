@@ -86,7 +86,7 @@ async function smallQuestions(browser) {
   for (const k of ['h','1','Enter','Space']) await p.keyboard.press(k);
   assert.deepEqual(await snap(), before, '非表示中に採点しない');
   await p.keyboard.press('Escape');
-  for (const [width,height] of [[320,568],[375,667],[390,844]]) {
+  for (const [width,height] of [[320,568],[360,800],[375,667],[390,844],[768,1024],[1024,768],[1180,820]]) {
     await p.setViewportSize({width,height});
     for (const big of [false,true]) {
       const result = await p.evaluate(({big,real}) => {
@@ -98,6 +98,9 @@ async function smallQuestions(browser) {
           for (const act of c.acts) for (const n of act.nodes) if (n.t === 'ask') {
             GENJI.UI.ask(n,{pov:c.pov,order:n.o.map((_,i)=>i)});
             const f = document.querySelector('.gj-float-opts');
+            const q = document.querySelector('.gj-panel');
+            if (f.getBoundingClientRect().top < q.getBoundingClientRect().bottom - 1 ||
+                f.getBoundingClientRect().bottom > innerHeight + 1) failed.push([act.id,'問いと選択肢の位置',n.q]);
             for (const o of f.querySelectorAll('.gj-opt')) {
               count++;
               o.scrollIntoView({block:'nearest',behavior:'instant'});

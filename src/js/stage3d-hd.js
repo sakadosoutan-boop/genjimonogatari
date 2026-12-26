@@ -802,7 +802,7 @@
     return g;
   };
   /* 曲線に沿う帯（髪の房・纓・紐）。pts を通り、幅 w(t)、厚み bulge、面の向き out */
-  function strip(M, pts, widths, bulge, out, nv, col, alphaFn, nu) {
+  function strip(M, pts, widths, bulge, out, nv, col, alphaFn, nu, drape) {
     var curve = new T.CatmullRomCurve3(pts.map(function (p) { return new T.Vector3(p[0], p[1], p[2]); }), false, 'centripetal');
     nv = nv || 16; nu = nu || 4;
     /* out が関数のときは、その点での外向き（頭の表面の法線）に帯を寝かせる（房が顔から突き出た板にならない） */
@@ -819,6 +819,7 @@
     M.surf(nu, nv, function (u, v, o) {
       var k = Math.round(v * nv), p = P[k], sd = S[k], n = N[k], w = W[k], a = u - 0.5, b = (typeof bulge === 'function' ? bulge(v) : bulge) * (1 - 4 * a * a);
       o[0] = p.x + sd.x * a * w + n.x * b; o[1] = p.y + sd.y * a * w + n.y * b; o[2] = p.z + sd.z * a * w + n.z * b;
+      if (drape) drape(o);
     }, col, 1, 1, false, false, alphaFn);
     return M;
   }
@@ -1503,12 +1504,32 @@
     function fromHead(y, z) { var yy = ho.y + y * hs, zz = ho.z + z * hs, y2 = yy * ch - zz * sh, z2 = yy * sh + zz * ch; return fromUpper(Hn + y2, z2); }
     function fromUpper(y, z) { return [0, wy + y * ca - z * sa, y * sa + z * ca]; }
     var r = K.rng(this.seed * 31 | 0), N = this.tier === 'low' || this.far ? 6 : 10, white = lin('#ffffff'), j;
-    var spine = [];
+    var spine = [], drape;
     if (P.lie) {
       var h0 = fromHead(-0.05, -0.09);
       spine = [h0, [0.05, 0.05, h0[2] - 0.2], [0.18, 0.03, h0[2] - 0.45], [0.36, 0.025, h0[2] - 0.68], [0.6, 0.02, h0[2] - 0.8]];
     } else {
-      var sk = this._lower(!!P.st).userData.info, R = sk.foot(PI), o = [0, 0, 0], k2;
+      var sk = this._lower(!!P.st).userData.info, o = [0, 0, 0], k2;
+      var skirtBack = [];
+      for (k2 = 0; k2 <= 64; k2++) {
+        var edge = sk.S(PI, k2 / 64, 0.025, o).slice();
+        if (!skirtBack.length || edge[1] < skirtBack[skirtBack.length - 1][1]) skirtBack.push(edge);
+      }
+      // Catmull-Rom interpolation can cut through the robe between spine points.
+      // Keep the complete ribbon behind the skirt, including its backing.
+      drape = function (point) {
+        var y = point[1];
+        if (y > skirtBack[0][1] + 0.06) return;
+        for (var i = 1; i < skirtBack.length; i++) {
+          var upper = skirtBack[i - 1], lower = skirtBack[i];
+          if (y < lower[1]) continue;
+          var t = K.clamp((upper[1] - y) / (upper[1] - lower[1]), 0, 1);
+          var z = K.lerp(upper[2], lower[2], t);
+          var pull = 1 - smooth(skirtBack[0][1], skirtBack[0][1] + 0.06, y);
+          point[2] += Math.min(0, z - point[2]) * pull;
+          return;
+        }
+      };
       spine.push(fromHead(-0.038, -0.085), fromHead(-0.1, -0.104), fromUpper(Hn - 0.1, -0.142), fromUpper(Hn * 0.5, -0.16));
       /* 腰から下は裾の面（背の側）をなぞる。裾の面は表の衣の S() と同じ式 */
       var last = spine[spine.length - 1], zs = [];
@@ -1521,12 +1542,12 @@
     /* 新しい頭：肩で広がり、背の上の方でゆるく束ねて（元結）、そこから床へ広がる */
     var widths = P.lie ? [0.14, 0.26, 0.32, 0.3, 0.12] : hzL ? [0.095, 0.17, 0.2, 0.115, 0.125, 0.17, 0.22, 0.26, 0.29, 0.31, 0.3] : [0.14, 0.18, 0.22, 0.25, 0.28, 0.3, 0.32, 0.34, 0.34, 0.3];
     /* 下地の一枚（房のすき間から下の衣が透けないように） */
-    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4);
+    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4, drape);
     for (j = 0; j < N; j++) {
       var f = (j + 0.5) / N - 0.5, len = 0.93 + r() * 0.07, wig = (r() - 0.5) * 0.02, lay = (j % 2) * 0.004 + r() * 0.002;
       var pts = spine.map(function (q, k) { var t = k / (spine.length - 1), wd = widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))]; return [q[0] + f * wd + wig * Math.sin(t * 9 + j), q[1] + lay * (1 - t * 0.6), q[2] - lay]; });
       var cut = Math.max(2, Math.round(pts.length * len)); pts = pts.slice(0, cut);
-      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))] / N) * 2.2; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3);
+      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))] / N) * 2.2; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3, drape);
     }
     this.longHair = this._mesh(this.pivot, M.build(), this.hmat); this.longHair.renderOrder = 2;
     if (this.motoyui) { this.motoyui.geometry.dispose(); this.pivot.remove(this.motoyui); this.motoyui = null; }

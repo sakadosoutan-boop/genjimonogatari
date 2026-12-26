@@ -679,7 +679,16 @@
       var s = meta.settings; meta = blankMeta(); meta.settings = s; saveMeta();
       UI.closeModal(); showTitle(); UI.toast('記録を消しました');
     },
-    meter: function (b) { var m = meterList().filter(function (x) { return x.id === b.getAttribute('data-id'); })[0]; if (m) UI.toast(m.name + '：' + (m.desc || '') + (classroom() ? '（授業モードでは参考）' : '')); },
+    meter: function (b) {
+      if (!st) return;
+      var id = b.getAttribute('data-id'), ch = chapterNow();
+      var list = meterList().map(function (m) {
+        return '<div class="gj-gauge' + (id === m.id ? ' current' : '') + '"><b>' + G.esc(m.name) + '　' + m.val + '／' + m.max + '</b><p>' + G.esc(m.desc || '') + '</p></div>';
+      }).join('');
+      var how = ch.id === 'kiritsubo' ? '入内や再出仕を断り続けると異聞へ進みます。三つの数値は更衣の境遇を示します。' :
+        ch.id === 'wakamurasaki' ? '少女がこちらを向いた場面の決断後、気配が5以上なら異聞へ進みます。心ひかれは源氏の気持ちを示します。' : '';
+      UI.modal({ id: 'meters', title: '数値の見方', html: list + '<p>「異聞」は原文とは異なる結末です。' + how + (classroom() ? '授業モードでは異聞から本文に戻れます。' : '') + '</p><p>読解率は読解問題に一度目で正解した割合です。登場人物として行動を選ぶ「決断」は採点に含みません。</p>' });
+    },
     hide: function () { UI.textHidden(true); },
     reveal: function () { UI.textHidden(false); },
     closemodal: function () { UI.closeModal(); },

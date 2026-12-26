@@ -54,7 +54,7 @@ GitHub の **Settings → Pages** で Source を「GitHub Actions」にすると
 |---|---|
 | `npm test` | 帖データの静的検証 → 進行・保存・学習機能の回帰テスト（jsdom） |
 | `npm run test:browser` | 実ブラウザ（Chromium）で PC・スマホ縦・3D を確認 |
-| `node tests/full-play.cjs pc dist/index.html` | 両帖を実際の画面で最後まで自動操作。pc は3D授業、phone は縦画面3D挑戦、small は小型画面の絵巻授業。要 Chromium・3D は WebGL 対応環境 |
+| `node tests/full-play.cjs pc dist/index.html` | 両帖を実際の画面で最後まで自動操作。tablet は桐壺を横、若紫を縦にしてタッチ操作。pc は3D授業、phone は縦画面3D挑戦、small は小型画面の絵巻授業。要 Chromium・3D は WebGL 対応環境 |
 | `npm run build` | 一枚にまとめた `dist/index.html` を作る |
 
 - 取り決め（データ形式・舞台 API）は `docs/CONTRACT.md`。**帖＝データ 1 ファイル**（`src/data/<帖>.js`）で、帖を足すときは `index.html` に 1 行足すだけにしてあります。

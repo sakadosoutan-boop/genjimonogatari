@@ -133,7 +133,7 @@
   }
   function resize() {
     if (!S.renderer) return;
-    var r = S.wrap.getBoundingClientRect();
+    var prevAspect = S.camera.aspect, r = S.wrap.getBoundingClientRect();
     S.w = Math.max(1, Math.round(r.width)); S.h = Math.max(1, Math.round(r.height));
     var dpr = root.devicePixelRatio || 1;
     S.renderer.setPixelRatio(S.q === 'high' ? Math.min(2, dpr) : Math.min(1.5, Math.max(1, dpr)));
@@ -147,6 +147,7 @@
     if (S.legend) S.legend.style.top = Math.round((S.topF || 0) * S.h + 6) + 'px';
     if (S.set) { fitWide(); K.fitLabels(S.set.g, S.camera, S.h); labelDensity(); }
     if (S.act && S.act.resize) S.act.resize();
+    if (!S.act && S.set && S.focusFig && prevAspect !== S.camera.aspect) focus(S.focusFig, S.faceFocus);
   }
   /* 上の帯（.gj-top）の高さを測る。人物の冠・頭が帯の下に隠れないよう、その分も除いて構図を決める（遊びの間は除かない） */
   function measureTop() {
@@ -154,9 +155,24 @@
     var tb = doc.querySelector && doc.querySelector('.gj-top');
     if (tb && tb.offsetHeight && S.wrap) { var d = tb.getBoundingClientRect().bottom - S.wrap.getBoundingClientRect().top; if (d > 0 && d < S.h * 0.2) S.topF = (d + 6) / S.h; }
   }
+  // 選択肢に残された領域に同じ構図を収める。人物と障害物の位置関係は変えない。
+  function questionRoom(top, left) {
+    S.questionTop = top; S.questionLeft = left;
+    if (S.renderer && S.camera && S.h) viewOffset();
+  }
   function viewOffset() {
     var tf = S.act ? 0 : (S.topF || 0);
-    S.camera.setViewOffset(S.w, S.h, 0, S.h * (S.panel - tf) / 2, S.w, S.h);
+    var bottom = S.panel, x = 0, zoom = 1;
+    if (!S.act && S.questionTop) {
+      bottom = Math.max(bottom, 1 - (S.questionTop - 8) / S.h);
+      zoom = K.clamp((1 - bottom - tf) / (1 - S.panel - tf), .25, 1);
+    } else if (!S.act && S.questionLeft) {
+      x = (S.w - S.questionLeft) / 2;
+      zoom = S.questionLeft / S.w;
+      bottom = 0;
+    }
+    S.camera.zoom = zoom;
+    S.camera.setViewOffset(S.w, S.h, x, S.h * (bottom - tf) / 2, S.w, S.h);
     S.camera.updateProjectionMatrix();
   }
   function setQuality(q) {
@@ -371,7 +387,7 @@
   function focus(at, face) {
     if (!S.set || S.act) return;
     var c = S.set.cam, fs = S.set.figScale || 1, fd = S.set.focusDist || 5.2;
-    S.focusFig = null;
+    S.focusFig = null; S.faceFocus = !!face;
     if (!at || at === 'wide') { S.focusAt = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); return; }
     var narrow = S.camera.aspect < 0.8 ? 1.25 : 1;
     if (S.figs[at]) {
@@ -399,13 +415,28 @@
       var solo = close && at === 'murasaki' && (f.pose === 'stand' || f.pose === 'run') &&
         !(S.contact && (S.contact.a === at || S.contact.b === at));
       if (solo) { pref = ry + 0.45; narrow = 1; }
-      var mate = close && !solo && mateOf(at), mh = mate && headOf(mate, new T.Vector3());
+      // 元服前の回想では、若宮に寄るときも父帝の顔を画面に残す。
+      var courtPair = at === 'wakamiya' && S.node.stage === 'seiryoden' && S.figs.mikado && S.figs.fujitsubo;
+      var mate = courtPair ? 'mikado' : close && !solo && mateOf(at);
+      var mh = mate && headOf(mate, new T.Vector3());
       if (mh) {
         var mp = S.figs[mate][0].root.position, sep = Math.sqrt((mh.x - h.x) * (mh.x - h.x) + (mh.z - h.z) * (mh.z - h.z)), aa = Math.atan2(mp.x - f.root.position.x, mp.z - f.root.position.z);   /* 向きは体の位置で（礼・泣く姿勢では頭どうしが寄って向きが定まらない） */
         var mry = S.figs[mate][0].root.rotation.y, want = Math.atan2(Math.sin(ry) + Math.sin(mry), Math.cos(ry) + Math.cos(mry)), c1 = aa + PI / 2, c2 = aa - PI / 2, d1 = Math.abs(Math.atan2(Math.sin(c1 - want), Math.cos(c1 - want))), d2 = Math.abs(Math.atan2(Math.sin(c2 - want), Math.cos(c2 - want)));
-        pref = d1 < d2 ? c1 : c2;
+        if (courtPair) {
+          // 向かい合う二人は、舞台の正面に近い側から横顔を捉える。
+          pref = Math.cos(c1 - c.az) > Math.cos(c2 - c.az) ? c1 : c2;
+        } else {
+          pref = d1 < d2 ? c1 : c2;
+        }
         rh = Math.max(rh, sep / 2 + 0.3 * sc); rv = Math.max(rv, Math.abs(mh.y - h.y) / 2 + 0.34 * sc);
         h = _v.set((h.x + mh.x) / 2, Math.max(h.y, mh.y), (h.z + mh.z) / 2); ty = (Math.min(headOf(at, _v2).y, mh.y) + h.y) / 2 - 0.16 * sc;
+      }
+      if (courtPair && mh) {
+        var childHead = headOf(at, _v2);
+        var pairTop = Math.max(headTopOf(at, childHead), headTopOf(mate, mh)) + 0.18 * sc;
+        var pairBottom = Math.min(childHead.y, mh.y) - 0.44 * sc;
+        ty = (pairTop + pairBottom) / 2;
+        rv = (pairTop - pairBottom) / 2;
       }
       /* 冠・烏帽子・髪のいちばん上まで、少し余白を残して収める（下の端はそのまま） */
       if (f.pose !== 'lie') { var top = headTopOf(at, h) + 0.07 * sc; if (top > ty + rv) { var bot = ty - rv; ty = (top + bot) / 2; rv = (top - bot) / 2; rh = Math.max(rh, rv); } }
@@ -457,6 +488,7 @@
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
           var az = pref + offs[i], el = els[j], ce = Math.cos(el), dd = dist * kd * narrow;
           var cx = h.x + dd * Math.sin(az) * ce, cy = ty + dd * Math.sin(el), cz = h.z + dd * Math.cos(az) * ce;
+          if (courtPair && (kd < 1 || blocked(cx, cy, cz, mh.x, mh.y, mh.z))) continue;
           if (behindBlind && cx >= S.set.x0 - 0.06) continue;
           if (pass[2] && !clearOutline(cx, cy, cz)) continue;
           var sx = Math.cos(az) * 0.2 * sc, sz = -Math.sin(az) * 0.2 * sc;   /* 肩の幅ぶん左右も */
@@ -785,7 +817,7 @@
   }
 
   G.Stage3D = {
-    supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel,
+    supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel, questionRoom: questionRoom,
     setScene: setScene, focus: focusNode, speak: speak, pose: pose, fx: fx, arrows: arrows, activity: activity,
     _probe: probe, _state: S, _settle: settle, _frame: frameReport
   };

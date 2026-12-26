@@ -1,9 +1,9 @@
-// 実際の両帖を表紙から結末まで操作する。node tests/full-play.cjs pc|phone|small|edge [dist/index.html]
+// 実際の両帖を表紙から結末まで操作する。node tests/full-play.cjs pc|phone|small|edge|tablet [dist/index.html]
 const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path'), fs = require('node:fs'), assert = require('node:assert/strict');
 const profile = process.argv[2] || 'pc';
-const [width,height,view] = {edge:[1280,800,'3d'],pc:[1280,800,'3d'],phone:[390,844,'3d'],small:[320,568,'2d']}[profile];
+const [width,height,view] = {tablet:[1024,768,'3d'],edge:[1280,800,'3d'],pc:[1280,800,'3d'],phone:[390,844,'3d'],small:[320,568,'2d']}[profile];
 const url = pathToFileURL(path.resolve(__dirname,'..',process.argv[3] || 'index.html')).href;
 const out = path.resolve(__dirname,'../test-output/play',profile);
 fs.mkdirSync(out,{recursive:true});
@@ -47,8 +47,9 @@ function step() {
  const browser = await chromium.launch({channel:profile==='edge'?'msedge':'chromium',headless:profile!=='edge',args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});
  try {
  for (const ch of ['kiritsubo','wakamurasaki']) {
-  const mobile = width < 600, errors = [];
-  const p = await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile});
+  const mobile = width < 600 || profile === 'tablet', errors = [];
+  const viewport = profile === 'tablet' && ch === 'wakamurasaki' ? {width:height,height:width} : {width,height};
+  const p = await browser.newPage({viewport,hasTouch:mobile,isMobile:mobile});
   p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(({view,profile})=>localStorage.setItem('genji:v1',JSON.stringify({v:1,settings:{view,instant:true,classroom:profile!=='phone',ruby:true},ch:{}})),{view,profile});
   await p.goto(url);
