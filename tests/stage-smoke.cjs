@@ -113,6 +113,7 @@ async function figures(browser, viewport, label) {
       return cameraX < s.set.x0 - .05 && g.t.x < s.set.x0;
     });
   });
+  await require('./portrait-scenes.cjs')(p);
   assert.ok(visible, label + ': 藤壺と寄りのカメラが共に御簾の内側');
   assert.deepEqual(errors, [], label + ': エラーなし');
   await p.close();

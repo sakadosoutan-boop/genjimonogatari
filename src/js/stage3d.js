@@ -395,7 +395,11 @@
       /* 嬰児を抱く人・抱かれた嬰児：胸の嬰児まで収める */
       if (close && (f.pose === 'hold' || f.held)) { rv = 0.4 * sc; ty = h.y - (f.held ? 0.06 : 0.17) * sc; rh = rv * 1.15; }
       /* 撫でる・撫でられる二人（体が重なるほどそばの二人も）：二人の頭のあいだを中心に、二人とも収まる大きさ。二人を結ぶ線を、二人の顔の向きの平均の側（前）から見る */
-      var mate = close && mateOf(at), mh = mate && headOf(mate, new T.Vector3());
+      // 若紫が立って話す場面は一人に寄る。撫でる動作と座位では二人を残す。
+      var solo = close && at === 'murasaki' && (f.pose === 'stand' || f.pose === 'run') &&
+        !(S.contact && (S.contact.a === at || S.contact.b === at));
+      if (solo) { pref = ry + 0.45; narrow = 1; }
+      var mate = close && !solo && mateOf(at), mh = mate && headOf(mate, new T.Vector3());
       if (mh) {
         var mp = S.figs[mate][0].root.position, sep = Math.sqrt((mh.x - h.x) * (mh.x - h.x) + (mh.z - h.z) * (mh.z - h.z)), aa = Math.atan2(mp.x - f.root.position.x, mp.z - f.root.position.z);   /* 向きは体の位置で（礼・泣く姿勢では頭どうしが寄って向きが定まらない） */
         var mry = S.figs[mate][0].root.rotation.y, want = Math.atan2(Math.sin(ry) + Math.sin(mry), Math.cos(ry) + Math.cos(mry)), c1 = aa + PI / 2, c2 = aa - PI / 2, d1 = Math.abs(Math.atan2(Math.sin(c1 - want), Math.cos(c1 - want))), d2 = Math.abs(Math.atan2(Math.sin(c2 - want), Math.cos(c2 - want)));
@@ -416,6 +420,28 @@
       /* ほかの人物も遮る物として数える（頭の高さまで）。抱かれた嬰児・抱く人・撫でる相手は除く */
       S.figOcc = (S.set.occ || []).slice();
       for (var k2 in S.figs) if (k2 !== at && k2 !== mate && k2 !== f.held && !S.figs[k2][0].held) S.figs[k2].forEach(function (o) { var hp = headOf(k2, _v2); S.figOcc.push({ x: o.root.position.x, z: o.root.position.z, r: 0.3 * o.root.scale.x, top: hp ? hp.y + 0.12 * o.root.scale.x : 1.4 }); });
+      // 主役の背後にも注意する。頭や発光部が主役の輪郭に重なる構図は後回しにする。
+      var silhouettes = [];
+      if (close && !mh && !f.held && f.pose !== 'lie') {
+        S.order.forEach(function (id) {
+          if (id !== at) S.figs[id].forEach(function (o) {
+            if (!o.held) silhouettes.push({ p: o.headWorld(new T.Vector3()), r: 0.115 * o.root.scale.x });
+          });
+        });
+        (S.set.lamps || []).forEach(function (l) { silhouettes.push({ p: l.s.position, r: 0.19 }); });
+      }
+      function clearOutline(cx, cy, cz) {
+        var dx = h.x - cx, dy = h.y - cy, dz = h.z - cz, len2 = dx*dx + dy*dy + dz*dz;
+        for (var k = 0; k < silhouettes.length; k++) {
+          var o = silhouettes[k], x = o.p.x - cx, y = o.p.y - cy, z = o.p.z - cz;
+          var u = (x*dx + y*dy + z*dz) / len2;
+          if (u <= 0) continue;
+          var radius = o.r + 0.13 * sc * u;
+          x -= u*dx; y -= u*dy; z -= u*dz;
+          if (x*x + y*y + z*z < radius*radius) return false;
+        }
+        return true;
+      }
       var els = f.pose === 'lie' ? [1.2, 1.05, 1.35] : close ? [0.24, 0.36, 0.5, 0.66] : [0.42, 0.6],   /* 伏している人は上から見下ろす */ offs = mh ? [0, 0.18, -0.18, 0.36, -0.36] : [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.8, -0.8], best = null, i, j;   /* 二人を収めるときは横からの向きを大きく崩さない */
       // 座って話す一人の顔は目の高さに近づけ、眉の影で伏し目になるのを避ける。
       if (close && !mh && f.pose === 'sit' && !f.held) els.unshift(0.11);
@@ -426,12 +452,13 @@
         for (q = 0; q < WIDE_OK.length; q++) { var w = WIDE_OK[q]; if (blocked(cx, cy, cz, h.x + rx * hw * w[0], ty + rv * w[1], h.z + rz * hw * w[0])) return false; }
         return true;
       };
-      [[1, 1], [0.8, 1], [1, 0], [0.8, 0], [0.62, 0]].forEach(function (pass) {
+      [[1, 1, 1], [0.8, 1, 1], [1, 1], [0.8, 1], [1, 0], [0.8, 0], [0.62, 0]].forEach(function (pass) {
         var kd = pass[0];
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
           var az = pref + offs[i], el = els[j], ce = Math.cos(el), dd = dist * kd * narrow;
           var cx = h.x + dd * Math.sin(az) * ce, cy = ty + dd * Math.sin(el), cz = h.z + dd * Math.cos(az) * ce;
           if (behindBlind && cx >= S.set.x0 - 0.06) continue;
+          if (pass[2] && !clearOutline(cx, cy, cz)) continue;
           var sx = Math.cos(az) * 0.2 * sc, sz = -Math.sin(az) * 0.2 * sc;   /* 肩の幅ぶん左右も */
           if (!blocked(cx, cy, cz, h.x, h.y, h.z) && !blocked(cx, cy, cz, h.x, h.y - 0.3 * sc, h.z) && !blocked(cx, cy, cz, h.x, ty - 0.2 * sc, h.z) &&
               !blocked(cx, cy, cz, h.x + sx, h.y - 0.25 * sc, h.z + sz) && !blocked(cx, cy, cz, h.x - sx, h.y - 0.25 * sc, h.z - sz) && (!pass[1] || wideOk(cx, cy, cz, az, dd))) { best = [az, el, dd]; break; }

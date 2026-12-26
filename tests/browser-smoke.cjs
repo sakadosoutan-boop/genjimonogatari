@@ -64,6 +64,61 @@ async function play(p, until, guard = 700) {
 }
 const rect = (p, s) => p.$eval(s, (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height, w: r.width }; });
 
+// 本物の全問を小さな縦画面で読み切れ、各選択肢を直接押せること。
+async function smallQuestions(browser) {
+  const { p, real, errors } = await open(browser, {width:320,height:568}, '2d');
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await p.locator('[data-gj=howto]:visible').first().click();
+  for (const key of ['Shift+Tab','Tab','Tab']) {
+    await p.keyboard.press(key);
+    assert.ok(await p.evaluate(() => document.activeElement.closest('.gj-modal') !== null));
+  }
+  await p.keyboard.press('Escape');
+  assert.ok(await p.evaluate(() => !document.querySelector('.gj-screen').inert));
+  await p.click('.gj-chap[data-ch="'+real[0]+'"]');
+  await p.click('[data-gj="start"]');
+  await play(p, () => GENJI.Engine._mode() === 'ask');
+  const snap = () => p.evaluate(() => {
+    const E = GENJI.Engine, s = E._state();
+    return [E._mode(), s.node, s.phase, s.q];
+  });
+  const before = await snap();
+  for (const k of ['h','1','Enter','Space']) await p.keyboard.press(k);
+  assert.deepEqual(await snap(), before, '非表示中に採点しない');
+  await p.keyboard.press('Escape');
+  for (const [width,height] of [[320,568],[375,667],[390,844]]) {
+    await p.setViewportSize({width,height});
+    for (const big of [false,true]) {
+      const result = await p.evaluate(({big,real}) => {
+        document.documentElement.classList.toggle('gj-big',big);
+        const failed = [];
+        let count = 0;
+        for (const id of real) {
+          const c = GENJI.chapters[id];
+          for (const act of c.acts) for (const n of act.nodes) if (n.t === 'ask') {
+            GENJI.UI.ask(n,{pov:c.pov,order:n.o.map((_,i)=>i)});
+            const f = document.querySelector('.gj-float-opts');
+            for (const o of f.querySelectorAll('.gj-opt')) {
+              count++;
+              o.scrollIntoView({block:'nearest',behavior:'instant'});
+              const r = o.getBoundingClientRect();
+              const target = document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+              if (!o.contains(target) || r.top < document.querySelector('.gj-top').getBoundingClientRect().bottom-1 ||
+                  r.bottom > f.getBoundingClientRect().bottom+1) failed.push([act.id,n.q]);
+            }
+          }
+        }
+        return {count,failed};
+      },{big,real});
+      assert.ok(result.count > 0);
+      assert.deepEqual(result.failed, [], width+'px big='+big);
+      console.log('✔',width,'big='+big,result.count,'選択肢');
+    }
+  }
+  assert.deepEqual(errors,[]);
+  await p.close();
+}
+
 async function story(browser, name, viewport, view) {
   const { p, errors, real } = await open(browser, viewport, view);
   const phone = viewport.width < 600;
@@ -361,6 +416,7 @@ function serve() {
 (async () => {
   const browser = await chromium.launch();
   try {
+    await smallQuestions(browser);
     await story(browser, 'PC 1280×800・絵巻', { width: 1280, height: 800 }, '2d');
     await story(browser, 'スマホ縦 390×844・絵巻', { width: 390, height: 844 }, '2d');
     await story(browser, 'タブレット横 1180×820・絵巻', { width: 1180, height: 820 }, '2d');

@@ -882,6 +882,7 @@
       }
     };
     mat.customProgramCacheKey=function(){return source?'gu-portrait':'heian-portrait';};
+    var sway = null;
     if(!cache.hair) { cache.hair=new T.MeshStandardMaterial({map:silk(),roughness:.56,side:T.DoubleSide,emissive:0x010101});cache.hair._gjShared=true; }
     if(!cache.locks) {
       cache.locks=cache.hair.clone();cache.locks.roughness=.45;cache.locks._gjShared=true;
@@ -897,10 +898,26 @@
         data.hairMat.color.setHex(p.id==='amagimi'?0xb8b7cb:p.id==='kokiden'?0x9285a4:p.kid?0xffdfce:0xede4ef);
         if(p.old)data.hairMat.emissive.setHex(p.id==='amagimi'?0x030304:0x010101);
       }
-      add(data[q].hair,data.hairMat);
-      add(data[q].locks,p.infant?cache.down:cache.locks);
+      var cap=add(data[q].hair,data.hairMat);
+      var fringe=add(data[q].locks,p.infant?cache.down:cache.locks);
+      if(p.id==='murasaki') {
+        // 頭頂は固定し、耳の下ほど扇状に広げる。共有の原形を変えず、影にも同じ形を使う。
+        sway=[cap,fringe].map(function(mesh){
+          var g=mesh.geometry.clone(), base=g.attributes.position;
+          var fan=base.clone(), swing=base.clone();
+          for(var i=0;i<base.count;i++){
+            var x=base.getX(i), y=base.getY(i), w=fade(-.012,-.116,y);
+            fan.setXYZ(i,x*(1+.18*w),y+.004*w,base.getZ(i)-.003*w);
+            swing.setXYZ(i,x+.009*w,y+.029*x*w,base.getZ(i));
+          }
+          g.morphAttributes.position=[fan,swing];
+          mesh.geometry=g;mesh.updateMorphTargets();
+          mesh.material=mesh.material.clone();mesh.material.morphTargets=true;
+          return mesh.morphTargetInfluences;
+        });
+      }
     }
-    return {g:group,skin:skin,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
+    return {g:group,skin:skin,sway:sway,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
   }
   G.buildPortrait=build;
 })(typeof window!=='undefined'?window:globalThis);

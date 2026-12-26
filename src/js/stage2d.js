@@ -503,8 +503,8 @@
             '<button type="button" class="gj-s2-gap" data-s2="gap" style="left:' + left + '%" aria-label="垣の隙間からのぞく">隙間</button>';
       });
       S.over.innerHTML = k;
-      Array.prototype.forEach.call(S.over.querySelectorAll('[data-s2="gap"]'), function (b) { b.onclick = peek; });
-      S.ctl.innerHTML = '<p class="gj-s2-note">垣の隙間をタップしてのぞく（' + found + '／' + targets.length + '）</p>';
+      Array.prototype.forEach.call(S.over.querySelectorAll('[data-s2="gap"]'), function (b) { b.disabled = busy; b.onclick = peek; });
+      S.ctl.innerHTML = busy ? '' : '<p class="gj-s2-note">垣の隙間をタップしてのぞく（' + found + '／' + targets.length + '）</p>';
       // まだ見つけていない人物は薄く
       targets.forEach(function (t, j) { if (S.cast[t.id]) S.cast[t.id].el.classList.toggle('gj-veil', j >= found); });
     }
@@ -520,6 +520,7 @@
         .then(function () {
           if (act.dead) return;
           busy = false; focus('wide'); speak(null);
+          if (found < targets.length) draw();
           if (found >= targets.length) return say(cb, cfg.outro ? { x: cfg.outro } : null).then(function () { finish(act, cb, { ok: true, kind: 'kaimami', found: found }); });
         });
     }

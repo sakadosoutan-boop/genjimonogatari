@@ -146,7 +146,8 @@ html.gj-noruby rt { display: none; }
   background: repeating-linear-gradient(86deg, rgba(74, 56, 30, .93) 0 5px, rgba(108, 86, 50, .9) 5px 9px, rgba(60, 44, 22, .93) 9px 12px); }
 .gj-s2-gap { position: absolute; top: 50%; width: 56px; height: 72%; min-height: 48px; transform: translate(-50%, -50%); border: 2px dashed var(--gj-kin2); border-radius: 28px; background: rgba(20, 14, 10, .55); color: #fff3cf; font-size: 12px; writing-mode: vertical-rl; letter-spacing: .3em; animation: gj-glow 1.8s ease-in-out infinite alternate; }
 @keyframes gj-glow { to { box-shadow: 0 0 14px 3px rgba(255, 236, 170, .75); } }
-.gj-s2-seen { position: absolute; bottom: 4px; transform: translateX(-50%); padding: 0 8px; font-size: 12px; background: rgba(246, 239, 223, .92); border-bottom: 2px solid var(--gj-suou); white-space: nowrap; }
+.gj-s2-gap:disabled { opacity: 0; pointer-events: none; animation: none; }
+.gj-s2-seen { position: absolute; bottom: 50px; transform: translateX(-50%); padding: 0 8px; font-size: 12px; background: rgba(246, 239, 223, .92); border-bottom: 2px solid var(--gj-suou); white-space: nowrap; }
 
 .gj-doll { width: 56px; height: 47px; flex: none; }
 
@@ -501,6 +502,16 @@ html.gj-noruby rt { display: none; }
   .gj-cutin { gap: 10px; padding: 7px 20px 7px 10px; max-width: 92%; }
   .gj-cutin p { font-size: .74em; }
   .gj-cutin .gj-seal { font-size: 1.15em; }
+}
+/* 縦長の小画面では、長い選択肢だけを上帯と本文の間でスクロールする。 */
+@media (orientation: portrait) and (max-width: 719px) {
+  .gj-float-opts {
+    --gj-used: calc(var(--gj-safe-t) + var(--gj-safe-b) + var(--gj-top-h) + var(--gj-win-h) + var(--gj-tab-h) + 24px);
+    max-height: calc(100vh - var(--gj-used));
+    max-height: calc(100dvh - var(--gj-used));
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  }
+  .gj-float-opts .gj-opt:focus-visible { outline-offset: -4px; }
 }
 /* 横向きのスマホ：文字の窓を右に寄せ、左に舞台を広く残す。高さが足りないので、名札・札・選択肢は窓の中に並べ、窓ごと送る */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -1045,6 +1056,9 @@ html.gj-big .gj-tool { font-size: 15px; }
 /* 学びの部品：原文の段（重ね読み）・原文帳・図鑑・人物一覧・並べ替え・結び。 */
 
 /* ---------- 原文の段 ---------- */
+.gj-source { margin: 10px 0; color: var(--gj-usuzumi); font-size: max(15px, .9em); line-height: 1.7; }
+.gj-source summary { color: var(--gj-murasaki); cursor: pointer; padding: 10px 0; min-height: 44px; }
+.gj-source p { margin: 0 0 .6em; }
 .gj-gen-h { margin-bottom: 6px; }
 .gj-gen-h b { letter-spacing: .08em; color: var(--gj-murasaki); }
 .gj-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 8px; }
@@ -1155,7 +1169,7 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj-zk-rei p { margin: 0; }
 
 /* ---------- 人物 ---------- */
-.gj-chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.gj-chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; }
 .gj-char { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--gj-line); border-radius: 6px; background: rgba(255, 255, 255, .5); line-height: 1.4; }
 .gj-char h4 { margin: 0; font-size: 1em; letter-spacing: .08em; }
 .gj-char small { font-size: .7em; color: var(--gj-usuzumi); }
@@ -1449,7 +1463,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     amagimi:   { name: '尼君', yomi: 'あまぎみ', full: '尼君（若紫の祖母）', seal: '尼',
                  look: { kind: 'ama', colors: ['#8c8a86', '#c8c6c0', '#efeeea'], note: '四十余ばかり。尼削ぎの髪、白く上品' } },
     murasaki:  { name: '若紫', yomi: 'わかむらさき', full: '若紫（十ばかりの少女・のちの紫の上）', seal: '紫',
-                 look: { kind: 'shojo', colors: ['#f4efe2', '#d9a441', '#e7c56a'], note: '白き衣、山吹などのなえたる' } },
+                 look: { kind: 'shojo', colors: ['#dfac68', '#efc64e', '#fff9ee'], note: '白き衣、山吹などのなえたる' } },
     shonagon:  { name: '少納言の乳母', yomi: 'しょうなごんのめのと', full: '少納言の乳母（若紫の世話役）', seal: '乳',
                  look: { kind: 'juni', colors: ['#8a5a44', '#d2a679', '#efe2c8', '#55704f'], note: '髪ゆるるかにいと長く' } },
     otona:     { name: '女房', yomi: 'にょうぼう', full: '尼君に仕える大人の女房', seal: '房',
@@ -2769,7 +2783,7 @@ html.gj-big .gj-tool { font-size: 15px; }
           { x: 'それでも、首を横にふる', go: 'k0-ibun' }
         ] },
       { id: 'k0-ibun', w: 'kataribe', x: 'その姫君は、ついに内裏へ上らなかった。帝はその人を知らず、玉の男御子は生まれない。——それでは、わたくしの語る物語が、はじまりませぬ。' },
-      { t: 'end', e: 'k-ibun-hajimaranu' },
+      { t: 'end', e: 'k-ibun-hajimaranu', next: 'k0-kisaki' },
 
       { id: 'k0-kisaki', x: '帝のおそばには、おおぜいの后妃がお仕えしている。その位は、本人の人柄ではなく、父の官職と家の力で決まる。' },
       { x: '{皇后|こうごう}（{中宮|ちゅうぐう}）はただ一人。その下が{女御|にょうご}で、皇族や大臣の娘。さらに下が{更衣|こうい}で、大納言より下の家の娘が多い。あなたは更衣として上がる。' },
@@ -2804,7 +2818,7 @@ html.gj-big .gj-tool { font-size: 15px; }
           { id: 'r-kokiden', x: '清涼殿のすぐ北。右大臣の娘の女御' }
         ],
         pairs: { seiryoden: 'r-mikado', kokiden: 'r-kokiden', shigeisa: 'r-koui', higyosha: 'r-fuji' },
-        exp: '後宮の人は、住む殿舎の名で呼ばれる。弘徽殿に住む女御は「弘徽殿の女御」、桐壺に住む更衣は「桐壺の更衣」。清涼殿からの近さは、そのまま後宮での重さを表す。いちばん遠い桐壺から帝のもとへ上るには、ほかの方々の殿舎のそばを、いくつも通らなければならない。この距離を覚えておこう。'
+        exp: '後宮の人は、住む殿舎の名で呼ばれる。弘徽殿に住む女御は「弘徽殿の女御」、桐壺に住む更衣は「桐壺の更衣」。弘徽殿は清涼殿のすぐ近く。桐壺の更衣はどうだろう。いちばん遠い桐壺から帝のもとへ上るには、ほかの方々の殿舎のそばを、いくつも通らなければならない。この距離を覚えておこう。'
       } },
 
       { t: 'scene', stage: 'kiritsubo', light: 'day', season: 'spring', cast: [{ id: 'koui', at: 'naka', pose: 'sit' }, { id: 'nyobo', at: 'shimoL', pose: 'sit' }], caption: '淑景舎（桐壺）', fade: 'cross' },
@@ -3099,7 +3113,7 @@ html.gj-big .gj-tool { font-size: 15px; }
           { x: 'それでも戻らない', go: 'k2-ibun' }
         ] },
       { id: 'k2-ibun', w: 'kataribe', x: 'その人は里にこもり、二度と内裏へ上らなかった——。いいえ。わたくしの聞き伝えた物語では、その方は「頼みにてまじらひたまふ」。こもったままの更衣を、わたくしは語れませぬ。' },
-      { t: 'end', e: 'k-ibun-sato' },
+      { t: 'end', e: 'k-ibun-sato', next: 'k2-owari' },
       { id: 'k2-owari', x: '父はなく、後ろ盾はなく、あるのは帝のお心ひとつ。そのお心が深いほど、世のそしりは高くなる。——そして、もうひとつ、思いがけないことが起こる。', at: 'koui' },
     ]
   });
@@ -3282,7 +3296,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       { x: '今度は、あなたが歩く番。お召しがあった。桐壺から清涼殿へ——後宮でいちばん長い道を、女房を連れて行く。', at: 'kiritsubo' },
       { t: 'game', g: 'wataru', cfg: {
         stage: 'kokyu', from: 'kiritsubo', to: 'seiryoden',
-        intro: '全景の上で、桐壺から清涼殿まで歩いてみよう。いくつの殿舎のそばを通るだろうか。',
+        intro: '桐壺から清涼殿へ。どの殿舎のそばを通るだろう。距離や渡殿の数は簡略化した図です。',
         outro: '東北の隅から、西南の清涼殿まで。あなたの道は、ほかの方々の住まいのすぐ脇を通っていく。お召しのたびに、あなたの姿はすべての方々の目にふれる。隠れて通る道はない。',
         events: [
           { at: 0.1, x: '淑景舎（桐壺）を出る。壺庭の桐の葉が、風に鳴っている。' },
@@ -3297,8 +3311,8 @@ html.gj-big .gj-tool { font-size: 15px; }
       { w: 'kataribe', src: 'gen', x: '{参|ま}う{上|のぼ}りたまふにも、あまりうちしきる折々は、{打橋|うちはし}、{渡殿|わたどの}のここかしこの道に、あやしきわざをしつつ、' },
       { t: 'game', g: 'wataru', cfg: {
         stage: 'watadono', from: 'temae', to: 'oku',
-        intro: '渡殿を、奥の戸口まで歩いて渡ろう。途中で起こることは、すべて原文に書かれている。',
-        outro: 'これが、清涼殿からいちばん遠い局に住むということ。帝のお心がどれほど深くても、この廊を代わりに歩いてはくださらない。いじめは、だれか一人の悪意ではなく、殿舎の並び方そのものから生まれている。',
+        intro: '渡殿を、奥の戸口まで歩いて渡ろう。原文の「あやしきわざ」を、ここではどう描いているだろう。',
+        outro: 'これが、清涼殿からいちばん遠い局に住むということ。帝のお心がどれほど深くても、この廊を代わりに歩いてはくださらない。ほかの局の前を通らずには行けない。お召しが重なると、あなたの姿は誰の目にどう映っただろう。',
         events: [
           { at: 0.15, kind: 'whisper', w: 'kata', x: '両側の戸のむこうに、人の気配。息をひそめて、こちらをうかがっている。' },
           { at: 0.35, kind: 'dirt', w: 'kataribe', x: '「あやしきわざをしつつ、御送り迎への人の衣の裾、堪へがたく、まさなきこともあり。」——足もとに、何かがまかれている。', fx: { soshiri: 1 } },
@@ -3553,7 +3567,7 @@ html.gj-big .gj-tool { font-size: 15px; }
           { x: '藤壺は控えめにふるまったが、更衣はわがままにふるまった' }
         ],
         hint: '「際」は身分。「これは〜、かれは〜」と二人を比べている。顔だちは「あやしきまで」似ていた。違うのは何か。',
-        exp: '「際」は身分・家柄。藤壺は先帝の皇女で、「人もえおとしめきこえたまはねば（ほかの方々もおとしめ申し上げることがおできにならないので）」、遠慮なくふるまえる。更衣は「人の許しきこえざりし（周りがお認め申し上げなかった）」のに、帝の愛情だけが深かった。顔だちは同じ。運命を分けたのは、本人の人柄ではなく身分——冒頭の「いとやむごとなき際にはあらぬが」が、ここで響く。',
+        exp: '「際」は身分・家柄。藤壺は先帝の皇女で、「人もえおとしめきこえたまはねば（ほかの方々もおとしめ申し上げることがおできにならないので）」、遠慮なくふるまえる。更衣は「人の許しきこえざりし（周りがお認め申し上げなかった）」のに、帝の愛情だけが深かった。顔立ちも物腰も、不思議なほどよく似ている。語り手が二人の違いとして挙げるのは身分——冒頭の「いとやむごとなき際にはあらぬが」が、ここで響く。',
         bunpo: 'b-nyogo-koui' },
       { t: 'gen', g: 'k20' },
       { x: '若宮は、母の顔を知らない。あなたが世を去ったとき、この子はまだ三つだった。', at: 'wakamiya' },
@@ -4206,7 +4220,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     { id: 'w3-ibun', x: '小柴が、がさりと鳴った。童女のひとりが、垣のほうを指さす。', fx: 'shake', at: 'warawabe' },
     { w: 'otona', x: 'あれ、垣の外に、人の気配が。——{御簾|みす}を。早く。', at: 'otona', pose: { otona: 'stand' } },
     { x: '簾が下ろされる。女の子は、女房の{袖|そで}に包まれて奥へ連れて行かれた。あなたは、垣のそばを離れるしかない。', fx: 'dim', sfx: 'to' },
-    { t: 'end', e: 'w-ibun' },
+    { t: 'end', e: 'w-ibun', next: 'w3-saruha' },
 
     { id: 'w3-saruha', x: 'なぜ、こんなに目が離れないのか。——そのわけに、あなたは自分で気づく。', b: 'think', at: 'genji' },
     { w: 'kataribe', x: 'さるは、限りなう心を尽くしきこゆる人に、いとよう似たてまつれるが、まもらるるなりけりと思ふにも、涙ぞ落つる。', src: 'gen', at: 'genji' },
@@ -5019,7 +5033,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       'w-true': { title: '紫のゆかり', kind: 'true',
         x: '少女は兵部卿宮の娘、藤壺の宮の姪だった。引き取りたいという申し出は「まだむげにいはけなきほど」と断られ、あなたは京へ帰る。\n\n手に摘みていつしかも見む紫の根にかよひける野辺の若草\n\nこの年の秋に尼君は亡くなり、冬、少女は二条院に迎えられる。のちに「紫の上」と呼ばれ、生涯、源氏のもっとも近くにいる人になる。——その長い物語は、春の夕暮れ、小柴垣のすき間から始まった。' },
       'w-ibun': { title: '異聞　下ろされた簾', kind: 'ibun',
-        x: '垣の外の気配に、内の人々が気づいた。簾は下ろされ、少女は奥へ連れて行かれる。あなたが見たのは、走って来る小さな影だけ。顔も、涙も、尼君の歌も知らないまま、あなたは山を下りる。\n\n垣間見は、見る側が気づかれないことで成り立つ。気づかれたとき、物語は始まらない。——これは原文にない、ゲームの異聞。原文の源氏は、惟光ひとりを連れ、夕霞にまぎれて、息をひそめていた。' }
+        x: '垣の外の気配に、内の人々が気づいた。簾は下ろされ、少女は奥へ連れて行かれる。目を閉じても、あの子の赤い顔が浮かぶ。誰かに似ている。けれど、その人の名が思い浮かばないまま、あなたは山を下りる。\n\n垣間見は、見る側が気づかれないことで成り立つ。簾が下りた今、尼君が孫を思って詠む歌は、あなたには届かない。——これは原文にない、ゲームの異聞。原文の源氏は、惟光ひとりを連れ、夕霞にまぎれて、息をひそめていた。' }
     },
     cutin: {
       genji: ['光源氏', 'ひかるげんじ', '源氏の君・源氏の中将', '桐壺帝の皇子。十八歳。この帖の「あなた」'],
@@ -6818,6 +6832,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       }
     };
     mat.customProgramCacheKey=function(){return source?'gu-portrait':'heian-portrait';};
+    var sway = null;
     if(!cache.hair) { cache.hair=new T.MeshStandardMaterial({map:silk(),roughness:.56,side:T.DoubleSide,emissive:0x010101});cache.hair._gjShared=true; }
     if(!cache.locks) {
       cache.locks=cache.hair.clone();cache.locks.roughness=.45;cache.locks._gjShared=true;
@@ -6833,10 +6848,26 @@ html.gj-big .gj-tool { font-size: 15px; }
         data.hairMat.color.setHex(p.id==='amagimi'?0xb8b7cb:p.id==='kokiden'?0x9285a4:p.kid?0xffdfce:0xede4ef);
         if(p.old)data.hairMat.emissive.setHex(p.id==='amagimi'?0x030304:0x010101);
       }
-      add(data[q].hair,data.hairMat);
-      add(data[q].locks,p.infant?cache.down:cache.locks);
+      var cap=add(data[q].hair,data.hairMat);
+      var fringe=add(data[q].locks,p.infant?cache.down:cache.locks);
+      if(p.id==='murasaki') {
+        // 頭頂は固定し、耳の下ほど扇状に広げる。共有の原形を変えず、影にも同じ形を使う。
+        sway=[cap,fringe].map(function(mesh){
+          var g=mesh.geometry.clone(), base=g.attributes.position;
+          var fan=base.clone(), swing=base.clone();
+          for(var i=0;i<base.count;i++){
+            var x=base.getX(i), y=base.getY(i), w=fade(-.012,-.116,y);
+            fan.setXYZ(i,x*(1+.18*w),y+.004*w,base.getZ(i)-.003*w);
+            swing.setXYZ(i,x+.009*w,y+.029*x*w,base.getZ(i));
+          }
+          g.morphAttributes.position=[fan,swing];
+          mesh.geometry=g;mesh.updateMorphTargets();
+          mesh.material=mesh.material.clone();mesh.material.morphTargets=true;
+          return mesh.morphTargetInfluences;
+        });
+      }
     }
-    return {g:group,skin:skin,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
+    return {g:group,skin:skin,sway:sway,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
   }
   G.buildPortrait=build;
 })(typeof window!=='undefined'?window:globalThis);
@@ -8709,6 +8740,18 @@ html.gj-big .gj-tool { font-size: 15px; }
     var open = this.fem ? -0.04 : -0.48, shut = 0.62, b = this.blink > 0 ? Math.sin(this.blink * PI) : 0;
     var low = P.anim === 'weep' || this.pose === 'bow' ? 0.25 : 0;
     var h = this.head; if (h) {
+      if (h.sway) {
+        // 走りから立ち止まると、肩の毛先だけが少し遅れて揺れ戻る。
+        var run = P.anim === 'run', wave = Math.sin(t * (run ? 9 : 2.6) + ph - .7);
+        var flare = run ? .88 : this.pose === 'stand' ? .56 : .13;
+        var swing = (run ? .9 : this.pose === 'stand' ? .49 : .11) * wave - .7 * c.hy;
+        var follow = 1 - Math.exp(-dt * 7);
+        for (i = 0; i < h.sway.length; i++) {
+          var tip = h.sway[i];
+          tip[0] += (flare + .09 * wave - tip[0]) * follow;
+          tip[1] += (swing - tip[1]) * follow;
+        }
+      }
       if (h.open != null) { open = h.open; low = low ? 0.45 : 0; }
       for (i = 0; i < h.lids.length; i++) h.lids[i].rotation.x = open + low + (shut - open - low) * b;
       /* 口：話し手だけ、音節ほどの速さで小さく開け閉め */
@@ -8850,13 +8893,13 @@ html.gj-big .gj-tool { font-size: 15px; }
   }
   /* 几帳：土居・足・手（横木）に帷（かたびら）を垂らす */
   function kicho(g, env, x, z, ry, style, y) {
-    var st = { fuyu: ['#f6f1e6', '#b79ad0', '#b5432e'], beni: ['#f8ece2', '#c8483c', '#c9a44a'], ao: ['#f1f3ea', '#7fa58a', '#5a3d6e'], nibi: ['#e6e3dc', '#8c8a86', '#4a4640'] }[style || 'fuyu'];
+    var st = { fuyu: ['#faf2ed', '#a78ac5', '#735684'], beni: ['#fae1d4', '#b63736', '#ba843a'], ao: ['#f1f3ea', '#7fa58a', '#5a3d6e'], nibi: ['#e6e3dc', '#8c8a86', '#4a4640'] }[style || 'fuyu'];
     var k = K.grp(g, x, y || 0, z, ry), w = 1.3, h = 1.25;
     occ(x - Math.cos(ry || 0) * 0.33, z + Math.sin(ry || 0) * 0.33, 0.36, (y || 0) + h); occ(x + Math.cos(ry || 0) * 0.33, z - Math.sin(ry || 0) * 0.33, 0.36, (y || 0) + h);
     K.bx(k, 0.5, 0.07, 0.22, M().kuro, 0, 0.035, 0);
     K.bx(k, 0.035, h, 0.035, M().kuro, -0.1, h / 2, 0); K.bx(k, 0.035, h, 0.035, M().kuro, 0.1, h / 2, 0);
     K.bx(k, w + 0.1, 0.035, 0.035, M().kuro, 0, h, 0);
-    var cl = K.grp(k, 0, h, 0); cl.userData.dyn = true;
+    var cl = K.grp(k, 0, h, 0.012);  // 帷が静止したときも支柱の前面から離す cl.userData.dyn = true;
     var mat = K.mat('#ffffff', { map: K.tex.katabira(style || 'fuyu', st[0], st[1], st[2]), side: T.DoubleSide });
     for (var i = 0; i < 4; i++) { var p = new T.Mesh(K.G.vplane(), mat); p.scale.set(w / 4 - 0.01, h - 0.08, 1); p.position.set(-w / 2 + (i + 0.5) * w / 4, -(h - 0.08) / 2 - 0.01, 0.02); p.castShadow = true; cl.add(p); }
     env.sway.push({ o: cl, ax: 'x', amp: 0.012, ph: x * 2 + z, frontOnly: true });
@@ -9100,7 +9143,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     var d = den(env, { back: ['fusuma', 'misu', 'fusuma', 'kabe'] }), g = d.g;
     tatami(g, 0.4, -2.9, 0, 'kourai'); shitone(g, 0.4, -2.9, '#b79ad0'); d.slots.kami[3] = 0.1;
     tatami(g, -2.2, -1.2, 1.25, 'kourai'); tatami(g, 2.6, -1.2, -1.3, 'kourai');
-    kicho(g, env, -1.5, -3.3, 0.25, 'fuyu'); kicho(g, env, 3.9, -1.6, -1.2, 'ao');
+    kicho(g, env, -1.5, -3.3, 0.25, 'fuyu'); kicho(g, env, 3.9, -1.6, -1.2, 'fuyu');
     byobu(g, 2.4, -3.9, 0, 4);
     toudai(g, env, 1.5, -2.6);
     K.bx(g, 0.5, 0.3, 0.32, M().kuro, -0.9, 0.15, -3.5); K.bx(g, 0.3, 0.03, 0.2, K.mat('#efe6d0'), -0.9, 0.32, -3.5);   // 文箱
@@ -10308,7 +10351,11 @@ html.gj-big .gj-tool { font-size: 15px; }
       /* 嬰児を抱く人・抱かれた嬰児：胸の嬰児まで収める */
       if (close && (f.pose === 'hold' || f.held)) { rv = 0.4 * sc; ty = h.y - (f.held ? 0.06 : 0.17) * sc; rh = rv * 1.15; }
       /* 撫でる・撫でられる二人（体が重なるほどそばの二人も）：二人の頭のあいだを中心に、二人とも収まる大きさ。二人を結ぶ線を、二人の顔の向きの平均の側（前）から見る */
-      var mate = close && mateOf(at), mh = mate && headOf(mate, new T.Vector3());
+      // 若紫が立って話す場面は一人に寄る。撫でる動作と座位では二人を残す。
+      var solo = close && at === 'murasaki' && (f.pose === 'stand' || f.pose === 'run') &&
+        !(S.contact && (S.contact.a === at || S.contact.b === at));
+      if (solo) { pref = ry + 0.45; narrow = 1; }
+      var mate = close && !solo && mateOf(at), mh = mate && headOf(mate, new T.Vector3());
       if (mh) {
         var mp = S.figs[mate][0].root.position, sep = Math.sqrt((mh.x - h.x) * (mh.x - h.x) + (mh.z - h.z) * (mh.z - h.z)), aa = Math.atan2(mp.x - f.root.position.x, mp.z - f.root.position.z);   /* 向きは体の位置で（礼・泣く姿勢では頭どうしが寄って向きが定まらない） */
         var mry = S.figs[mate][0].root.rotation.y, want = Math.atan2(Math.sin(ry) + Math.sin(mry), Math.cos(ry) + Math.cos(mry)), c1 = aa + PI / 2, c2 = aa - PI / 2, d1 = Math.abs(Math.atan2(Math.sin(c1 - want), Math.cos(c1 - want))), d2 = Math.abs(Math.atan2(Math.sin(c2 - want), Math.cos(c2 - want)));
@@ -10329,6 +10376,28 @@ html.gj-big .gj-tool { font-size: 15px; }
       /* ほかの人物も遮る物として数える（頭の高さまで）。抱かれた嬰児・抱く人・撫でる相手は除く */
       S.figOcc = (S.set.occ || []).slice();
       for (var k2 in S.figs) if (k2 !== at && k2 !== mate && k2 !== f.held && !S.figs[k2][0].held) S.figs[k2].forEach(function (o) { var hp = headOf(k2, _v2); S.figOcc.push({ x: o.root.position.x, z: o.root.position.z, r: 0.3 * o.root.scale.x, top: hp ? hp.y + 0.12 * o.root.scale.x : 1.4 }); });
+      // 主役の背後にも注意する。頭や発光部が主役の輪郭に重なる構図は後回しにする。
+      var silhouettes = [];
+      if (close && !mh && !f.held && f.pose !== 'lie') {
+        S.order.forEach(function (id) {
+          if (id !== at) S.figs[id].forEach(function (o) {
+            if (!o.held) silhouettes.push({ p: o.headWorld(new T.Vector3()), r: 0.115 * o.root.scale.x });
+          });
+        });
+        (S.set.lamps || []).forEach(function (l) { silhouettes.push({ p: l.s.position, r: 0.19 }); });
+      }
+      function clearOutline(cx, cy, cz) {
+        var dx = h.x - cx, dy = h.y - cy, dz = h.z - cz, len2 = dx*dx + dy*dy + dz*dz;
+        for (var k = 0; k < silhouettes.length; k++) {
+          var o = silhouettes[k], x = o.p.x - cx, y = o.p.y - cy, z = o.p.z - cz;
+          var u = (x*dx + y*dy + z*dz) / len2;
+          if (u <= 0) continue;
+          var radius = o.r + 0.13 * sc * u;
+          x -= u*dx; y -= u*dy; z -= u*dz;
+          if (x*x + y*y + z*z < radius*radius) return false;
+        }
+        return true;
+      }
       var els = f.pose === 'lie' ? [1.2, 1.05, 1.35] : close ? [0.24, 0.36, 0.5, 0.66] : [0.42, 0.6],   /* 伏している人は上から見下ろす */ offs = mh ? [0, 0.18, -0.18, 0.36, -0.36] : [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.8, -0.8], best = null, i, j;   /* 二人を収めるときは横からの向きを大きく崩さない */
       // 座って話す一人の顔は目の高さに近づけ、眉の影で伏し目になるのを避ける。
       if (close && !mh && f.pose === 'sit' && !f.held) els.unshift(0.11);
@@ -10339,12 +10408,13 @@ html.gj-big .gj-tool { font-size: 15px; }
         for (q = 0; q < WIDE_OK.length; q++) { var w = WIDE_OK[q]; if (blocked(cx, cy, cz, h.x + rx * hw * w[0], ty + rv * w[1], h.z + rz * hw * w[0])) return false; }
         return true;
       };
-      [[1, 1], [0.8, 1], [1, 0], [0.8, 0], [0.62, 0]].forEach(function (pass) {
+      [[1, 1, 1], [0.8, 1, 1], [1, 1], [0.8, 1], [1, 0], [0.8, 0], [0.62, 0]].forEach(function (pass) {
         var kd = pass[0];
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
           var az = pref + offs[i], el = els[j], ce = Math.cos(el), dd = dist * kd * narrow;
           var cx = h.x + dd * Math.sin(az) * ce, cy = ty + dd * Math.sin(el), cz = h.z + dd * Math.cos(az) * ce;
           if (behindBlind && cx >= S.set.x0 - 0.06) continue;
+          if (pass[2] && !clearOutline(cx, cy, cz)) continue;
           var sx = Math.cos(az) * 0.2 * sc, sz = -Math.sin(az) * 0.2 * sc;   /* 肩の幅ぶん左右も */
           if (!blocked(cx, cy, cz, h.x, h.y, h.z) && !blocked(cx, cy, cz, h.x, h.y - 0.3 * sc, h.z) && !blocked(cx, cy, cz, h.x, ty - 0.2 * sc, h.z) &&
               !blocked(cx, cy, cz, h.x + sx, h.y - 0.25 * sc, h.z + sz) && !blocked(cx, cy, cz, h.x - sx, h.y - 0.25 * sc, h.z - sz) && (!pass[1] || wideOk(cx, cy, cz, az, dd))) { best = [az, el, dd]; break; }
@@ -11184,8 +11254,8 @@ html.gj-big .gj-tool { font-size: 15px; }
             '<button type="button" class="gj-s2-gap" data-s2="gap" style="left:' + left + '%" aria-label="垣の隙間からのぞく">隙間</button>';
       });
       S.over.innerHTML = k;
-      Array.prototype.forEach.call(S.over.querySelectorAll('[data-s2="gap"]'), function (b) { b.onclick = peek; });
-      S.ctl.innerHTML = '<p class="gj-s2-note">垣の隙間をタップしてのぞく（' + found + '／' + targets.length + '）</p>';
+      Array.prototype.forEach.call(S.over.querySelectorAll('[data-s2="gap"]'), function (b) { b.disabled = busy; b.onclick = peek; });
+      S.ctl.innerHTML = busy ? '' : '<p class="gj-s2-note">垣の隙間をタップしてのぞく（' + found + '／' + targets.length + '）</p>';
       // まだ見つけていない人物は薄く
       targets.forEach(function (t, j) { if (S.cast[t.id]) S.cast[t.id].el.classList.toggle('gj-veil', j >= found); });
     }
@@ -11201,6 +11271,7 @@ html.gj-big .gj-tool { font-size: 15px; }
         .then(function () {
           if (act.dead) return;
           busy = false; focus('wide'); speak(null);
+          if (found < targets.length) draw();
           if (found >= targets.length) return say(cb, cfg.outro ? { x: cfg.outro } : null).then(function () { finish(act, cb, { ok: true, kind: 'kaimami', found: found }); });
         });
     }
@@ -11547,12 +11618,21 @@ html.gj-big .gj-tool { font-size: 15px; }
     }).join('') + '<button type="button" class="' + cls + (tab ? '' : ' sub') + '" data-st="vert"' + at + ' aria-pressed="' + (vt ? 'true' : 'false') + '" aria-label="縦書きにする"' + (L.hinshi && has.hinshi ? ' title="品詞分解は横書きで見せます"' : '') + '><i aria-hidden="true"></i><span>縦書き</span></button>';
     return k + (tab ? '' : '</div>');
   }
+  // 考証メモで確認した大島本系の校訂本文との違い。本文・設問の読みは切り替えない。
+  var variants = {
+    w04: '「日もいと長きに」を「人なくて」、「小柴垣のもと」を「小柴垣のほど」、「持仏」を「仏」とする本文もあります。日の長さと人の不在で、源氏の手持ちぶさたの理由はどう変わるでしょう。',
+    w06: '「十ばかりにやあらむ」の「に」がない本文もあります。ここでは「に」を断定の助動詞「なり」の連用形として読みます。',
+    w08: '「少納言の乳母とぞ」を「少納言の乳母とこそ」とする本文もあります。係助詞の違いに注意しましょう。',
+    w15: '「まうでざりける」を、縮めた形の「までざりける」とする本文もあります。',
+    w16: '「光源氏」を「光る源氏」とする本文もあります。',
+    w19: '「女は」を「女人は」とする本文もあります。'
+  };
   function genHTML(ch, g, opts) {
     opts = opts || {};
     var L = St.layers, vt = vertical() && !L.hinshi;   // 品詞の札は横書きで見せる
     var has = hasOf(g);
     var k = '<div class="gj-gen' + (opts.compact ? ' compact' : '') + '" data-ch="' + esc(ch.id) + '" data-g="' + esc(g.id) + '"' + (opts.compact ? ' data-compact="1"' : '') + (opts.noLayers ? ' data-nolayers="1"' : '') + '>';
-    k += '<div class="gj-gen-h"><span class="gj-tag gen">原文</span><b>' + rich(g.title) + '</b>' + (g.scope ? '<span class="gj-scope">' + esc(g.scope) + '</span>' : '') + '</div>';
+    k += '<div class="gj-gen-h"><span class="gj-tag gen">原文</span><b>' + rich(g.title) + '</b>' + (g.scope ? '<span class="gj-scope">' + esc(g.scope === '教科書' ? '教科書採録例' : g.scope) + '</span>' : '') + '</div>';
     if (!opts.noLayers) k += layersHTML(ch, g, false);
     // 重ねた層の凡例と、押すと出る説明の場所
     var leg = '';
@@ -11566,6 +11646,11 @@ html.gj-big .gj-tool { font-size: 15px; }
       return '<div class="gj-kg"><em class="gj-u-k k-' + esc(x.kind) + '">' + rich(x.w) + '</em>' + arrowHTML(x) + (x.note ? '<p>' + rich(x.note) + '</p>' : '') + '</div>';
     }).join('') + '</div>';
     if (L.chu && has.chu) k += '<dl class="gj-gen-chu">' + g.chu.map(function (c) { return '<div><dt>' + rich(c.w) + '</dt><dd>' + rich(c.x) + '</dd></div>'; }).join('') + '</dl>';
+    if (!opts.compact) {
+      var variant = ch.id === 'wakamurasaki' && variants[g.id];
+      k += '<details class="gj-source"><summary>本文の出典' + (variant ? 'と異文' : '') + '</summary><p>渋谷栄一校訂『源氏物語』を参照し、表記を一部整えました。異文は『新編日本古典文学全集』の形を補注で確認できた箇所で採用しています。お手元の教科書とは異なる場合があります。</p>' +
+        (variant ? '<p>' + esc(variant) + '</p>' : '') + '</details>';
+    }
     var bs = (g.bunpo || []).filter(function (b) { return G.bunpo && G.bunpo[b]; });
     if (bs.length) k += '<div class="gj-gen-bunpo"><span>図鑑</span>' + bs.map(function (b) { return '<button type="button" class="gj-chip link" data-st="zukan" data-id="' + esc(b) + '">' + rich(G.bunpo[b].title) + '</button>'; }).join('') + '</div>';
     return k + '</div>';
@@ -11589,7 +11674,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     k += '<div class="gj-book-list" role="tablist">' + list.map(function (g, i) {
       var ok = open(g);
       return '<button type="button" role="tab" class="gj-book-tab' + (cur && g.id === cur.id ? ' on' : '') + (info.bound[g.id] ? ' bound' : '') + '" data-st="bookgo" data-id="' + esc(g.id) + '"' + (ok ? '' : ' disabled') + ' aria-selected="' + (cur && g.id === cur.id) + '"' + (info.bound[g.id] ? ' title="綴じた段"' : '') + '>' +
-        '<small>' + (i + 1) + '</small>' + (ok ? G.esc(G.plain(g.title)) : '（まだ読んでいない段）') + (g.scope ? '<i>' + esc(g.scope) + '</i>' : '') + '</button>';
+        '<small>' + (i + 1) + '</small>' + (ok ? G.esc(G.plain(g.title)) : '（まだ読んでいない段）') + (g.scope ? '<i>' + esc(g.scope === '教科書' ? '教科書採録例' : g.scope) + '</i>' : '') + '</button>';
     }).join('') + '</div>';
     k += cur ? genHTML(ch, cur) : '<p class="gj-empty">まだ綴じた段がありません。物語を読み進めると、ここに原文が綴じられます。</p>';
     if (cur) {
@@ -11658,7 +11743,11 @@ html.gj-big .gj-tool { font-size: 15px; }
   }
   function openChars(chId) {
     var ch = G.chapters[chId]; if (!ch) return;
-    var k = '<div class="gj-chars">' + castOf(ch).map(function (id) {
+    var k = '<details class="gj-source"><summary>装束と化粧の見方</summary>' +
+      '<p>人物の表情が伝わるよう、引眉やお歯黒などの化粧は省きました。衣の重ねの数や文様も簡略化しています。</p>' +
+      (ch.id === 'kiritsubo' ? '<p>帝の冠の後ろに付く帯を「纓（えい）」といいます。時代によって形が変わり、ここでは高い位置で後ろに反る姿に描きました。</p>' :
+       ch.id === 'wakamurasaki' ? '<p>若紫の「白き衣、山吹などのなえたる」は、白い衣の上に、表が薄朽葉色で裏が黄色の衣を重ねた姿と解釈しました。</p>' : '') +
+      '</details><div class="gj-chars">' + castOf(ch).map(function (id) {
       var c = G.chars[id], cut = (ch.cutin || {})[id] || [];
       return '<div class="gj-char">' + (G.Stage2D && G.Stage2D.dollSVG ? G.Stage2D.dollSVG(id) : sealHTML(id)) +
         '<div><h4>' + esc(cut[0] || c.name) + (id === ch.pov ? '<span class="gj-scope">あなた</span>' : '') + '</h4>' +
@@ -11776,7 +11865,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       '<button type="button" class="gj-reveal" data-gj="reveal" hidden><span>文字を表示</span></button>' +
       '<main class="gj-screen" hidden></main>' +
       '<div class="gj-fade" aria-hidden="true"></div>' +
-      '<div class="gj-modal" hidden><div class="gj-modal-box" role="dialog" aria-modal="true"><header><button type="button" class="gj-mini" data-gj="modalback" hidden>← 戻る</button><h3></h3><button type="button" class="gj-ib gj-x" data-gj="closemodal" aria-label="閉じる">×</button></header><div class="gj-modal-body"></div></div></div>' +
+      '<div class="gj-modal" hidden><div class="gj-modal-box" role="dialog" aria-modal="true" aria-labelledby="gj-modal-title"><header><button type="button" class="gj-mini" data-gj="modalback" hidden>← 戻る</button><h3 id="gj-modal-title"></h3><button type="button" class="gj-ib gj-x" data-gj="closemodal" aria-label="閉じる">×</button></header><div class="gj-modal-body"></div></div></div>' +
       '<div class="gj-toast" role="status" aria-live="polite"></div>';
     el = { root: ui, stage: stage, top: ui.querySelector('.gj-top'), meters: ui.querySelector('.gj-meters'), cutin: ui.querySelector('.gj-cutin'), caption: ui.querySelector('.gj-caption'),
       notes: ui.querySelector('.gj-notes'), card: ui.querySelector('.gj-card'), panel: ui.querySelector('.gj-panel'), body: ui.querySelector('.gj-panel-body'), reveal: ui.querySelector('.gj-reveal'),
@@ -11800,7 +11889,24 @@ html.gj-big .gj-tool { font-size: 15px; }
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     var tag = e.target && e.target.tagName, k = e.key;
     if (k === 'Escape') { if (!el.modal.hidden) handler('closemodal'); else if (!el.reveal.hidden) handler('reveal'); return; }
-    if (!el.modal.hidden || !el.screen.hidden) return;
+    if (!el.modal.hidden) {
+      if (k === 'Tab') {
+        var tabs = Array.prototype.filter.call(el.modal.querySelectorAll('button, input, select, textarea, summary, a[href], [tabindex]'), function (b) {
+          return !b.disabled && b.tabIndex >= 0 && b.getClientRects().length;
+        });
+        var i = tabs.indexOf(document.activeElement);
+        if (tabs.length && (i < 0 || i === (e.shiftKey ? 0 : tabs.length - 1))) {
+          e.preventDefault();
+          tabs[e.shiftKey ? tabs.length - 1 : 0].focus();
+        }
+      }
+      return;
+    }
+    if (!el.screen.hidden) return;
+    if (!el.reveal.hidden) {
+      if (k === 'h' || k === 'H') handler('reveal');
+      return;
+    }
     if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag || '')) return;
     if (k === 'Enter' || k === ' ' || k === 'Spacebar') {
       if (tag === 'BUTTON' || tag === 'A') return;              // フォーカスのあるボタンは、そのまま押される
@@ -11808,7 +11914,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     } else if (/^[1-9]$/.test(k)) {
       var opts = el.float.querySelectorAll('.gj-opt'), o = opts[+k - 1];
       if (o && !o.disabled && !el.panel.hidden) { e.preventDefault(); press(o); o.click(); }
-    } else if (k === 'h' || k === 'H') handler(el.reveal.hidden ? 'hide' : 'reveal');
+    } else if (k === 'h' || k === 'H') handler('hide');
     else if ((k === 'l' || k === 'L') && el.screen.hidden) handler('log');
   }
   /** キーで選んだときも、押した手応えを見せる。 */
@@ -11862,6 +11968,8 @@ html.gj-big .gj-tool { font-size: 15px; }
   /** 浮かべた選択肢の高さを、絵巻の舞台に知らせる（絵巻はその分だけ上に縮めて、人物が選択肢に隠れないようにする）。 */
   function floatRoom() {
     var fo = !el.panel.hidden && !el.float.hidden && el.float.querySelector('.gj-float-opts'), h = fo ? fo.offsetHeight + 6 : 0;
+    // 速く読み進めても、前の場面のメーター通知が選択肢の上に残らないようにする。
+    if (fo) el.notes.replaceChildren();
     try { document.documentElement.style.setProperty('--gj-float-h', h + 'px'); } catch (e) {}
   }
   /** 上のふちの札だけを描きかえる（原文の層を切りかえたときなど）。 */
@@ -11935,8 +12043,8 @@ html.gj-big .gj-tool { font-size: 15px; }
   function hideScreen() { el.screen.hidden = true; el.screen.innerHTML = ''; el.root.classList.remove('gj-at-screen'); }
   function modeSwitch(classroom) {
     return '<div class="gj-mode" role="group" aria-label="学習モード">' +
-      '<button type="button" class="gj-seg" data-gj="mode" data-v="1" aria-pressed="' + !!classroom + '"><b><i class="gj-seg-d" aria-hidden="true"></i>授業モード</b><small>全段を開ける・誤答はヒントで読み直し</small></button>' +
-      '<button type="button" class="gj-seg" data-gj="mode" data-v="0" aria-pressed="' + !classroom + '"><b><i class="gj-seg-d" aria-hidden="true"></i>挑戦モード</b><small>メーターが物語に効く・異聞の結末も</small></button></div>';
+      '<button type="button" class="gj-seg" data-gj="mode" data-v="1" aria-pressed="' + !!classroom + '"><b><i class="gj-seg-d" aria-hidden="true"></i>授業モード</b><small>全段を開ける・異聞から本文に戻れる</small></button>' +
+      '<button type="button" class="gj-seg" data-gj="mode" data-v="0" aria-pressed="' + !classroom + '"><b><i class="gj-seg-d" aria-hidden="true"></i>挑戦モード</b><small>桐壺は決断、若紫は気配で異聞へ</small></button></div>';
   }
   function kumo() {
     // 金雲（すやり霞）の飾り。表紙と札で使う
@@ -11991,6 +12099,7 @@ html.gj-big .gj-tool { font-size: 15px; }
         '<span class="gj-chap-b"><b>' + esc(c.sub || '') + '</b><small>' + esc(c.povNote || '') + '</small>' +
         '<span class="gj-chap-p">' + (c.total ? bar(c.cleared, c.total) + '<em>段 ' + c.cleared + '／' + c.total + '</em>' : '') + (c.rate != null ? '<em>読解 ' + c.rate + '％</em>' : '') + (c.endings ? '<em>結末 ' + c.endings + '</em>' : '') + '</span></span></button>';
     }).join('') + '</div>';
+    if (m.chapters.some(function (c) { return c.rate != null; })) k += '<p class="gj-title-note">読解率は結末まで読み終えた回の累計です。</p>';
     k += '<div class="gj-title-foot"><button type="button" class="gj-btn" data-gj="zukan">図鑑</button><button type="button" class="gj-btn" data-gj="howto">遊び方</button><button type="button" class="gj-btn" data-gj="settings">設定</button></div>' +
       '<div class="gj-title-snd" role="group" aria-label="音">' + sndChip('bgm', '音楽', m.bgm) + sndChip('sound', '効果音', m.sound) + '</div>' +
       '<p class="gj-title-note">記録はこの端末のブラウザにだけ保存されます。原文の引用は紫の明朝、創作の地の文・台詞は墨色で区別しています。</p></div></div>';
@@ -12018,28 +12127,40 @@ html.gj-big .gj-tool { font-size: 15px; }
     var k = '<div class="gj-chapter"><button type="button" class="gj-mini" data-gj="title">← 表紙へ</button>' +
       '<div class="gj-chapter-head">' + (chapterArt(c.id) || kumo()) + '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖</span><h1>' + esc(c.title) + '</h1><p class="gj-chapter-sub">' + esc(c.sub || '') + '</p></div>' +
       '<p class="gj-pov">' + (G.Study ? G.Study.sealHTML(c.pov) : '') + esc(c.povNote || '') + '</p>' +
-      '<p class="gj-intro">' + rich(c.intro || '') + '</p><div class="gj-chapter-go">' +
+      '<p class="gj-intro">' + rich(c.intro || '') + '</p>' +
+      (c.id === 'kiritsubo' ? '<p class="gj-title-note">入内や再出仕を断り続けると異聞に進みます。三つのメーターは更衣の境遇を表します。</p>' :
+        c.id === 'wakamurasaki' ? '<p class="gj-title-note">垣間見で少女がこちらを向いたとき、気配が5以上なら異聞に進みます。</p>' : '') +
+      '<div class="gj-chapter-go">' +
       (m.hasSave ? '<button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(c.id) + '">続きから<small>' + esc(m.where || '') + '</small></button>' : '') +
       '<button type="button" class="gj-btn' + (m.hasSave ? '' : ' gold') + '" data-gj="start" data-ch="' + esc(c.id) + '">はじめから読む</button>' + reviewButton(c.id) + '</div>' +
-      '<h2 class="gj-h">目次<small>' + (m.classroom ? '授業モード：どの段からでも開けます' : '挑戦モード：前の段を読むと次が開きます') + '</small></h2><ol class="gj-acts">' + m.acts.map(function (a) {
+      '<h2 class="gj-h">目次<small>' + (m.classroom ? '授業モード：どの段からでも開けます' : '挑戦モード：前の段を読むと次が開きます') + '</small></h2>' +
+      (m.acts.some(function (a) { return a.q; }) ? '<p class="gj-title-note">各段の読解率は直近の回答分です。途中の段も含みます。</p>' : '') + '<ol class="gj-acts">' + m.acts.map(function (a) {
         var t = String(a.title || ''), sp = t.split(/[　\s]+/), head = sp.length > 1 ? sp[0] : '', name = sp.length > 1 ? sp.slice(1).join(' ') : t;
         if (head) nAct++;
         var st = a.here ? '<i class="gj-st here">しおり</i>' : a.cleared ? '<i class="gj-st done">読了</i>' : a.open ? '' : '<i class="gj-st lock">前の段を読むと開く</i>';
         return '<li><button type="button" class="gj-act' + (a.cleared ? ' done' : '') + (a.here ? ' here' : '') + '" data-gj="jump" data-ch="' + esc(c.id) + '" data-act="' + esc(a.id) + '"' + (a.open ? '' : ' disabled') + '>' +
           '<span class="gj-act-n">' + esc(head || '・') + '</span><b>' + esc(name) + '</b>' +
-          '<span class="gj-act-m">' + (a.scope ? '<i class="gj-scope">' + esc(a.scope) + '</i>' : '') + (a.minutes ? '<small>約' + a.minutes + '分</small>' : '') +
+          '<span class="gj-act-m">' + (a.scope ? '<i class="gj-scope">' + esc(a.scope === '教科書' ? '教科書採録例' : a.scope) + '</i>' : '') + (a.minutes ? '<small>約' + a.minutes + '分</small>' : '') +
           (a.q ? '<small class="gj-act-r">読解 ' + pct(a.ok, a.q) + '％</small>' : '') + st + '</span></button></li>';
       }).join('') + '</ol>' +
       '<div class="gj-title-foot"><button type="button" class="gj-btn" data-gj="book" data-ch="' + esc(c.id) + '">原文帳</button><button type="button" class="gj-btn" data-gj="chars" data-ch="' + esc(c.id) + '">人物</button><button type="button" class="gj-btn" data-gj="zukan">図鑑</button></div>' +
       (m.endings && m.endings.length ? '<p class="gj-title-note">見た結末：' + m.endings.map(esc).join('、') + '</p>' : '') + '</div>';
     screen(k, 'gj-s-chapter');
   }
+  function readingNotes(p) {
+    if (p.k === 'judge' || p.ok) return [];
+    var notes = [];
+    if (p.retry) notes.push('再回答：' + p.retry);
+    if (p.right) notes.push('本文の読み：' + p.right);
+    return notes;
+  }
   /** 結末とふり返り。授業のまとめに使えるよう、コピーと印刷ができる。 */
   function ending(m) {
     var e = m.ending || {}, rate = pct(m.ok, m.q);
     var k = '<div class="gj-end"><div class="gj-end-head">' + kumo() + '<p class="gj-end-kind ' + esc(e.kind || 'true') + '">' + (e.kind === 'ibun' ? '異聞の結末' : e.kind ? '物語の結末' : '読了') + '</p>' +
       '<h1>' + rich(e.title || m.ch.title) + '</h1><p class="gj-end-ch">' + esc(m.ch.title) + '　' + esc(m.ch.sub || '') + '</p></div><div class="gj-end-x">' + rich(e.x || '') + '</div>' +
-      '<div class="gj-end-stats"><div class="main"><small>読解率（一度目の答え）</small><b>' + (rate == null ? '—' : rate + '<s>％</s>') + '</b><span>' + (m.q ? m.ok + '／' + m.q + ' 問' : '設問なし') + '</span></div>' +
+      (m.resume ? '<div class="gj-title-foot"><button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(m.ch.id) + '">本文の分岐に戻る</button></div><p class="gj-title-note">ここまでの記録を残し、物語の続きを読めます。</p>' : '') +
+      '<div class="gj-end-stats"><div class="main"><small>今回の読解率（一度目の答え）</small><b>' + (rate == null ? '—' : rate + '<s>％</s>') + '</b><span>' + (m.q ? m.ok + '／' + m.q + ' 問' : '設問なし') + '</span></div>' +
       '<div><small>綴じた原文</small><b>' + m.bound + '<s>／' + m.genTotal + '</s></b><span>段</span></div>' +
       (m.meters || []).map(function (x) { return '<div class="t-' + esc(x.tone || 'good') + '"><small>' + esc(x.name) + '</small><b>' + x.val + '<s>／' + x.max + '</s></b>' + bar(x.val - (x.min || 0), (x.max - (x.min || 0)) || 1) + '</div>'; }).join('') + '</div>';
     if (m.acts && m.acts.some(function (a) { return a.q; })) k += '<h2 class="gj-h">段ごとの読解<small>一度目の答えで数えます</small></h2><ul class="gj-end-acts">' + m.acts.filter(function (a) { return a.q; }).map(function (a) {
@@ -12047,7 +12168,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     }).join('') + '</ul>';
     if (m.picks && m.picks.length) k += '<h2 class="gj-h">あなたの読みと決断<small>○ 一度目で読めた　△ 読み直した　◇ 決断</small></h2><ol class="gj-picks">' + m.picks.map(function (p) {
       var c = p.k === 'judge' ? 'judge' : p.ok ? 'ok' : 'ng';
-      return '<li class="' + c + '"><i class="gj-pk" aria-label="' + (c === 'ok' ? '一度目で正しく読めた' : c === 'ng' ? '読み直した' : '決断') + '">' + (c === 'ok' ? '○' : c === 'ng' ? '△' : '◇') + '</i><div><small>' + esc(ASK[p.k] || '') + '</small><p>' + esc(p.q) + '</p><b>' + esc(p.a) + '</b>' + (p.k !== 'judge' && !p.ok && p.right ? '<span>本文の読み：' + esc(p.right) + '</span>' : '') + '</div></li>';
+      return '<li class="' + c + '"><i class="gj-pk" aria-label="' + (c === 'ok' ? '一度目で正しく読めた' : c === 'ng' ? '読み直した' : '決断') + '">' + (c === 'ok' ? '○' : c === 'ng' ? '△' : '◇') + '</i><div><small>' + esc(ASK[p.k] || '') + '</small><p>' + esc(p.q) + '</p><b>' + esc(p.a) + '</b>' + readingNotes(p).map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div></li>';
     }).join('') + '</ol>';
     if (m.furikaeri && m.furikaeri.length) k += '<h2 class="gj-h">ふり返り<small>話し合ってみよう・書いてみよう</small></h2><ol class="gj-furikaeri">' + m.furikaeri.map(function (f) { return '<li><p>' + rich(f) + '</p><div class="gj-write" aria-hidden="true"></div></li>'; }).join('') + '</ol>';
     k += '<div class="gj-end-out">' + reviewButton(m.ch.id) + '<button type="button" class="gj-btn" data-gj="copy">学習記録をコピー</button><button type="button" class="gj-btn" data-gj="print">印刷する</button><span class="gj-title-note">ノートや提出用の文書に貼りつけられます。</span></div>';
@@ -12061,13 +12182,13 @@ html.gj-big .gj-tool { font-size: 15px; }
     var e = m.ending || {}, L = [], rate = pct(m.ok, m.q);
     L.push('源氏物語「' + m.ch.title + '」　学習記録');
     L.push('結末：' + G.plain(e.title || '読了') + (e.kind === 'ibun' ? '（異聞）' : ''));
-    L.push('読解率（一度目の答え）：' + (rate == null ? '—' : rate + '％（' + m.ok + '／' + m.q + '問）') + '　綴じた原文：' + m.bound + '／' + m.genTotal + '段');
+    L.push('今回の読解率（一度目の答え）：' + (rate == null ? '—' : rate + '％（' + m.ok + '／' + m.q + '問）') + '　綴じた原文：' + m.bound + '／' + m.genTotal + '段');
     (m.acts || []).filter(function (a) { return a.q; }).forEach(function (a) { L.push('　' + G.plain(a.title) + '：' + a.ok + '／' + a.q); });
     if (m.picks && m.picks.length) {
       L.push('', '■ わたしの読みと決断');
       m.picks.forEach(function (p, i) {
         var mk = p.k === 'judge' ? '◇' : p.ok ? '○' : '△';
-        L.push((i + 1) + '. ' + mk + '［' + (ASK[p.k] || '') + '］' + p.q, '　→ ' + p.a + (p.k !== 'judge' && !p.ok && p.right ? '（本文の読み：' + p.right + '）' : ''));
+        L.push((i + 1) + '. ' + mk + '［' + (ASK[p.k] || '') + '］' + p.q, '　→ ' + p.a + readingNotes(p).map(function (s) { return '（' + s + '）'; }).join(''));
       });
     }
     if (m.furikaeri && m.furikaeri.length) {
@@ -12162,7 +12283,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   function say(m) {
     var narr = !m.w, gen = m.src === 'gen';
     var cls = 'gj-say' + (gen ? ' gen' : '') + (narr ? ' narr' : ' line') + (m.b ? ' b-' + m.b : '');
-    var tags = (gen ? '<span class="gj-tag gen" title="原文そのままの引用">原文</span>' : '') + (m.b && BUBBLE[m.b] ? '<span class="gj-tag bub b-' + m.b + '">' + BUBBLE[m.b] + '</span>' : '') + (m.label ? '<span class="gj-tag note">' + esc(m.label) + '</span>' : '');
+    var tags = (gen ? '<span class="gj-tag gen" title="校訂本文からの引用（表記を一部調整）">原文</span>' : '') + (m.b && BUBBLE[m.b] ? '<span class="gj-tag bub b-' + m.b + '">' + BUBBLE[m.b] + '</span>' : '') + (m.label ? '<span class="gj-tag note">' + esc(m.label) + '</span>' : '');
     var wk = m.b === 'waka' ? wakaSplit(m.x) : null;
     // flow：遊びの最中に流れる文（歩きながら読む）。「次へ」は出さず、押さなくても遊びは続く
     if (m.flow) tags += '<span class="gj-tag flow">歩きながら</span>';
@@ -12274,7 +12395,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     var right = n.o.filter(function (o) { return o.ok; }).map(label);
     return '<div class="gj-fb ' + (m.ok ? 'ok' : 'ng') + (m.retried ? ' retried' : '') + '" role="status"><div class="gj-fb-h"><i class="gj-fb-i" aria-hidden="true">' + icon + '</i><b>' + head + '</b>' +
       (m.choice != null ? '<span class="gj-fb-pick">あなたの答え：<em>' + esc(label(n.o[m.choice])) + '</em></span>' : '') + '</div>' +
-      (!m.ok && right.length ? '<p class="gj-fb-right">本文の読み：<b>' + right.map(esc).join('／') + '</b></p>' : '') +
+      ((!m.ok || right.length > 1) && right.length ? '<p class="gj-fb-right">本文の読み：<b>' + right.map(esc).join('／') + '</b></p>' : '') +
       (n.arrows && n.arrows.length && G.Study ? '<div class="gj-arrows"><span class="gj-arrows-k">敬意の方向</span>' + n.arrows.map(G.Study.arrowHTML).join('') + '</div>' : '') +
       (n.exp ? expHTML(n.exp) : '') +
       (n.bunpo && G.bunpo && G.bunpo[n.bunpo] ? '<button type="button" class="gj-chip link" data-st="zukan" data-id="' + esc(n.bunpo) + '"><i class="gj-zk-i" aria-hidden="true">図</i>図鑑で確かめる：' + rich(G.bunpo[n.bunpo].title) + '</button>' : '') + '</div>';
@@ -12360,7 +12481,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       (info.ch ? '<span class="gj-card-ch">' + esc(info.ch) + '</span>' : '') +
       (m ? '<span class="gj-card-no">' + esc(m[1]) + '</span><b>' + rich(t.replace(/^(序|終|第[一二三四五六七八九十〇]+段)[　\s]+/, '')) + '</b>' : '<b>' + rich(t) + '</b>') +
       (info.sub ? '<small>' + rich(info.sub) + '</small>' : '') +
-      ((info.scope || info.minutes) ? '<span class="gj-card-meta">' + (info.scope ? '<em>' + esc(info.scope) + 'の範囲</em>' : '') + (info.minutes ? '<em>目安 ' + esc(info.minutes) + ' 分</em>' : '') + '</span>' : '') +
+      ((info.scope || info.minutes) ? '<span class="gj-card-meta">' + (info.scope ? '<em>' + esc(info.scope === '教科書' ? '教科書採録例' : info.scope + 'の範囲') + '</em>' : '') + (info.minutes ? '<em>目安 ' + esc(info.minutes) + ' 分</em>' : '') + '</span>' : '') +
       (dots ? '<span class="gj-card-dots" aria-hidden="true">' + dots + '</span>' : '') +
       '<span class="gj-card-go"><span>読みはじめる</span><i class="gj-next-a" aria-hidden="true"></i></span><span class="gj-card-key" aria-hidden="true">タップ／Enter</span></span>';
     el.panel.hidden = true;
@@ -12382,10 +12503,17 @@ html.gj-big .gj-tool { font-size: 15px; }
   function drawModal() {
     var m = modalStack[modalStack.length - 1];
     var was = !el.modal.hidden;
+    if (m && !was) lastFocus = document.activeElement;
+    if (!!m !== was) {
+      el.stage.inert = !!m;
+      Array.prototype.forEach.call(el.root.children, function (node) {
+        if (node !== el.modal && node !== el.toast) node.inert = !!m;
+      });
+    }
     el.modal.hidden = !m;
     el.root.classList.toggle('gj-modal-open', !!m);
     if (!m) { if (was && lastFocus && lastFocus.isConnected) try { lastFocus.focus({ preventScroll: true }); } catch (e) {} return; }
-    if (!was) lastFocus = document.activeElement;
+
     el.modal.querySelector('h3').textContent = m.title || '';
     el.modal.querySelector('.gj-modal-box').className = 'gj-modal-box' + (m.wide ? ' wide' : '') + ' m-' + (m.id || 'x');
     var body = el.modal.querySelector('.gj-modal-body');
@@ -12447,7 +12575,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     var R = function (k, x) { return '<div><dt>' + k + '</dt><dd>' + x + '</dd></div>'; };
     return '<dl class="gj-howto">' +
       R('進める', '文字の窓をタップ、または「次へ」。Enter・スペースキーでも進みます。文字が出ている途中で押すと、まず全文が出ます。') +
-      R('原文と創作', '<span class="gj-tag gen">原文</span> の札がついた紫の文は、源氏物語の原文そのままの引用です。墨色の地の文・台詞は、場面をつかむための創作です。') +
+      R('原文と創作', '<span class="gj-tag gen">原文</span> の札がついた紫の文は、『源氏物語』の校訂本文からの引用です。表記は一部整えています。教科書によって本文や採録範囲が異なります。墨色の地の文・台詞は、場面をつかむための創作です。') +
       R('問い', '「読解」「主語」「敬意の方向」「心情」「決断」「和歌」の 6 種類（問いの左上の札に出ます）。授業モードでは、一度目に読み違えると答えは出さず、着眼点（ヒント）を見て選び直せます。読解率は一度目の答えで数えます。') +
       R('敬意の方向', '<span class="gj-legend inline"><span class="k-sonkei"><i></i>尊敬</span><span class="k-kenjo"><i></i>謙譲</span><span class="k-teinei"><i></i>丁寧</span></span> 答えたあと、舞台の人物の間に矢印が出ます。') +
       R('帳面', '上の「原文帳」に読んだ原文が綴じられます。現代語訳・語注・品詞分解・敬語の層を重ねて読めます。「履歴」で、これまでの文と自分の答えを読み返せます。') +
@@ -13030,7 +13158,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       persist();
       return UI.askRetry(n, [i]);
     }
-    var right = n.o.filter(function (x) { return x.ok; })[0], firstOk = !!o.ok && !retried;
+    var rights = n.o.filter(function (x) { return x.ok; }), right = rights[0], firstOk = !!o.ok && !retried;
     st.q++; if (firstOk) st.ok++;
     var as = st.astat[st.act] = Array.isArray(st.astat[st.act]) ? st.astat[st.act] : [0, 0];
     as[0]++; if (firstOk) as[1]++;
@@ -13041,8 +13169,8 @@ html.gj-big .gj-tool { font-size: 15px; }
     apply(eff, firstOk ? '読み解いた' : '読み違えた');
     to = eff.go || nextOf(key);
     var first = retried ? n.o[p.first] : o;
-    st.picks.push({ k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: optLabel(right) });
-    if (st.picks.length > 60) st.picks.shift();
+    st.picks.push({ k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: rights.map(optLabel).join('／'),
+      retry: retried ? optLabel(o) : null });
     logLine(chapterNow().pov, optLabel(o), 0, 'a', o.ok ? (retried ? 2 : 1) : 0);
     st.phase = { node: key, kind: 'feedback', choice: i, ok: !!o.ok, retried: retried, after: to, r: eff.r || null, rw: eff.rw || null };
     persist();
@@ -13175,15 +13303,22 @@ html.gj-big .gj-tool { font-size: 15px; }
     var ch = chapterNow(), cm = chMeta(st.ch), e = ch.endings[eid];
     stopActivity();
     stg('arrows', null); stg('speak', null);
-    if (st.act) cm.cleared[st.act] = 1;
+    // 授業の異聞は寄り道。本筋にしおりを挟み、今回の成績は最後に一度だけ集計する。
+    var resume = classroom() && e.kind === 'ibun' && cur.next;
+    if (resume && !entry(resume)) return brokenStory('本文の戻り先 ' + resume + ' がありません');
+    if (!resume && st.act) cm.cleared[st.act] = 1;
     cm.endings[eid] = 1;
     mode = 'end';
     bgm('title');
-    cm.save = null;
-    cm.q = (cm.q || 0) + st.q; cm.ok = (cm.ok || 0) + st.ok;
+    if (resume) {
+      cm.save = Object.assign({}, st, { node: resume, phase: null });
+    } else {
+      cm.save = null;
+      cm.q = (cm.q || 0) + st.q; cm.ok = (cm.ok || 0) + st.ok;
+    }
     saveMeta();
     screenNow = 'end';
-    UI.ending({ ch: ch, ending: e, q: st.q, ok: st.ok, picks: st.picks, meters: meterList(), furikaeri: ch.furikaeri || [],
+    UI.ending({ ch: ch, ending: e, resume: !!resume, q: st.q, ok: st.ok, picks: st.picks, meters: meterList(), furikaeri: ch.furikaeri || [],
       acts: (ch.acts || []).map(function (a) { var x = st.astat[a.id]; return { id: a.id, title: a.title, q: x ? x[0] : 0, ok: x ? x[1] : 0 }; }),
       bound: (ch.genbun || []).filter(function (g) { return cm.gen[g.id]; }).length, genTotal: (ch.genbun || []).length });
   }

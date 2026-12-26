@@ -1864,6 +1864,18 @@
     var open = this.fem ? -0.04 : -0.48, shut = 0.62, b = this.blink > 0 ? Math.sin(this.blink * PI) : 0;
     var low = P.anim === 'weep' || this.pose === 'bow' ? 0.25 : 0;
     var h = this.head; if (h) {
+      if (h.sway) {
+        // 走りから立ち止まると、肩の毛先だけが少し遅れて揺れ戻る。
+        var run = P.anim === 'run', wave = Math.sin(t * (run ? 9 : 2.6) + ph - .7);
+        var flare = run ? .88 : this.pose === 'stand' ? .56 : .13;
+        var swing = (run ? .9 : this.pose === 'stand' ? .49 : .11) * wave - .7 * c.hy;
+        var follow = 1 - Math.exp(-dt * 7);
+        for (i = 0; i < h.sway.length; i++) {
+          var tip = h.sway[i];
+          tip[0] += (flare + .09 * wave - tip[0]) * follow;
+          tip[1] += (swing - tip[1]) * follow;
+        }
+      }
       if (h.open != null) { open = h.open; low = low ? 0.45 : 0; }
       for (i = 0; i < h.lids.length; i++) h.lids[i].rotation.x = open + low + (shut - open - low) * b;
       /* 口：話し手だけ、音節ほどの速さで小さく開け閉め */
