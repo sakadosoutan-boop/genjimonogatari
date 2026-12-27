@@ -895,7 +895,13 @@ html.gj-big .gj-tool { font-size: 15px; }
 /* 問いと原文の順を数字でつなぎ、選択中も人物の顔を残す。 */
 .gj-step { color: var(--gj-suou); margin-right: .65em; font-size: .84em; white-space: nowrap; }
 .gj-choose { justify-self: start; padding: 3px 12px; border-radius: 5px; background: #432c50; color: #fff9ed; font-weight: 600; font-size: 14px; line-height: 1.45; }
-.gj-float-opts.scrollable .gj-choose::after { content: "　↕ スクロール"; color: #ffdf9b; font-weight: 400; }
+/* 選択肢だけを送り、残り件数と移動ボタンを上端に残す。 */
+.gj-float .gj-float-opts { display: flex; flex-direction: column; min-width: 0; overflow: visible; }
+.gj-choose { align-self: flex-start; flex: none; }
+.gj-choice-page { margin: -3px -12px -3px 10px; padding: 6px 12px; border: 0; border-left: 1px solid #a590ac; border-radius: 0 5px 5px 0; background: #62406e; color: #ffe5a5; font: inherit; cursor: pointer; }
+.gj-choice-list { display: grid; gap: 6px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.gj-choice-list .gj-legend { justify-self: start; }
+.gj-choice-list .gj-opt:focus-visible { outline-offset: -4px; }
 .gj-opts.subject .gj-plate .gj-seal { display: none; }
 .gj-gauge { margin-bottom: 8px; padding: 10px 14px; border-left: 4px solid var(--gj-line); }
 .gj-gauge.current { border-color: var(--gj-murasaki); background: var(--gj-usuyo); }
@@ -915,7 +921,11 @@ html.gj-big .gj-tool { font-size: 15px; }
   .gj-p-ask.gj-noact .gj-opt { background-color: rgba(255,252,244,.96); }
 }
 @media (min-width: 720px) and (min-height: 521px) {
-  .gj-p-ask.gj-with-source { --excerpt: min(31%, 300px); }
+  .gj-p-ask.gj-with-source { --excerpt: min(40%, 384px); }
+  html:not(.gj-big) .gj-p-ask.gj-noact .gj-ask-q { font-size: 1.08em; }
+  .gj-p-ask.gj-noact .gj-panel-body { display: flex; flex-direction: column; }
+  .gj-p-ask.gj-noact .gj-ask { flex: none; margin-block: auto; }
+  .gj-p-ask.gj-noact .gj-step { display: block; margin-bottom: 3px; line-height: 1.35; }
   .gj-with-source .gj-wmain { margin-right: var(--excerpt); }
   .gj-with-source .gj-stem-float {
     position: absolute; right: 0; top: calc(-1 * var(--gj-win-h) - 4px);

@@ -86,6 +86,19 @@ async function smallQuestions(browser) {
   for (const k of ['h','1','Enter','Space']) await p.keyboard.press(k);
   assert.deepEqual(await snap(), before, '非表示中に採点しない');
   await p.keyboard.press('Escape');
+  const guide = p.locator('.gj-choice-page');
+  assert.match(await guide.innerText(), /下にあと[1-4]件/);
+  for (let i = 0; i < 5 && !(await guide.innerText()).includes('先頭'); i++) {
+    await guide.tap();
+    await p.waitForFunction(() => {
+      const s = document.querySelector('.gj-choice-list');
+      return s.scrollTop > 0;
+    });
+  }
+  await p.waitForFunction(() => document.querySelector('.gj-choice-page').textContent.includes('先頭'));
+  await guide.tap();
+  await p.waitForFunction(() => document.querySelector('.gj-choice-list').scrollTop === 0);
+  assert.deepEqual(await snap(), before, '選択肢の頁送りでは採点しない');
   for (const [width,height] of [[320,568],[360,800],[375,667],[390,844],[768,1024],[1024,768],[1180,820]]) {
     await p.setViewportSize({width,height});
     for (const big of [false,true]) {
@@ -99,6 +112,9 @@ async function smallQuestions(browser) {
             GENJI.UI.ask(n,{pov:c.pov,order:n.o.map((_,i)=>i)});
             const f = document.querySelector('.gj-float-opts');
             const q = document.querySelector('.gj-panel');
+            const list = f.querySelector('.gj-choice-list');
+            if (f.querySelector('.gj-choice-page').hidden !== (list.scrollHeight <= list.clientHeight + 1))
+              failed.push([act.id,'選択肢の残り件数',n.q]);
             if (f.getBoundingClientRect().top < q.getBoundingClientRect().bottom - 1 ||
                 f.getBoundingClientRect().bottom > innerHeight + 1) failed.push([act.id,'問いと選択肢の位置',n.q]);
             for (const o of f.querySelectorAll('.gj-opt')) {
@@ -289,7 +305,7 @@ async function layout(browser, name, viewport, view) {
     const r = await rect(p, '.gj-panel'), mode = await p.evaluate(() => window.GENJI.Engine._mode());
     hs.push(Math.round(r.h));
     assert.ok(r.h <= viewport.height * 0.25 && r.h >= 100, name + ': ' + key + ' 窓は小さめ（' + Math.round(r.h) + 'px）');
-    if (mode === 'ask') assert.ok(await p.isVisible('.gj-float .gj-opt'), name + ': 選択肢は窓の上');
+    if (mode === 'ask') assert.ok(await p.isVisible('.gj-float .gj-opt'), name + ': 選択肢が見える');
     const head = await p.evaluate(HEAD), top = await p.evaluate(COVER_TOP);
     if (head) {
       seen++;

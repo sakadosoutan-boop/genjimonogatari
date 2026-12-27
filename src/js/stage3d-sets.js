@@ -11,12 +11,12 @@
 
   function M() {
     return M.c || (M.c = {
-      ita: K.mat('#ffffff', { map: K.tex.ita(), rough: 0.55, bump: K.tex.ita(), bumpScale: 0.006 }), itaD: K.mat('#d8cdbd', { map: K.tex.ita(), rough: 0.7, bump: K.tex.ita(), bumpScale: 0.008 }),
+      ita: K.mat('#ffffff', { map: K.tex.ita(), rough: 0.70, bump: K.tex.ita(), bumpScale: 0.003 }), itaD: K.mat('#d8cdbd', { map: K.tex.ita(), rough: 0.76, bump: K.tex.ita(), bumpScale: 0.004 }),
       wood: K.mat('#d6b48a', { map: K.tex.hashira(), rough: 0.6 }), slab: K.mat('#a07a52', { map: K.tex.hashira(), rough: 0.8 }),
       hashira: K.mat('#b08458', { map: K.tex.hashira(), rough: 0.55, bump: K.tex.hashira(), bumpScale: 0.004 }), nageshi: K.mat('#9a704a', { map: K.tex.hashira(), rough: 0.6 }), kuro: K.mat(WA.kuro, { rough: 0.28 }), shita: K.mat('#3b2d24'),
       tatami: K.mat('#ffffff', { map: K.tex.tatami(), rough: 0.88, bump: K.tex.tatami(), bumpScale: 0.003 }), ungen: K.mat('#ffffff', { map: K.tex.ungen() }), kourai: K.mat('#ffffff', { map: K.tex.kourai() }),
       misu: K.mat('#ffffff', { map: K.tex.misu(), transparent: true, side: T.DoubleSide, depthWrite: false }),
-      mokou: K.mat('#3d5a45'), shu: K.mat(WA.shu), kin: K.mat(WA.kin), kabe: K.mat(WA.kabe),
+      mokou: K.mat('#3d5a45'), shu: K.mat(WA.shu), kin: K.mat(WA.kin), kabe: K.mat(WA.kabe, { map: K.tex.nurikabe(), rough: 0.95, side: T.DoubleSide }),
       yamatoe: K.mat('#ffffff', { map: K.tex.yamatoe(), side: T.DoubleSide, rough: 0.5, metal: 0.12 }), koshi: K.mat('#ffffff', { map: K.tex.koshi(), side: T.DoubleSide }),
       hiwada: K.mat('#ffffff', { map: K.tex.hiwada(), rough: 0.9, bump: K.tex.hiwada(), bumpScale: 0.02 }), kinun: K.mat('#ffffff', { map: K.tex.kinun(), basic: true, transparent: true, depthWrite: false, fog: false }),
       kasumi: K.mat('#ffffff', { map: K.tex.kasumi(), basic: true, transparent: true, depthWrite: false, opacity: 0.8, fog: false }),
@@ -302,7 +302,7 @@
       if (t === 'fusuma') K.vp(g, KEN - 0.2, 1.9, m.yamatoe, cx, 0.05, z0 + 0.02, 0, 1, 1);
       else if (t === 'misu') misu(g, env, cx, z0 + 0.05, KEN - 0.22, 0, 0.05);
       else if (t === 'shitomi') K.vp(g, KEN - 0.2, 1.9, m.koshi, cx, 0.05, z0 + 0.02, 0, 3, 3);
-      else if (t === 'kabe') K.vp(g, KEN - 0.2, 1.9, K.mat(WA.kabe, { side: T.DoubleSide }), cx, 0.05, z0 + 0.02, 0);
+      else if (t === 'kabe') K.vp(g, KEN - 0.2, 1.9, m.kabe, cx, 0.05, z0 + 0.02, 0);
     }
     K.vp(g, KEN - 0.2, 1.9, m.koshi, lx + KEN / 2, 0.05, z0 + 0.02, 0, 3, 3);
     /* 左：母屋と左廂の境に御簾（内に人影）。廂の外は巻き上げた御簾 */

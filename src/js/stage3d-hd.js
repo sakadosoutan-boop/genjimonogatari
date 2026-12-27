@@ -810,11 +810,27 @@
     for (j = 0; j <= nv; j++) {
       var t = j / nv, p = curve.getPoint(t), tg = curve.getTangent(t), sd;
       if (radial) { var o0 = out(p); ov.set(o0[0], o0[1], o0[2]).normalize(); sd = new T.Vector3().crossVectors(tg, ov); if (sd.length() < 1e-4) sd.copy(prev); else sd.normalize(); }
+      else if (drape) { sd = new T.Vector3(1, 0, 0).addScaledVector(tg, -tg.x).normalize(); }
       else { sd = new T.Vector3().crossVectors(up, tg); if (sd.length() < 0.3) sd.copy(prev); else sd.normalize(); }
       if (sd.dot(prev) < 0) sd.negate(); prev.copy(sd);
       var n = new T.Vector3().crossVectors(tg, sd).normalize(); if (n.dot(ov) < 0) n.negate();
       var f = t * (widths.length - 1), i0 = Math.min(widths.length - 2, Math.floor(f));
       P.push(p); S.push(sd); N.push(n); W.push(K.lerp(widths[i0], widths[i0 + 1], f - i0));
+    }
+    // 裾の傾きが急に変わる腰では、接触点を保ったまま前後の房を背側に丸める。
+    if (drape) {
+      var depth = P.map(function (p) {
+        var q = [p.x, p.y, p.z]; drape(q); return q[2];
+      });
+      for (var pass = 0; pass < 12; pass++) {
+        var prevZ = depth[0];
+        for (j = 1; j < nv; j++) {
+          var z = depth[j];
+          depth[j] = Math.min(z, (prevZ + 2 * z + depth[j + 1]) / 4);
+          prevZ = z;
+        }
+      }
+      for (j = 1; j < nv; j++) P[j].z = depth[j];
     }
     M.surf(nu, nv, function (u, v, o) {
       var k = Math.round(v * nv), p = P[k], sd = S[k], n = N[k], w = W[k], a = u - 0.5, b = (typeof bulge === 'function' ? bulge(v) : bulge) * (1 - 4 * a * a);
@@ -1504,7 +1520,7 @@
     function fromHead(y, z) { var yy = ho.y + y * hs, zz = ho.z + z * hs, y2 = yy * ch - zz * sh, z2 = yy * sh + zz * ch; return fromUpper(Hn + y2, z2); }
     function fromUpper(y, z) { return [0, wy + y * ca - z * sa, y * sa + z * ca]; }
     var r = K.rng(this.seed * 31 | 0), N = this.tier === 'low' || this.far ? 6 : 10, white = lin('#ffffff'), j;
-    var spine = [], drape;
+    var spine = [], drape, rows = P.lie ? 36 : 72;
     if (P.lie) {
       var h0 = fromHead(-0.05, -0.09);
       spine = [h0, [0.05, 0.05, h0[2] - 0.2], [0.18, 0.03, h0[2] - 0.45], [0.36, 0.025, h0[2] - 0.68], [0.6, 0.02, h0[2] - 0.8]];
@@ -1526,11 +1542,14 @@
           var t = K.clamp((upper[1] - y) / (upper[1] - lower[1]), 0, 1);
           var z = K.lerp(upper[2], lower[2], t);
           var pull = 1 - smooth(skirtBack[0][1], skirtBack[0][1] + 0.06, y);
-          point[2] += Math.min(0, z - point[2]) * pull;
+          var gap = z - point[2], blend = 0.035;
+          // Round the transition into contact while retaining clearance.
+          var transition = Math.max(0, blend - Math.abs(gap)) / blend;
+          point[2] += (Math.min(0, gap) - blend * transition * transition * 0.25) * pull;
           return;
         }
       };
-      spine.push(fromHead(-0.038, -0.085), fromHead(-0.1, -0.104), fromUpper(Hn - 0.1, -0.142), fromUpper(Hn * 0.5, -0.16));
+      spine.push(fromHead(-0.038, -0.085), fromHead(-0.1, -0.104), fromUpper(Hn - 0.1, -0.133), fromUpper(Hn * 0.5, -0.16));
       /* 腰から下は裾の面（背の側）をなぞる。裾の面は表の衣の S() と同じ式 */
       var last = spine[spine.length - 1], zs = [];
       for (k2 = 0; k2 <= 12; k2++) { var p = sk.S(PI, k2 / 12, 0.028, o).slice(); if (-p[2] > -last[2] + 0.02 && p[1] < last[1] - 0.02) zs.push(p); }
@@ -1541,13 +1560,17 @@
     var hzL = isHeian(this.headLook.role);
     /* 新しい頭：肩で広がり、背の上の方でゆるく束ねて（元結）、そこから床へ広がる */
     var widths = P.lie ? [0.14, 0.26, 0.32, 0.3, 0.12] : hzL ? [0.095, 0.17, 0.2, 0.115, 0.125, 0.17, 0.22, 0.26, 0.29, 0.31, 0.3] : [0.14, 0.18, 0.22, 0.25, 0.28, 0.3, 0.32, 0.34, 0.34, 0.3];
+    function widthAt(t) {
+      var index = t * (widths.length - 1), i = Math.min(widths.length - 2, Math.floor(index));
+      return K.lerp(widths[i], widths[i + 1], index - i);
+    }
     /* 下地の一枚（房のすき間から下の衣が透けないように） */
-    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4, drape);
+    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], rows, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4, drape);
     for (j = 0; j < N; j++) {
       var f = (j + 0.5) / N - 0.5, len = 0.93 + r() * 0.07, wig = (r() - 0.5) * 0.02, lay = (j % 2) * 0.004 + r() * 0.002;
-      var pts = spine.map(function (q, k) { var t = k / (spine.length - 1), wd = widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))]; return [q[0] + f * wd + wig * Math.sin(t * 9 + j), q[1] + lay * (1 - t * 0.6), q[2] - lay]; });
+      var pts = spine.map(function (q, k) { var t = k / (spine.length - 1), wd = widthAt(t); return [q[0] + f * wd + wig * Math.sin(t * 9 + j), q[1] + lay * (1 - t * 0.6), q[2] - lay]; });
       var cut = Math.max(2, Math.round(pts.length * len)); pts = pts.slice(0, cut);
-      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))] / N) * 2.2; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3, drape);
+      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widthAt(t * (cut - 1) / (spine.length - 1)) / N) * 2.2; }), 0.004, [0, 1, -0.4], rows, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3, drape);
     }
     this.longHair = this._mesh(this.pivot, M.build(), this.hmat); this.longHair.renderOrder = 2;
     if (this.motoyui) { this.motoyui.geometry.dispose(); this.pivot.remove(this.motoyui); this.motoyui = null; }

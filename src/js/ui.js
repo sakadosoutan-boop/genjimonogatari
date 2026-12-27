@@ -148,9 +148,31 @@
     el.wact.hidden = !o.act;
     el.body.innerHTML = o.body || '';
     el.body.scrollTop = 0; el.body._pageTo = null;
+    var choices = el.float.querySelector('.gj-choice-list');
+    if (choices) {
+      choices.addEventListener('scroll', function () { choiceGuide(choices); }, { passive: true });
+      el.float.querySelector('.gj-choice-page').onclick = function () {
+        var end = choices.scrollHeight - choices.clientHeight;
+        var next = choices.scrollTop >= end - 1 ? 0 : Math.min(end, choices.scrollTop + Math.max(1, choices.clientHeight - 16));
+        if (reduced()) { choices.scrollTop = next; choiceGuide(choices); }
+        else choices.scrollTo({ top: next, behavior: 'smooth' });
+      };
+    }
     floatRoom();
     checkMore();
     return el.body;
+  }
+  function choiceGuide(list) {
+    var button = list.parentNode.querySelector('.gj-choice-page');
+    button.hidden = list.scrollHeight <= list.clientHeight + 1;
+    if (button.hidden) return;
+    var bottom = list.getBoundingClientRect().bottom, below = 0;
+    list.querySelectorAll('.gj-opt').forEach(function (o) {
+      if (o.getBoundingClientRect().bottom > bottom + 1) below++;
+    });
+    var atEnd = list.scrollTop >= list.scrollHeight - list.clientHeight - 1;
+    var label = atEnd ? '先頭へ ↑' : '下にあと' + Math.max(1, below) + '件 ↓';
+    if (button.textContent !== label) button.textContent = label;
   }
   /** 選択肢の高さを測り、絵巻と3Dの両方で人物が見える範囲を更新する。 */
   function floatRoom() {
@@ -165,7 +187,7 @@
       var top = fo ? el.panel.getBoundingClientRect().top - el.wtabs.parentNode.offsetHeight : 0;
       G.stage.questionRoom(fo && !side ? Math.max(1, top) : 0, side ? el.panel.getBoundingClientRect().left : 0);
     }
-    if (fo) fo.classList.toggle('scrollable', fo.scrollHeight > fo.clientHeight + 1);
+    if (fo) choiceGuide(fo.querySelector('.gj-choice-list'));
     checkMore();
   }
   /** 上のふちの札だけを描きかえる（原文の層を切りかえたときなど）。 */
@@ -543,8 +565,8 @@
       (n.hint ? '<div class="gj-hint" hidden><b>着眼点</b><p>' + rich(n.hint) + '</p></div>' : '') +
       '<p class="gj-askfoot">' + (n.k === 'judge' ? '<span class="gj-judge-p">あなたなら、どうする？</span>' : '') + '<span class="gj-keyhint">1〜' + m.order.length + ' キーでも選べます</span></p></div>';
     var float = (n.stem ? '<div class="gj-stem-wrap gj-stem-float" role="note" aria-label="問う原文">' + stem + '</div>' : '') +
-      '<div class="gj-float-opts"><div class="gj-choose">' + (n.stem ? '③' : '②') + ' 答えを選ぶ</div>' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
-      m.order.map(function (i, kk) { return optHTML(n, n.o[i], i, kk); }).join('') + '</div></div>';
+      '<div class="gj-float-opts"><div class="gj-choose">' + (n.stem ? '③' : '②') + ' 答えを選ぶ<button type="button" class="gj-choice-page" hidden></button></div><div class="gj-choice-list">' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
+      m.order.map(function (i, kk) { return optHTML(n, n.o[i], i, kk); }).join('') + '</div></div></div>';
     var tabs = n.hint ? '<button type="button" class="gj-wtab gj-hint-b" data-gj="hint" aria-pressed="false" title="着眼点（ヒント）を見る"><i aria-hidden="true">？</i><span>ヒント</span></button>' : '';
     setBody({ who: n.w ? speakerHTML(n.w, m.pov, null, tag) : speakerHTML(null, null, null, tag), tabs: tabs, body: body, float: float }, 'gj-p-ask' + (n.stem ? ' gj-with-source' : '') + (n.k === 'judge' ? ' gj-p-judge' : ''));
     if (m.hinted) showHint();

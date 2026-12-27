@@ -1054,7 +1054,13 @@ html.gj-big .gj-tool { font-size: 15px; }
 /* 問いと原文の順を数字でつなぎ、選択中も人物の顔を残す。 */
 .gj-step { color: var(--gj-suou); margin-right: .65em; font-size: .84em; white-space: nowrap; }
 .gj-choose { justify-self: start; padding: 3px 12px; border-radius: 5px; background: #432c50; color: #fff9ed; font-weight: 600; font-size: 14px; line-height: 1.45; }
-.gj-float-opts.scrollable .gj-choose::after { content: "　↕ スクロール"; color: #ffdf9b; font-weight: 400; }
+/* 選択肢だけを送り、残り件数と移動ボタンを上端に残す。 */
+.gj-float .gj-float-opts { display: flex; flex-direction: column; min-width: 0; overflow: visible; }
+.gj-choose { align-self: flex-start; flex: none; }
+.gj-choice-page { margin: -3px -12px -3px 10px; padding: 6px 12px; border: 0; border-left: 1px solid #a590ac; border-radius: 0 5px 5px 0; background: #62406e; color: #ffe5a5; font: inherit; cursor: pointer; }
+.gj-choice-list { display: grid; gap: 6px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.gj-choice-list .gj-legend { justify-self: start; }
+.gj-choice-list .gj-opt:focus-visible { outline-offset: -4px; }
 .gj-opts.subject .gj-plate .gj-seal { display: none; }
 .gj-gauge { margin-bottom: 8px; padding: 10px 14px; border-left: 4px solid var(--gj-line); }
 .gj-gauge.current { border-color: var(--gj-murasaki); background: var(--gj-usuyo); }
@@ -1074,7 +1080,11 @@ html.gj-big .gj-tool { font-size: 15px; }
   .gj-p-ask.gj-noact .gj-opt { background-color: rgba(255,252,244,.96); }
 }
 @media (min-width: 720px) and (min-height: 521px) {
-  .gj-p-ask.gj-with-source { --excerpt: min(31%, 300px); }
+  .gj-p-ask.gj-with-source { --excerpt: min(40%, 384px); }
+  html:not(.gj-big) .gj-p-ask.gj-noact .gj-ask-q { font-size: 1.08em; }
+  .gj-p-ask.gj-noact .gj-panel-body { display: flex; flex-direction: column; }
+  .gj-p-ask.gj-noact .gj-ask { flex: none; margin-block: auto; }
+  .gj-p-ask.gj-noact .gj-step { display: block; margin-bottom: 3px; line-height: 1.35; }
   .gj-with-source .gj-wmain { margin-right: var(--excerpt); }
   .gj-with-source .gj-stem-float {
     position: absolute; right: 0; top: calc(-1 * var(--gj-win-h) - 4px);
@@ -5430,20 +5440,20 @@ html.gj-big .gj-tool { font-size: 15px; }
     ita: function () {
       return tex('ita', 512, 512, function (g, w, h) {
         var im = g.createImageData(w, h), d = im.data, r = K.rng(11), x, y, P = 4, ph = [], tone = [];
-        for (var p = 0; p < P; p++) { ph.push(r() * 100); tone.push(0.9 + r() * 0.2); }
+        for (var p = 0; p < P; p++) { ph.push(r() * 100); tone.push(0.94 + r() * 0.12); }
         for (y = 0; y < h; y++) {
           var p2 = Math.floor(y / (h / P)), ly = y - p2 * h / P, seam = ly < 2 || ly > h / P - 2;
           for (x = 0; x < w; x++) {
-            var q = ph[p2], u = 2 * PI * x / w, n = Math.sin(u + q) * 5 + Math.sin(2 * u + q * 2) * 2 + Math.sin(5 * u + ly * .035) * .6;
+            var q = ph[p2], u = 2 * PI * x / w, n = Math.sin(u + q) * 2.8 + Math.sin(2 * u + q * 2) * 0.9 + Math.sin(4 * u + ly * .035) * .35;
             /* 板の左右を周期的につなぎ、節の周囲だけ木目を押し広げる。 */
             var dx = Math.sin((u - q) * .5) * w / PI, dy = ly - (44 + 36 * Math.sin(q));
             var d2 = dx * dx / 680 + dy * dy / 100;
             var grain = ly + n + dy * 1.55 / (1 + d2);
             var gr = Math.sin(grain * .49 + Math.sin(grain * .18 + q) * 1.6), gr2 = Math.sin(grain * 1.63 + n * .2);
-            var k = 0.5 + 0.5 * gr; k = k * k * k * 0.55 + (0.5 + 0.5 * gr2) * 0.1;
+            var k = 0.5 + 0.5 * gr; k = k * k * k * 0.30 + (0.5 + 0.5 * gr2) * 0.14;
             var kn = Math.exp(-d2 * 3) * .65 + (r() - .5) * .11;
-            var t = tone[p2], R = (182 - 46 * k - 60 * kn) * t, G = (139 - 39 * k - 50 * kn) * t, B = (97 - 30 * k - 36 * kn) * t;
-            if (seam) { R *= .63; G *= .59; B *= .56; }
+            var t = tone[p2], R = (172 - 34 * k - 49 * kn) * t, G = (135 - 30 * k - 41 * kn) * t, B = (100 - 25 * k - 32 * kn) * t;
+            if (seam) { R *= .79; G *= .75; B *= .72; }
             var i = (y * w + x) * 4; d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = 255;
           }
         }
@@ -5610,6 +5620,21 @@ html.gj-big .gj-tool { font-size: 15px; }
       return tex('hira', 32, 32, function (g) {
         g.clearRect(0, 0, 32, 32); g.fillStyle = '#fff';
         g.beginPath(); g.moveTo(16, 3); g.bezierCurveTo(28, 8, 26, 24, 16, 29); g.bezierCurveTo(6, 24, 4, 8, 16, 3); g.fill();
+      }, false);
+    },
+    /* 塗り壁の色むらと周囲の陰影 */
+    nurikabe: function () {
+      return tex('nurikabe', 128, 128, function (g, w, h) {
+        var im = g.createImageData(w, h), d = im.data, r = K.rng(43);
+        for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+          var mottling = 3 * Math.sin(x * .09 + Math.sin(y * .07)) * Math.cos(y * .11 - x * .04);
+          var side = Math.min(x, w - 1 - x);
+          var edge = 15 * Math.exp(-side / 8) + 13 * Math.exp(-y / 12) + 20 * Math.exp(-(h - 1 - y) / 13);
+          var tone = 249 + mottling + (r() - .5) * 10 - edge;
+          var i = (y * w + x) * 4;
+          d[i] = tone + 2; d[i + 1] = tone; d[i + 2] = tone - 3; d[i + 3] = 255;
+        }
+        g.putImageData(im, 0, 0);
       }, false);
     },
     /* 渡殿の壁（1 間ぶん）：妻戸 / 御簾と出だし衣 / 蔀 */
@@ -7735,11 +7760,27 @@ html.gj-big .gj-tool { font-size: 15px; }
     for (j = 0; j <= nv; j++) {
       var t = j / nv, p = curve.getPoint(t), tg = curve.getTangent(t), sd;
       if (radial) { var o0 = out(p); ov.set(o0[0], o0[1], o0[2]).normalize(); sd = new T.Vector3().crossVectors(tg, ov); if (sd.length() < 1e-4) sd.copy(prev); else sd.normalize(); }
+      else if (drape) { sd = new T.Vector3(1, 0, 0).addScaledVector(tg, -tg.x).normalize(); }
       else { sd = new T.Vector3().crossVectors(up, tg); if (sd.length() < 0.3) sd.copy(prev); else sd.normalize(); }
       if (sd.dot(prev) < 0) sd.negate(); prev.copy(sd);
       var n = new T.Vector3().crossVectors(tg, sd).normalize(); if (n.dot(ov) < 0) n.negate();
       var f = t * (widths.length - 1), i0 = Math.min(widths.length - 2, Math.floor(f));
       P.push(p); S.push(sd); N.push(n); W.push(K.lerp(widths[i0], widths[i0 + 1], f - i0));
+    }
+    // 裾の傾きが急に変わる腰では、接触点を保ったまま前後の房を背側に丸める。
+    if (drape) {
+      var depth = P.map(function (p) {
+        var q = [p.x, p.y, p.z]; drape(q); return q[2];
+      });
+      for (var pass = 0; pass < 12; pass++) {
+        var prevZ = depth[0];
+        for (j = 1; j < nv; j++) {
+          var z = depth[j];
+          depth[j] = Math.min(z, (prevZ + 2 * z + depth[j + 1]) / 4);
+          prevZ = z;
+        }
+      }
+      for (j = 1; j < nv; j++) P[j].z = depth[j];
     }
     M.surf(nu, nv, function (u, v, o) {
       var k = Math.round(v * nv), p = P[k], sd = S[k], n = N[k], w = W[k], a = u - 0.5, b = (typeof bulge === 'function' ? bulge(v) : bulge) * (1 - 4 * a * a);
@@ -8429,7 +8470,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     function fromHead(y, z) { var yy = ho.y + y * hs, zz = ho.z + z * hs, y2 = yy * ch - zz * sh, z2 = yy * sh + zz * ch; return fromUpper(Hn + y2, z2); }
     function fromUpper(y, z) { return [0, wy + y * ca - z * sa, y * sa + z * ca]; }
     var r = K.rng(this.seed * 31 | 0), N = this.tier === 'low' || this.far ? 6 : 10, white = lin('#ffffff'), j;
-    var spine = [], drape;
+    var spine = [], drape, rows = P.lie ? 36 : 72;
     if (P.lie) {
       var h0 = fromHead(-0.05, -0.09);
       spine = [h0, [0.05, 0.05, h0[2] - 0.2], [0.18, 0.03, h0[2] - 0.45], [0.36, 0.025, h0[2] - 0.68], [0.6, 0.02, h0[2] - 0.8]];
@@ -8451,11 +8492,14 @@ html.gj-big .gj-tool { font-size: 15px; }
           var t = K.clamp((upper[1] - y) / (upper[1] - lower[1]), 0, 1);
           var z = K.lerp(upper[2], lower[2], t);
           var pull = 1 - smooth(skirtBack[0][1], skirtBack[0][1] + 0.06, y);
-          point[2] += Math.min(0, z - point[2]) * pull;
+          var gap = z - point[2], blend = 0.035;
+          // Round the transition into contact while retaining clearance.
+          var transition = Math.max(0, blend - Math.abs(gap)) / blend;
+          point[2] += (Math.min(0, gap) - blend * transition * transition * 0.25) * pull;
           return;
         }
       };
-      spine.push(fromHead(-0.038, -0.085), fromHead(-0.1, -0.104), fromUpper(Hn - 0.1, -0.142), fromUpper(Hn * 0.5, -0.16));
+      spine.push(fromHead(-0.038, -0.085), fromHead(-0.1, -0.104), fromUpper(Hn - 0.1, -0.133), fromUpper(Hn * 0.5, -0.16));
       /* 腰から下は裾の面（背の側）をなぞる。裾の面は表の衣の S() と同じ式 */
       var last = spine[spine.length - 1], zs = [];
       for (k2 = 0; k2 <= 12; k2++) { var p = sk.S(PI, k2 / 12, 0.028, o).slice(); if (-p[2] > -last[2] + 0.02 && p[1] < last[1] - 0.02) zs.push(p); }
@@ -8466,13 +8510,17 @@ html.gj-big .gj-tool { font-size: 15px; }
     var hzL = isHeian(this.headLook.role);
     /* 新しい頭：肩で広がり、背の上の方でゆるく束ねて（元結）、そこから床へ広がる */
     var widths = P.lie ? [0.14, 0.26, 0.32, 0.3, 0.12] : hzL ? [0.095, 0.17, 0.2, 0.115, 0.125, 0.17, 0.22, 0.26, 0.29, 0.31, 0.3] : [0.14, 0.18, 0.22, 0.25, 0.28, 0.3, 0.32, 0.34, 0.34, 0.3];
+    function widthAt(t) {
+      var index = t * (widths.length - 1), i = Math.min(widths.length - 2, Math.floor(index));
+      return K.lerp(widths[i], widths[i + 1], index - i);
+    }
     /* 下地の一枚（房のすき間から下の衣が透けないように） */
-    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4, drape);
+    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], rows, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4, drape);
     for (j = 0; j < N; j++) {
       var f = (j + 0.5) / N - 0.5, len = 0.93 + r() * 0.07, wig = (r() - 0.5) * 0.02, lay = (j % 2) * 0.004 + r() * 0.002;
-      var pts = spine.map(function (q, k) { var t = k / (spine.length - 1), wd = widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))]; return [q[0] + f * wd + wig * Math.sin(t * 9 + j), q[1] + lay * (1 - t * 0.6), q[2] - lay]; });
+      var pts = spine.map(function (q, k) { var t = k / (spine.length - 1), wd = widthAt(t); return [q[0] + f * wd + wig * Math.sin(t * 9 + j), q[1] + lay * (1 - t * 0.6), q[2] - lay]; });
       var cut = Math.max(2, Math.round(pts.length * len)); pts = pts.slice(0, cut);
-      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))] / N) * 2.2; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3, drape);
+      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widthAt(t * (cut - 1) / (spine.length - 1)) / N) * 2.2; }), 0.004, [0, 1, -0.4], rows, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3, drape);
     }
     this.longHair = this._mesh(this.pivot, M.build(), this.hmat); this.longHair.renderOrder = 2;
     if (this.motoyui) { this.motoyui.geometry.dispose(); this.pivot.remove(this.motoyui); this.motoyui = null; }
@@ -8889,12 +8937,12 @@ html.gj-big .gj-tool { font-size: 15px; }
 
   function M() {
     return M.c || (M.c = {
-      ita: K.mat('#ffffff', { map: K.tex.ita(), rough: 0.55, bump: K.tex.ita(), bumpScale: 0.006 }), itaD: K.mat('#d8cdbd', { map: K.tex.ita(), rough: 0.7, bump: K.tex.ita(), bumpScale: 0.008 }),
+      ita: K.mat('#ffffff', { map: K.tex.ita(), rough: 0.70, bump: K.tex.ita(), bumpScale: 0.003 }), itaD: K.mat('#d8cdbd', { map: K.tex.ita(), rough: 0.76, bump: K.tex.ita(), bumpScale: 0.004 }),
       wood: K.mat('#d6b48a', { map: K.tex.hashira(), rough: 0.6 }), slab: K.mat('#a07a52', { map: K.tex.hashira(), rough: 0.8 }),
       hashira: K.mat('#b08458', { map: K.tex.hashira(), rough: 0.55, bump: K.tex.hashira(), bumpScale: 0.004 }), nageshi: K.mat('#9a704a', { map: K.tex.hashira(), rough: 0.6 }), kuro: K.mat(WA.kuro, { rough: 0.28 }), shita: K.mat('#3b2d24'),
       tatami: K.mat('#ffffff', { map: K.tex.tatami(), rough: 0.88, bump: K.tex.tatami(), bumpScale: 0.003 }), ungen: K.mat('#ffffff', { map: K.tex.ungen() }), kourai: K.mat('#ffffff', { map: K.tex.kourai() }),
       misu: K.mat('#ffffff', { map: K.tex.misu(), transparent: true, side: T.DoubleSide, depthWrite: false }),
-      mokou: K.mat('#3d5a45'), shu: K.mat(WA.shu), kin: K.mat(WA.kin), kabe: K.mat(WA.kabe),
+      mokou: K.mat('#3d5a45'), shu: K.mat(WA.shu), kin: K.mat(WA.kin), kabe: K.mat(WA.kabe, { map: K.tex.nurikabe(), rough: 0.95, side: T.DoubleSide }),
       yamatoe: K.mat('#ffffff', { map: K.tex.yamatoe(), side: T.DoubleSide, rough: 0.5, metal: 0.12 }), koshi: K.mat('#ffffff', { map: K.tex.koshi(), side: T.DoubleSide }),
       hiwada: K.mat('#ffffff', { map: K.tex.hiwada(), rough: 0.9, bump: K.tex.hiwada(), bumpScale: 0.02 }), kinun: K.mat('#ffffff', { map: K.tex.kinun(), basic: true, transparent: true, depthWrite: false, fog: false }),
       kasumi: K.mat('#ffffff', { map: K.tex.kasumi(), basic: true, transparent: true, depthWrite: false, opacity: 0.8, fog: false }),
@@ -9180,7 +9228,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       if (t === 'fusuma') K.vp(g, KEN - 0.2, 1.9, m.yamatoe, cx, 0.05, z0 + 0.02, 0, 1, 1);
       else if (t === 'misu') misu(g, env, cx, z0 + 0.05, KEN - 0.22, 0, 0.05);
       else if (t === 'shitomi') K.vp(g, KEN - 0.2, 1.9, m.koshi, cx, 0.05, z0 + 0.02, 0, 3, 3);
-      else if (t === 'kabe') K.vp(g, KEN - 0.2, 1.9, K.mat(WA.kabe, { side: T.DoubleSide }), cx, 0.05, z0 + 0.02, 0);
+      else if (t === 'kabe') K.vp(g, KEN - 0.2, 1.9, m.kabe, cx, 0.05, z0 + 0.02, 0);
     }
     K.vp(g, KEN - 0.2, 1.9, m.koshi, lx + KEN / 2, 0.05, z0 + 0.02, 0, 3, 3);
     /* 左：母屋と左廂の境に御簾（内に人影）。廂の外は巻き上げた御簾 */
@@ -12069,9 +12117,31 @@ html.gj-big .gj-tool { font-size: 15px; }
     el.wact.hidden = !o.act;
     el.body.innerHTML = o.body || '';
     el.body.scrollTop = 0; el.body._pageTo = null;
+    var choices = el.float.querySelector('.gj-choice-list');
+    if (choices) {
+      choices.addEventListener('scroll', function () { choiceGuide(choices); }, { passive: true });
+      el.float.querySelector('.gj-choice-page').onclick = function () {
+        var end = choices.scrollHeight - choices.clientHeight;
+        var next = choices.scrollTop >= end - 1 ? 0 : Math.min(end, choices.scrollTop + Math.max(1, choices.clientHeight - 16));
+        if (reduced()) { choices.scrollTop = next; choiceGuide(choices); }
+        else choices.scrollTo({ top: next, behavior: 'smooth' });
+      };
+    }
     floatRoom();
     checkMore();
     return el.body;
+  }
+  function choiceGuide(list) {
+    var button = list.parentNode.querySelector('.gj-choice-page');
+    button.hidden = list.scrollHeight <= list.clientHeight + 1;
+    if (button.hidden) return;
+    var bottom = list.getBoundingClientRect().bottom, below = 0;
+    list.querySelectorAll('.gj-opt').forEach(function (o) {
+      if (o.getBoundingClientRect().bottom > bottom + 1) below++;
+    });
+    var atEnd = list.scrollTop >= list.scrollHeight - list.clientHeight - 1;
+    var label = atEnd ? '先頭へ ↑' : '下にあと' + Math.max(1, below) + '件 ↓';
+    if (button.textContent !== label) button.textContent = label;
   }
   /** 選択肢の高さを測り、絵巻と3Dの両方で人物が見える範囲を更新する。 */
   function floatRoom() {
@@ -12086,7 +12156,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       var top = fo ? el.panel.getBoundingClientRect().top - el.wtabs.parentNode.offsetHeight : 0;
       G.stage.questionRoom(fo && !side ? Math.max(1, top) : 0, side ? el.panel.getBoundingClientRect().left : 0);
     }
-    if (fo) fo.classList.toggle('scrollable', fo.scrollHeight > fo.clientHeight + 1);
+    if (fo) choiceGuide(fo.querySelector('.gj-choice-list'));
     checkMore();
   }
   /** 上のふちの札だけを描きかえる（原文の層を切りかえたときなど）。 */
@@ -12464,8 +12534,8 @@ html.gj-big .gj-tool { font-size: 15px; }
       (n.hint ? '<div class="gj-hint" hidden><b>着眼点</b><p>' + rich(n.hint) + '</p></div>' : '') +
       '<p class="gj-askfoot">' + (n.k === 'judge' ? '<span class="gj-judge-p">あなたなら、どうする？</span>' : '') + '<span class="gj-keyhint">1〜' + m.order.length + ' キーでも選べます</span></p></div>';
     var float = (n.stem ? '<div class="gj-stem-wrap gj-stem-float" role="note" aria-label="問う原文">' + stem + '</div>' : '') +
-      '<div class="gj-float-opts"><div class="gj-choose">' + (n.stem ? '③' : '②') + ' 答えを選ぶ</div>' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
-      m.order.map(function (i, kk) { return optHTML(n, n.o[i], i, kk); }).join('') + '</div></div>';
+      '<div class="gj-float-opts"><div class="gj-choose">' + (n.stem ? '③' : '②') + ' 答えを選ぶ<button type="button" class="gj-choice-page" hidden></button></div><div class="gj-choice-list">' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
+      m.order.map(function (i, kk) { return optHTML(n, n.o[i], i, kk); }).join('') + '</div></div></div>';
     var tabs = n.hint ? '<button type="button" class="gj-wtab gj-hint-b" data-gj="hint" aria-pressed="false" title="着眼点（ヒント）を見る"><i aria-hidden="true">？</i><span>ヒント</span></button>' : '';
     setBody({ who: n.w ? speakerHTML(n.w, m.pov, null, tag) : speakerHTML(null, null, null, tag), tabs: tabs, body: body, float: float }, 'gj-p-ask' + (n.stem ? ' gj-with-source' : '') + (n.k === 'judge' ? ' gj-p-judge' : ''));
     if (m.hinted) showHint();
