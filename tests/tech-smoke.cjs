@@ -3,6 +3,7 @@
 //   - 表紙と原文帳で覆われている間は描画が止まり、閉じると戻る
 //   - 遊びの途中で画質・見え方を替えても操作のボタンが残る。WebGL が失われたら絵巻で続けられる
 //   - 並べ替えの札が縦に潰れない
+//   - 人物データが届かなかったら、次の場面で取り直して差し替える。音楽は鳴り、隠れたら止まり、戻ったら続く
 //   - 公開用に版の印を付けたひとそろい（tools/stamp.mjs）が、印つきの URL だけで動く
 const http = require('node:http');
 const fs = require('node:fs');
@@ -14,11 +15,13 @@ const { chromium } = require('playwright');
 
 const root = path.resolve(__dirname, '..');
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp' };
+const net = { down: null };   // 当てはまる URL は 503 を返す（混んだ回線）
 const serve = (dir, seen) => new Promise((ok) => {
   const s = http.createServer((q, a) => {
     const f = path.join(dir, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
     if (!f.startsWith(dir) || !fs.existsSync(f)) { a.writeHead(404); return a.end(); }
     seen.push(q.url);
+    if (net.down && net.down.test(q.url)) { a.writeHead(503); return a.end(); }
     const send = () => { a.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); a.end(fs.readFileSync(f)); };
     if (/cover\.webp/.test(q.url)) setTimeout(send, 600); else send();   // 絵が遅れて届く回線
   }).listen(0, '127.0.0.1', () => ok(s));
@@ -64,6 +67,25 @@ const NOGL = () => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanva
       await t.close();
     }
     console.log('✔ 使わない端末では人物データを読まない');
+
+    net.down = /hd-assets/;
+    const r = await open(root, {}); await r.p.waitForFunction(() => window.GENJI.S3H.failed);
+    net.down = null;
+    await r.p.evaluate(() => window.GENJI.Engine.start('kiritsubo', 'k1'));
+    await r.p.waitForFunction(() => { const f = Object.values(window.GENJI.Stage3D._state.figs).flat(); return f.length && f.every((x) => x.hd); });
+    assert.equal(r.hd().length, 2, '取り直しは一度');
+    console.log('✔ 人物データが届かなくても、次の場面で取り直して差し替える');
+    const sound = () => r.p.evaluate(() => window.GJ_BGM.playing()), hide = (h) => r.p.evaluate((h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+    await press(r.p, 'bgm'); await r.p.waitForFunction(() => window.GJ_BGM.playing());
+    const loud = await r.p.evaluate(async () => {   // 音の出口に、本当に音が来ているか
+      const n = window.GENJI.UI.audio().createAnalyser(), d = new Float32Array(2048); window.GENJI.UI.audioOut().connect(n); let m = 0;
+      for (let i = 0; i < 40 && m < 0.005; i++) { await new Promise((ok) => setTimeout(ok, 100)); n.getFloatTimeDomainData(d); m = Math.max(m, ...d.map(Math.abs)); }
+      return m;
+    });
+    assert.ok(loud >= 0.005, '音が出ている ' + loud);
+    await hide(true); assert.equal(await sound(), false, '隠れたら止まる'); await hide(false); await r.p.waitForFunction(() => window.GJ_BGM.playing());
+    await r.close();
+    console.log('✔ 音楽が鳴り、隠れたら止まり、戻ったら続く');
 
     // 公開するひとそろいで、残りをまとめて見る
     fs.cpSync(path.join(root, 'index.html'), path.join(site, 'index.html')); fs.cpSync(path.join(root, 'src'), path.join(site, 'src'), { recursive: true });
