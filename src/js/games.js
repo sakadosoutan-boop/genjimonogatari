@@ -19,8 +19,19 @@
   function resultHTML(ok, exp, note) {
     return '<div class="gj-fb ' + (ok ? 'ok' : 'ng') + '" role="status"><div class="gj-fb-h">' + (ok ? '◎ そのとおり' : '△ ' + (note || '正しい形を確かめよう')) + '</div>' +
       (exp ? '<p class="gj-exp">' + rich(exp) + '</p>' : '') + '</div>' +
-      '<div class="gj-nav"><span></span><button type="button" class="gj-btn gold gj-next" data-g="done">次へ →</button></div>';
+      '<div class="gj-nav"><span></span><button type="button" class="gj-btn gold gj-next" data-g="done" data-label="次へ"><span class="gj-next-l">次へ</span><i class="gj-next-a" aria-hidden="true"></i></button></div>';
   }
+
+  /** 描いたあと：窓に収まらない分があれば「続き」のしるしを出す。答えのあとは、頭から読めるようにする。 */
+  function drawn(host, final) {
+    if (!G.UI || !G.UI.more) return;
+    var pn = host.closest && host.closest('.gj-panel');
+    if (pn) pn.classList.toggle('gj-p-done', !!final);
+    if (final && host.parentNode) host.parentNode.scrollTop = 0;
+    G.UI.more();
+  }
+  /** 解説がまだ下に残っているときの「次へ」は、先に窓の中を送る。 */
+  function paged() { return !!(G.UI && G.UI.page && G.UI.page()); }
 
   /* ---------- 並べ替え ---------- */
   function reducedMotion() { try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
@@ -37,7 +48,7 @@
       Array.prototype.forEach.call(host.querySelectorAll('.gj-nb-item'), function (li) { before[li.getAttribute('data-id')] = li.getBoundingClientRect().top; });
       var bad = {};
       if (msg === 'retry') order.forEach(function (id, i) { if (id !== right[i]) bad[id] = 1; });
-      host.innerHTML = '<div class="gj-game gj-narabe' + (sel ? ' picking' : '') + '"><div class="gj-ask-h"><span class="gj-tag game">並べる</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
+      host.innerHTML = '<div class="gj-game gj-narabe' + (final ? ' done' : '') + (sel ? ' picking' : '') + '"><div class="gj-ask-h"><span class="gj-tag game">並べる</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
         (cfg.top || cfg.bottom ? '<p class="gj-nb-lead" aria-hidden="true">▲ 上ほど' + rich(cfg.top || '') + (cfg.bottom ? '　▼ 下ほど' + rich(cfg.bottom) : '') + '</p>' : '') +
         (cfg.top ? '<div class="gj-nb-end top">▲ ' + rich(cfg.top) + '</div>' : '') +
         '<ol class="gj-nb-list">' + order.map(function (id, i) {
@@ -68,12 +79,13 @@
         if (f) { try { f.focus({ preventScroll: true }); } catch (e) {} if (f.scrollIntoView) try { f.closest('.gj-nb-item').scrollIntoView({ block: 'nearest' }); } catch (e) {} }
       }
       moved = null;
+      drawn(host, final);
     }
     function swap(i, j) { if (j < 0 || j >= order.length || i < 0) return false; var t = order[i]; order[i] = order[j]; order[j] = t; return true; }
     host.onclick = function (e) {
       var b = e.target.closest ? e.target.closest('[data-g]') : null; if (!b || b.disabled) return;
       var a = b.getAttribute('data-g'), id = b.getAttribute('data-id');
-      if (a === 'done') { host.onclick = null; return resolve({ ok: tries === 1 && host._ok, tries: tries }); }
+      if (a === 'done') { if (paged()) return; host.onclick = null; return resolve({ ok: tries === 1 && host._ok, tries: tries }); }
       if (locked) return;
       if (a === 'up' || a === 'down') {
         var i = order.indexOf(id);
@@ -124,7 +136,7 @@
       var bad = {};
       if (msg === 'retry') left.forEach(function (l) { if (link[l.id] !== pairs[l.id]) bad[l.id] = 1; });
       var selL = sel && sel.side === 'L' ? sel.id : null, selR = sel && sel.side === 'R' ? sel.id : null;
-      host.innerHTML = '<div class="gj-game gj-musubi' + (sel ? ' picking-' + sel.side : '') + '"><div class="gj-ask-h"><span class="gj-tag game">結ぶ</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
+      host.innerHTML = '<div class="gj-game gj-musubi' + (final ? ' done' : '') + (sel ? ' picking-' + sel.side : '') + '"><div class="gj-ask-h"><span class="gj-tag game">結ぶ</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
         (!final ? '<p class="gj-ms-status" role="status">' + G.esc(status(n)) + '</p>' : '') +
         '<div class="gj-ms-grid"><div class="gj-ms-col" role="group" aria-label="左の札">' + left.map(function (l) {
           var on = link[l.id];
@@ -147,6 +159,7 @@
         })[0];
         if (next) try { next.focus({ preventScroll: true }); } catch (e) {}
       }
+      drawn(host, final);
     }
     function join(lid, rid) {
       var o = ownerOf(rid);
@@ -158,7 +171,7 @@
     host.onclick = function (e) {
       var b = e.target.closest ? e.target.closest('[data-g]') : null; if (!b || b.disabled) return;
       var a = b.getAttribute('data-g'), id = b.getAttribute('data-id');
-      if (a === 'done') { host.onclick = null; return resolve({ ok: firstOk, tries: tries }); }
+      if (a === 'done') { if (paged()) return; host.onclick = null; return resolve({ ok: firstOk, tries: tries }); }
       if (locked) return;
       if (a === 'left' || a === 'right') {
         var side = a === 'left' ? 'L' : 'R';

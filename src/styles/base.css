@@ -20,6 +20,7 @@
   --gj-k-teinei: #4a7a32;
   --gj-mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
   --gj-fs: 17px;
+  --gj-z: 1;                 /* 札・注記・凡例など、px で決めた小さな字の倍率（「文字を大きく」で上がる） */
   --gj-safe-b: env(safe-area-inset-bottom, 0px);
   --gj-safe-t: env(safe-area-inset-top, 0px);
   --gj-safe-l: env(safe-area-inset-left, 0px);
@@ -36,8 +37,9 @@
   :root { --gj-win-h: max(164px, min(24vh, 214px)); --gj-win-gen: 54vh; }
   @supports (height: 1dvh) { :root { --gj-win-h: max(164px, min(24dvh, 214px)); --gj-win-gen: 54dvh; } }
 }
-html.gj-big { --gj-fs: 22px; --gj-win-h: max(176px, min(27vh, 250px)); --gj-win-gen: max(280px, min(54vh, 520px)); }
-@media (max-width: 719px) { html.gj-big { --gj-win-h: max(200px, min(33vh, 280px)); --gj-win-gen: 58vh; } }
+html.gj-big { --gj-fs: 22px; --gj-z: 1.3; --gj-win-h: max(176px, min(27vh, 250px)); --gj-win-gen: max(280px, min(54vh, 520px)); }
+@media (max-width: 719px) { html.gj-big { --gj-z: 1.15; --gj-win-h: max(200px, min(33vh, 280px)); --gj-win-gen: 58vh; } }
+@media (max-height: 520px) { html.gj-big { --gj-z: 1.15; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2430; color: var(--gj-sumi); }
 body { font-family: var(--gj-mincho); font-size: var(--gj-fs); line-height: 1.8; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }

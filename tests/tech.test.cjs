@@ -275,7 +275,7 @@ test('index.html：3D の部品を含む全ファイルが例外なく読み込�
 });
 test('スタイル：画面の要になる部品の指定がある（空や読み込み漏れに気づく）', () => {
   const css = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => fs.readFileSync(path.join(root, m[1]), 'utf8')).join('\n');
-  for (const c of ['gj-panel', 'gj-opt', 'gj-screen', 'gj-modal', 'gj-card', 'gj-nb-item', 'gj-ms-item', 'gj-book-tab', 'gj3-act', 'gj3-canvas']) assert.match(css, new RegExp('\\.' + c + '[^{};]*\\{[^}]*:'), '.' + c + ' の指定がある');
+  for (const c of ['gj-panel', 'gj-opt', 'gj-screen', 'gj-modal', 'gj-card', 'gj-nb-item', 'gj-ms-item', 'gj-book-pick', 'gj3-act', 'gj3-canvas']) assert.match(css, new RegExp('\\.' + c + '[^{};]*\\{[^}]*:'), '.' + c + ' の指定がある');
 });
 test('スタイル：古い Safari（iPadOS 12〜14）で画面が大きさ 0 になる書き方を使わない', () => {
   for (const f of fs.readdirSync(path.join(root, 'src/styles'))) {
