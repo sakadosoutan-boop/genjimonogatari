@@ -774,7 +774,8 @@
 
   /* ============================ 第一段　いづれの御時にか（教科書） ============================ */
   ACTS.push({
-    id: 'k1', title: '第一段　いづれの御時にか', scope: '教科書', minutes: 15,
+    id: 'k1', title: '第一段　いづれの御時にか', scope: '教科書', minutes: 15, meters: { oboe: 4, soshiri: 2, kokochi: 8 },
+    before: '亡き父の遺言に従い、大納言の娘であるあなたは、{更衣|こうい}として帝のもとへ上がった。与えられた局は、清涼殿からいちばん遠い桐壺。その夜から、お召しが続いている。',
     nodes: [
       { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'koui', at: 'naka', pose: 'sit' }],
         card: { title: '第一段　いづれの御時にか', sub: 'すぐれて時めきたまふ' }, caption: '清涼殿', fade: 'black' },
@@ -887,7 +888,8 @@
 
   /* ============================ 第二段　楊貴妃の例（教科書） ============================ */
   ACTS.push({
-    id: 'k2', title: '第二段　楊貴妃の例', scope: '教科書', minutes: 15,
+    id: 'k2', title: '第二段　楊貴妃の例', scope: '教科書', minutes: 15, meters: { oboe: 5, soshiri: 4, kokochi: 7 },
+    before: 'お召しは朝も夕も続き、後宮の方々のねたみは深まった。あなたは病がちになり、里へ下がることが増える。それでも帝は、いっそうおそばに置こうとなさる。',
     nodes: [
       { t: 'scene', stage: 'seiryoden', light: 'day', season: 'autumn', cast: [{ id: 'kandachime', at: 'shimoL', pose: 'sit' }, { id: 'mikado', at: 'misu', pose: 'sit' }],
         card: { title: '第二段　楊貴妃の例', sub: '世のそしりと、後ろ盾' }, caption: '清涼殿・殿上の間', fade: 'black' },
@@ -1014,7 +1016,8 @@
 
   /* ============================ 第三段　玉の男御子（教科書） ============================ */
   ACTS.push({
-    id: 'k3', title: '第三段　玉の男御子', scope: '教科書', minutes: 15,
+    id: 'k3', title: '第三段　玉の男御子', scope: '教科書', minutes: 15, meters: { oboe: 6, soshiri: 6, kokochi: 5 },
+    before: '帝の寵愛へのそしりは、朝廷の人々にまで広がった。父はなく、後ろ盾もない。母に支えられて宮仕えを続けたあなたは、帝の御子を身ごもり、里へ下がった。',
     nodes: [
       { t: 'scene', stage: 'sato', light: 'dawn', season: 'spring', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'haha', at: 'naka', pose: 'hold' }, { id: 'wakamiya', at: 'naka' }, { id: 'nyobo', at: 'shimoR', pose: 'sit' }],
         card: { title: '第三段　玉の男御子', sub: '私物に思ほしかしづきたまふ' }, caption: '里の邸', fade: 'white' },
@@ -1125,7 +1128,8 @@
 
   /* ============================ 第四段　御局は桐壺なり ============================ */
   ACTS.push({
-    id: 'k4', title: '第四段　御局は桐壺なり', scope: null, minutes: 20,
+    id: 'k4', title: '第四段　御局は桐壺なり', scope: null, minutes: 20, meters: { oboe: 9, soshiri: 7, kokochi: 4 },
+    before: 'あなたに、美しい若宮が生まれた。帝はこの子を、おそばからお離しにならない。{弘徽殿|こきでん}の女御には、先に生まれた一の皇子がいる。喜びの陰で、後宮の空気は重くなっていく。',
     nodes: [
       { t: 'scene', stage: 'kokiden', light: 'night', season: 'summer', cast: [{ id: 'kokiden', at: 'kami', pose: 'sit' }, { id: 'ichinomiya', at: 'nakaR', pose: 'sit' }],
         card: { title: '第四段　御局は桐壺なり', sub: 'いちばん遠い局' }, caption: '弘徽殿', fade: 'black' },
@@ -1267,7 +1271,8 @@
 
   /* ============================ 第五段　限りとて ============================ */
   ACTS.push({
-    id: 'k5', title: '第五段　限りとて', scope: null, minutes: 20,
+    id: 'k5', title: '第五段　限りとて', scope: null, minutes: 20, meters: { oboe: 10, soshiri: 10, kokochi: 3 },
+    before: '清涼殿へ上る長い道で、いやがらせが続いた。帝はあなたに、おそば近くの{上局|うえつぼね}をお与えになる。けれど、そのために部屋を追われた更衣がいた。若宮は、やがて三つになる。',
     nodes: [
       { t: 'scene', stage: 'seiryoden', light: 'day', season: 'spring', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'wakamiya', at: 'naka', pose: 'stand' }, { id: 'koui', at: 'shimoL', pose: 'sit' }],
         card: { title: '第五段　限りとて', sub: '若宮三つの年の夏' }, caption: '清涼殿', fade: 'black' },
@@ -1398,6 +1403,7 @@
   /* ============================ 終　光る君 ============================ */
   ACTS.push({
     id: 'k6', title: '終　光る君', scope: null, minutes: 20, meters: false,
+    before: '若宮が三つの年の夏、あなたの病は急に重くなった。帝に一首の歌を残し、里へ下がったその夜に世を去る。ここからは、残された人々の物語になる。',
     nodes: [
       { t: 'scene', stage: 'seiryoden', light: 'dusk', season: 'autumn', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'myobu', at: 'shimo', pose: 'bow' }],
         card: { title: '終　光る君', sub: '残された人々' }, caption: '清涼殿・野分の夕暮れ', fade: 'black' },

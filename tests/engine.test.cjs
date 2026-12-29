@@ -616,6 +616,21 @@ test('第五段の病の床では、心地の増減の札を出さない（目�
   assert.equal(notes.slice(from).filter((x) => /心地/.test(x)).join(), '');
 });
 
+test('段の途中から読む人の「これまで」と標準の数値：数値は本筋を通した値と同じ、文は短く', async () => {
+  for (const id of ['kiritsubo', 'wakamurasaki']) {
+    const w = boot(), G = w.GENJI, E = G.Engine;
+    E.start(id);
+    await playToEnd(w);
+    G.chapters[id].acts.forEach((a, i) => {
+      if (!i) return assert.equal(a.before, undefined, a.id + '：最初の段には要らない');
+      const n = G.plain(a.before || '').length;
+      assert.ok(n >= 50 && n <= 90, a.id + ' の「これまで」は 50〜90 字：' + n);
+      if (a.meters !== false) assert.deepEqual({ ...a.meters }, { ...E._state().entry[a.id].m }, a.id + ' の標準の数値');
+    });
+    w.close();
+  }
+});
+
 test('meters: false の段では、メーターを出さない', () => {
   const w = boot(), E = w.GENJI.Engine, d = w.document;
   E.start('kiritsubo', 'k5');

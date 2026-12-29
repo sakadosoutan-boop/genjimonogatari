@@ -167,7 +167,8 @@
   ] });
 
   /* ---- 第一段　北山へ（教科書の前） ---- */
-  ACTS.push({ id: 'w1', title: '第一段　北山へ', scope: null, minutes: 12, nodes: [
+  ACTS.push({ id: 'w1', title: '第一段　北山へ', scope: null, minutes: 12, meters: { kokoro: 1, kehai: 1 },
+    before: 'あなたは光源氏、十八歳。幼いころに母を亡くし、母に似るという藤壺の宮を、だれにも言えずに慕っている。{瘧病|わらわやみ}が治らず、暁の暗いうちに北山へ向かった。', nodes: [
     { t: 'scene', stage: 'kitayama', light: 'dawn', season: 'spring', fade: 'black',
       cast: [{ id: 'genji', at: 'sakamichi', pose: 'stand' }, { id: 'koremitsu', at: 'sakamichi', pose: 'stand' }],
       card: { title: '第一段　北山へ', sub: 'わらは病みにわづらひたまひて' }, caption: '三月のつごもり・北山' },
@@ -272,7 +273,8 @@
   ] });
 
   /* ---- 第二段　小柴垣のもと（教科書。垣間見の遊び） ---- */
-  ACTS.push({ id: 'w2', title: '第二段　小柴垣のもと', scope: '教科書', minutes: 15, nodes: [
+  ACTS.push({ id: 'w2', title: '第二段　小柴垣のもと', scope: '教科書', minutes: 15, meters: { kokoro: 2, kehai: 1 },
+    before: '{瘧病|わらわやみ}の祈祷を受けに、北山の聖をたずねた。高みから見おろすと、小柴垣をめぐらした僧都の坊があり、女の人や子どもの姿も見えたという。今夜は山に泊まる。', nodes: [
     { t: 'scene', stage: 'kitayama', light: 'dusk', season: 'spring', fade: 'black',
       cast: [{ id: 'genji', at: 'takami', pose: 'stand' }, { id: 'koremitsu', at: 'takami', pose: 'stand' }],
       card: { title: '第二段　小柴垣のもと', sub: '日もいと長きにつれづれなれば' }, caption: '夕暮れ・北山' },
@@ -417,7 +419,8 @@
   ] });
 
   /* ---- 第三段　雀の子（教科書） ---- */
-  ACTS.push({ id: 'w3', title: '第三段　雀の子', scope: '教科書', minutes: 20, nodes: [
+  ACTS.push({ id: 'w3', title: '第三段　雀の子', scope: '教科書', minutes: 20, meters: { kokoro: 5, kehai: 1 },
+    before: '夕暮れ、小柴垣のすき間から僧都の坊をのぞいた。部屋には、経を読む尼と女房たち。そこへ、十ばかりの女の子が、赤い顔をして走って来た。', nodes: [
     { t: 'scene', stage: 'soubou', light: 'dusk', season: 'spring', music: 'low',
       cast: [{ id: 'genji', at: 'kaki', pose: 'peek' }, { id: 'koremitsu', at: 'kakiL', pose: 'peek' },
         { id: 'amagimi', at: 'kami', pose: 'sit' }, { id: 'otona', at: 'nakaL', pose: 'sit' }, { id: 'shonagon', at: 'nakaR', pose: 'sit' },
@@ -590,7 +593,8 @@
   ] });
 
   /* ---- 第四段　若草と露（教科書。尼君の嘆きと歌の贈答） ---- */
-  ACTS.push({ id: 'w4', title: '第四段　若草と露', scope: '教科書', minutes: 15, nodes: [
+  ACTS.push({ id: 'w4', title: '第四段　若草と露', scope: '教科書', minutes: 15, meters: { kokoro: 9, kehai: 1 },
+    before: '雀の子を逃がされて泣く女の子。その顔は、あなたがひそかに慕う人によく似ていて、思わず涙がこぼれた。垣の内では、尼君が女の子をそばに座らせている。', nodes: [
     { t: 'scene', stage: 'soubou', light: 'dusk', season: 'spring', music: 'low',
       cast: [{ id: 'genji', at: 'kaki', pose: 'peek' }, { id: 'koremitsu', at: 'kakiL', pose: 'peek' },
         { id: 'amagimi', at: 'kami', pose: 'sit' }, { id: 'murasaki', at: 'kamiR', pose: 'sit' }, { id: 'otona', at: 'nakaL', pose: 'sit' }],
@@ -696,7 +700,8 @@
   ] });
 
   /* ---- 第五段　かの人の御代はりに（教科書。簾が下り、源氏は自分の心を見る） ---- */
-  ACTS.push({ id: 'w5', title: '第五段　かの人の御代はりに', scope: '教科書', minutes: 12, nodes: [
+  ACTS.push({ id: 'w5', title: '第五段　かの人の御代はりに', scope: '教科書', minutes: 12, meters: { kokoro: 10, kehai: 1 },
+    before: '病の重い尼君は、残していく女の子の行く末を案じて、泣きながら歌を詠んだ。女房も歌を返す。あなたは垣の外で息をひそめ、それを聞いていた。', nodes: [
     { t: 'scene', stage: 'soubou', light: 'dusk', season: 'spring', music: 'low',
       cast: [{ id: 'genji', at: 'kaki', pose: 'peek' }, { id: 'koremitsu', at: 'kakiL', pose: 'peek' },
         { id: 'amagimi', at: 'kami', pose: 'sit' }, { id: 'murasaki', at: 'kamiR', pose: 'sit' }, { id: 'otona', at: 'nakaL', pose: 'sit' },
@@ -805,7 +810,8 @@
   ] });
 
   /* ---- 終　紫のゆかり（教科書のあと。素性を知り、申し出て断られ、帰京する） ---- */
-  ACTS.push({ id: 'w6', title: '終　紫のゆかり', scope: null, minutes: 12, nodes: [
+  ACTS.push({ id: 'w6', title: '終　紫のゆかり', scope: null, minutes: 12, meters: { kokoro: 10, kehai: 1 },
+    before: '僧都が来て、簾は下ろされた。{岩屋|いわや}に戻っても、あの女の子の顔が心を離れない。慕う人の代わりに、そばで見ていたい——。そこへ、僧都の坊から迎えが来る。', nodes: [
     { t: 'scene', stage: 'soubou', light: 'night', season: 'spring', fade: 'black',
       cast: [{ id: 'sozu', at: 'kami', pose: 'sit' }, { id: 'genji', at: 'naka', pose: 'sit' }, { id: 'koremitsu', at: 'shimo', pose: 'sit' }, { id: 'amagimi', at: 'misu', pose: 'sit' }],
       card: { title: '終　紫のゆかり', sub: 'さらば、その子なりけり' }, caption: '僧都の坊・夜' },
