@@ -333,6 +333,133 @@ test('絵巻：臥す姿は横になった絵、枕もとの人は離れて並�
   S2.unmount(); w.close();
 });
 
+/* 絵巻の遊び：帖データの遊びを、舞台の枠の大きさ（PC・スマホ縦）を決めて最後まで動かす */
+const FRAMES = { '1180×820': [880, 550], '390×844': [390, 405] };
+const gamesOf = (G, kind) => Object.values(G.chapters).flatMap((ch) => ch.acts.flatMap((a) => a.nodes.map((n, i) => ({ ch, a, n, i })))).filter((x) => x.n.t === 'game' && x.n.g === kind)
+  .map((x) => Object.assign(x, { scene: x.a.nodes.slice(0, x.i).filter((n) => n.t === 'scene').pop() }));
+function emaki(w, size) {
+  const S2 = w.GENJI.Stage2D, el = w.document.createElement('div');
+  w.document.body.appendChild(el); S2.mount(el);
+  const box = el.querySelector('.gj-s2-box');
+  Object.defineProperty(box, 'clientWidth', { value: size[0] }); Object.defineProperty(box, 'clientHeight', { value: size[1] });
+  return { S2, el, box };
+}
+/* 人形の胸のあたりが、枠の中のどこに見えるか（%）。viewBox・寄り・人形の transform を画面から読んで計算する（舞台の内側の計算は使わない） */
+function where(el, id, size) {
+  const d = el.querySelector('.gj-s2-cast .gj-s2-doll[data-id="' + id + '"]');
+  if (!d || d.style.display === 'none' || d.classList.contains('gj-veil')) return null;
+  const n = (re, t, z) => (re.exec(t || '') || z).slice(1).map(Number), vb = el.querySelector('.gj-s2-svg').getAttribute('viewBox').split(' ').map(Number);
+  const [x, y, s] = n(/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\) scale\(([\d.]+)\)/, d.getAttribute('style'));
+  const [tx, ty, z] = n(/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\) scale\(([\d.]+)\)/, el.querySelector('.gj-s2-cam').getAttribute('style'), [0, 0, 0, 1]);
+  const k = Math.max(size[0] / vb[2], size[1] / vb[3]);
+  return [((tx + x * z - vb[0]) * k + (size[0] - vb[2] * k) / 2), ((ty + (y - 7 * s) * z - vb[1]) * k + (size[1] - vb[3] * k) / 2)];
+}
+/* 垣にあいた穴（px）：[x, y, rx, ry] */
+const holesOf = (el) => (el.querySelector('.gj-s2-fencing path[fill-rule]').getAttribute('d').match(/M[-\d.]+ [-\d.]+a[-\d.]+ [-\d.]+/g) || []).map((m) => { const [x, y, rx, ry] = m.match(/-?[\d.]+/g).map(Number); return [x + rx, y, rx, ry]; });
+const inHole = (h, p) => Math.pow((p[0] - h[0]) / h[2], 2) + Math.pow((p[1] - h[1]) / h[3], 2) < .5;
+
+test('絵巻「渡る」：歩く人がずっと画面に出て先へ進み、札に内部の名前が出ない', async () => {
+  const w = boot(), G = w.GENJI, tick = () => new Promise((r) => setTimeout(r, 0)), list = gamesOf(G, 'wataru');
+  assert.ok(list.length >= 2);
+  for (const size of Object.values(FRAMES)) for (const { ch, n, scene } of list) {
+    const { S2, el } = emaki(w, size); let ended = null, last = null, moved = 0;
+    S2.setScene(scene);
+    S2.activity('wataru', n.cfg, { pov: ch.pov, say: () => Promise.resolve(), done: (r) => { ended = r; } });
+    for (let i = 0; i < 30 && !ended; i++) {
+      await tick();
+      const p = where(el, ch.pov, size), name = n.cfg.stage + ' ' + size;
+      assert.ok(p, name + '：歩く人の人形が画面にある');
+      assert.ok(p[0] > 0 && p[0] < size[0] && p[1] > 0 && p[1] < size[1], name + '：歩く人は枠の中（' + p + '）');
+      if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) > 5) moved++;
+      last = p;
+      const tags = [...el.querySelectorAll('.gj-s2-way span')].map((e) => e.textContent);
+      tags.forEach((t) => { assert.ok(t.length > 0, '札が空でない'); assert.doesNotMatch(t, /[A-Za-z0-9]/, '札に内部名が出ない：' + t); });
+      const b = el.querySelector('[data-s2="step"]'); if (b) b.click();
+    }
+    assert.ok(ended && ended.ok, '最後まで歩ける'); assert.ok(moved >= n.cfg.events.length, '出来事ごとに先へ進む');
+    S2.unmount(); el.remove();
+  }
+  w.close();
+});
+
+test('絵巻「渡る」：どの立ち位置を始点・終点にしても、札は日本語の名（知らない名は出さない）', async () => {
+  const w = boot(), G = w.GENJI, sp = G.stageSpec, { S2, el } = emaki(w, FRAMES['390×844']);
+  const slots = new Set(sp.commonSlots.concat(...Object.values(sp.stages).map((s) => s.slots)));
+  for (const from of slots) {
+    S2.activity('wataru', { stage: 'watadono', from, to: 'nazo', events: [] }, { pov: 'koui' });
+await new Promise((r) => setTimeout(r, 0));
+    const [a, b] = [...el.querySelectorAll('.gj-s2-way span')].map((e) => e.textContent);
+    assert.match(a, /[ぁ-んァ-ヶ一-龠]/, from); assert.doesNotMatch(a + b, /[A-Za-z]/, from);
+  }
+  S2.unmount(); w.close();
+});
+
+test('絵巻「垣間見」：押した隙間の人が見え、名札と人が合う。垣の外の源氏と惟光は入らない（PC・スマホ縦、どの順でも）', async () => {
+  const w = boot(), G = w.GENJI, tick = () => new Promise((r) => setTimeout(r, 0)), [{ ch, n, scene }] = gamesOf(G, 'kaimami'), T = n.cfg.targets;
+  assert.equal(T.length, 4);
+  for (const [frame, size] of Object.entries(FRAMES)) for (const order of [[0, 1, 2, 3], [3, 1, 0, 2]]) {
+    const { S2, el } = emaki(w, size); let next = null, said = [], ended = null;
+    S2.setScene(scene);
+    S2.activity('kaimami', n.cfg, { pov: ch.pov, say: (m) => { said.push(m.x); return new Promise((r) => { next = r; }); }, done: (r) => { ended = r; } });
+    const send = async () => { const f = next; next = null; f(); await tick(); };
+    await send();
+    const gone = () => ['genji', 'koremitsu'].forEach((id) => assert.equal(where(el, id, size), null, frame + '：' + id + ' は垣の中の絵に出ない'));
+    const label = (t) => { const e = [...el.querySelectorAll('.gj-s2-seen')].filter((q) => q.textContent === t.label); assert.equal(e.length, 1, frame + '：' + t.label + 'の名札'); return [parseFloat(e[0].style.left) / 100 * size[0], parseFloat(e[0].style.top) / 100 * size[1]]; };
+    const agree = (t) => {   // 名札のすぐ上に開いた穴の中に、その人がいる
+      const p = where(el, t.id, size), l = label(t), h = holesOf(el).filter((q) => inHole(q, p));
+      assert.equal(h.length, 1, frame + '：' + t.label + 'は開いた所に見える');
+      assert.ok(Math.abs(l[1] - (h[0][1] + h[0][3])) < 14 && Math.abs(l[0] - h[0][0]) < 60, frame + '：' + t.label + 'の名札はその人の穴の下');
+      T.filter((o) => o !== t).forEach((o) => { const q = where(el, o.id, size); assert.ok(!q || !inHole(h[0], q), frame + '：' + t.label + 'の穴に' + o.label + 'がいない'); });
+    };
+    const seen = [];
+    for (const k of order) {
+      const t = T[k], gaps = [...el.querySelectorAll('[data-s2="gap"]')];
+      assert.equal(gaps.length, 4 - seen.length); gone(); seen.forEach(agree);
+      const b = el.querySelector('[data-s2="gap"][data-i="' + k + '"]'), bx = parseFloat(b.style.left) / 100 * size[0], by = parseFloat(b.style.top) / 100 * size[1];
+      const d = el.querySelector('.gj-s2-doll[data-id="' + t.id + '"]'); d.classList.remove('gj-veil');
+      const p = where(el, t.id, size); d.classList.add('gj-veil');
+      assert.ok(Math.hypot(bx - p[0], by - p[1]) < 20, frame + '：隙間は、その向こうの人の所にある');
+      b.click(); await tick();
+      assert.equal(said[said.length - 1], t.x, '押した隙間の人の原文が出る');
+      assert.equal(holesOf(el).length, 1); assert.equal(el.querySelectorAll('.gj-s2-seen').length, 1); agree(t); gone();
+      seen.push(t); await send(); await send();
+    }
+    assert.equal(said[said.length - 1], n.cfg.outro); T.forEach((t) => assert.ok(where(el, t.id, size), '結びではみな見える'));
+    await send(); assert.ok(ended && ended.found === 4);
+    assert.ok(where(el, 'genji', size), '遊びが終わると、垣の外の源氏が戻る');
+    S2.unmount(); el.remove();
+  }
+  w.close();
+});
+
+test('絵巻：平伏は体を回さず、頭を低くした専用の絵。振り向く姿でも胸の字は裏返らない', () => {
+  const w = boot(), G = w.GENJI, S2 = G.Stage2D, d = w.document.createElement('div');
+  for (const id of ['koui', 'amagimi', 'murasaki', 'mikado', 'hijiri', 'wakamiya']) {
+    d.innerHTML = S2.dollSVG(id, 'bow');
+    assert.ok(d.querySelector('.gj-s2-bow'), id); assert.doesNotMatch(d.querySelector('.gj-s2-body').getAttribute('transform'), /rotate/, id);
+    for (const pose of G.stageSpec.poses) {
+      d.innerHTML = S2.dollSVG(id, pose);
+      const texts = d.querySelectorAll('text'); assert.equal(texts.length, 1, id + ' ' + pose + '：印の字は一つ');
+      for (let e = texts[0]; e && e !== d; e = e.parentNode) assert.doesNotMatch(e.getAttribute('transform') || '', /scale\(-/, id + ' ' + pose + '：印の字が裏返っていない');
+    }
+  }
+  /* 相手が左にいれば左へ頭を下げる。そのときも字は裏返さない */
+  const el = w.document.createElement('div'); S2.mount(el);
+  S2.setScene({ stage: 'iwaya', light: 'day', cast: [{ id: 'hijiri', at: 'kami', pose: 'bow' }, { id: 'genji', at: 'nakaL' }] });
+  const h = el.querySelector('[data-id="hijiri"]'); assert.ok(h.querySelector('.gj-s2-bow [transform="scale(-1 1)"]')); assert.equal(h.querySelector('[transform="scale(-1 1)"] text'), null);
+  S2.unmount(); w.close();
+});
+
+test('絵巻：夜の僧坊の庭には、遣水と篝火がある（スマホ縦でも枠に入る）', () => {
+  const w = boot(), { S2, el } = emaki(w, FRAMES['390×844']), cast = [{ id: 'sozu', at: 'kami' }, { id: 'genji', at: 'naka' }];
+  S2.setScene({ stage: 'soubou', light: 'night', season: 'spring', cast });
+  const x = +/translate\((\d+)/.exec(el.querySelector('.gj-s2-kagari').getAttribute('transform'))[1], vb = el.querySelector('.gj-s2-svg').getAttribute('viewBox').split(' ').map(Number);
+  assert.ok(x > vb[0] && x < vb[0] + vb[2]);
+  S2.setScene({ stage: 'soubou', light: 'dusk', season: 'spring', cast });
+  assert.equal(el.querySelector('.gj-s2-kagari'), null, '夕暮れにはともさない');
+  S2.unmount(); w.close();
+});
+
 test('結び：左と右を一度ずつ押して組を作り、番号を保ったまま組み替えられる', async () => {
   const w = boot(null, ['tests/fixtures/chapter.js']), G = w.GENJI;
   const cfg = G.chapters.tameshi.acts[1].nodes.find((n) => n.g === 'musubi').cfg;

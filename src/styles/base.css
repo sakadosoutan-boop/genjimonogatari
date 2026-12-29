@@ -138,12 +138,12 @@ html.gj-noruby rt { display: none; }
 .gj-s2-way b { flex: 1; height: 6px; border-radius: 3px; background: rgba(60, 40, 60, .25); overflow: hidden; }
 .gj-s2-way i { display: block; height: 100%; width: 0; background: var(--gj-suou); transition: width .6s; }
 .gj-s2-note { margin: 0; padding: 2px 12px; font-size: 13px; background: rgba(246, 239, 223, .92); border-radius: 12px; }
-.gj-s2-kaki { position: absolute; top: 0; bottom: 0; pointer-events: none;
-  background: repeating-linear-gradient(86deg, rgba(74, 56, 30, .93) 0 5px, rgba(108, 86, 50, .9) 5px 9px, rgba(60, 44, 22, .93) 9px 12px); }
-.gj-s2-gap { position: absolute; top: 50%; width: 56px; height: 72%; min-height: 48px; transform: translate(-50%, -50%); border: 2px dashed var(--gj-kin2); border-radius: 28px; background: rgba(20, 14, 10, .55); color: #fff3cf; font-size: 12px; writing-mode: vertical-rl; letter-spacing: .3em; animation: gj-glow 1.8s ease-in-out infinite alternate; }
+.gj-s2-fencing { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.gj-s2-gap { position: absolute; min-width: 48px; min-height: 48px; transform: translate(-50%, -50%); border: 2px dashed var(--gj-kin2); border-radius: 50%; background: rgba(20, 14, 10, .78); color: #fff3cf; font-size: 13px; letter-spacing: .2em; text-indent: .2em; animation: gj-glow 1.8s ease-in-out infinite alternate; }
 @keyframes gj-glow { to { box-shadow: 0 0 14px 3px rgba(255, 236, 170, .75); } }
-.gj-s2-gap:disabled { opacity: 0; pointer-events: none; animation: none; }
-.gj-s2-seen { position: absolute; bottom: 50px; transform: translateX(-50%); padding: 0 8px; font-size: 12px; background: rgba(246, 239, 223, .92); border-bottom: 2px solid var(--gj-suou); white-space: nowrap; }
+.gj-s2-hi { transform-box: fill-box; transform-origin: 50% 100%; animation: gj-hi .9s ease-in-out infinite alternate; }
+@keyframes gj-hi { to { transform: scale(.92, 1.12); } }
+.gj-s2-seen { position: absolute; transform: translate(-50%, -30%); padding: 0 8px; font-size: 13px; background: rgba(246, 239, 223, .95); border-bottom: 2px solid var(--gj-suou); white-space: nowrap; }
 
 .gj-doll { width: 56px; height: 47px; flex: none; }
 

@@ -17,11 +17,17 @@
   };
   var STAGE_SLOT = {
     kokyu: { seiryoden: [40, 76], kokiden: [42, 44], kiritsubo: [128, 26], michi1: [108, 36], michi2: [88, 50], michi3: [64, 64] },
-    watadono: { oku: [112, 30], temae: [48, 78] },
-    iwaya: { kami: [84, 44], naka: [74, 66], nakaL: [48, 66], nakaR: [104, 66], sunoko: [30, 78], to: [26, 70], niwa: [20, 88] },
+    watadono: { oku: [99, 31], temae: [60, 78] },
+    iwaya: { kami: [92, 44], naka: [74, 66], nakaL: [48, 66], nakaR: [104, 66], sunoko: [30, 78], to: [26, 70], niwa: [20, 88] },
     kitayama: { takami: [112, 34], sakamichi: [72, 66], iwaya: [40, 40] },
-    soubou: { kaki: [80, 93], kakiL: [50, 93], kakiR: [110, 93], jibutsu: [40, 38], kamiR: [94, 40] }   // kamiR：尼君（kami）のすぐそば
+    soubou: { kaki: [80, 93], kakiL: [50, 93], kakiR: [110, 93], jibutsu: [40, 38], kamiR: [94, 40], naka: [104, 55], shimo: [114, 75] }   // kamiR：尼君（kami）のすぐそば
   };
+  /* 道のりの札に出す名（立ち位置の内部名を画面に出さない）。殿舎と同じ名の立ち位置は、舞台の名を使う */
+  var SLOT_NAME = { temae: 'こちら', oku: '奥の戸口', michi1: '桐壺寄りの渡殿', michi2: '中ほどの渡殿', michi3: '清涼殿寄りの渡殿',
+    kami: '上座', kamiL: '上座', kamiR: '上座', naka: '部屋の中央', nakaL: '部屋の中央', nakaR: '部屋の中央', shimo: '下座', shimoL: '下座', shimoR: '下座',
+    sunoko: '簀子', niwa: '庭', misu: '御簾の内', to: '戸口', takami: '高み', sakamichi: '坂道', kaki: '垣の外', kakiL: '垣の外', kakiR: '垣の外', jibutsu: '持仏の前' };
+  /* 後宮の図の上の道（絵に描いた廊のとおりに歩く。kiritsubo から seiryoden へ） */
+  var ROAD = [[126, 35], [108, 37], [88, 51], [64, 65], [50, 74]];
   var AUTO = ['naka', 'nakaL', 'nakaR', 'kami', 'shimo', 'kamiL', 'kamiR', 'shimoL', 'shimoR', 'sunoko', 'to', 'misu', 'niwa'];
   var KEIGO = { sonkei: ['尊敬', '#6a3d8f'], kenjo: ['謙譲', '#2f5d8c'], teinei: ['丁寧', '#4a7a32'] };   // UI の凡例・3D の矢印と同じ系統
   var LIGHT = { dawn: ['#f3c9c2', .16], day: ['#fff', 0], dusk: ['#d9783a', .24], night: ['#141a3a', .3], moon: ['#1c2550', .3] };
@@ -45,21 +51,29 @@
   function mound(w, h, fill, extra) {
     return '<path d="M' + (-w) + ' 0 Q' + (-w * .92) + ' ' + (-h * .78) + ' 0 ' + (-h) + ' Q' + (w * .92) + ' ' + (-h * .78) + ' ' + w + ' 0 Z" fill="' + fill + '"' + (extra || '') + '/>';
   }
+  /* 額から頬へかかる髪（尼は頭巾） */
+  function frontHair(kind, hy) {
+    return kind === 'ama' ? '<path d="M-2.6 ' + (hy - .6) + ' Q0 ' + (hy - 4) + ' 2.6 ' + (hy - .6) + ' L3 ' + (hy + 3) + ' L-3 ' + (hy + 3) + ' Z" fill="#4a4648"/>' :
+      '<path d="M-2.7 ' + (hy - .5) + ' Q0 ' + (hy - 4.2) + ' 2.7 ' + (hy - .5) + ' Q3.4 ' + (hy + 2.6) + ' 2.6 ' + (hy + 4) + ' L2 ' + (hy + .4) + ' L-2 ' + (hy + .4) + ' L-2.6 ' + (hy + 4) + ' Q-3.4 ' + (hy + 2.6) + ' -2.7 ' + (hy - .5) + ' Z" fill="#17131a"/>';
+  }
   function dollInner(id, pose, dir) {
     var c = charOf(id), look = c.look || { kind: 'juni', colors: ['#b9a7c9', '#e6dcee', '#f6f2f8'] };
     if (S.age && S.age[id] && S.age[id] !== look.kind) look = { kind: S.age[id], colors: look.colors };   /* 場面での年ごろ（cast の age） */
     var col = look.colors && look.colors.length ? look.colors : ['#b9a7c9'];
     var kind = look.kind || 'juni', k = '', i;
     var female = /juni|kouchiki|shojo|ama/.test(kind), small = { shojo: .8, warawa: .68, chigo: .5 }[kind] || 1;
+    if (pose === 'bow') return bowInner(c, kind, col, female, small, dir);
     if (pose === 'lie') return '<g class="gj-s2-body gj-s2-lie" transform="scale(' + small + ')">' + lieInner(c, kind, col, female) + '</g>';
     var standing = pose === 'stand' || pose === 'run' || pose === 'peek';
     var hy = female ? -11 : -13;            // 頭の高さ
     var ink = ' stroke="rgba(38,22,30,.55)" stroke-width=".22" stroke-linejoin="round"';
+    var top = hy; if (pose === 'utsumuku') hy += 2.4;   // うつむくと、垂髪の付け根も頭といっしょに下がる
     if (female) {
       // 長い垂髪：衣の後ろから床まで流れる（尼は肩までの尼削ぎ、少女は扇のように広がる）
       if (kind === 'ama') k += '<path d="M-3.2 ' + (hy - .6) + ' Q-4.6 ' + (hy + 4) + ' -4.2 ' + (hy + 6.4) + ' L4.2 ' + (hy + 6.4) + ' Q4.6 ' + (hy + 4) + ' 3.2 ' + (hy - .6) + ' Z" fill="#3f3b3e"/>';
       else if (kind === 'shojo') k += '<path d="M-2.8 ' + (hy - .6) + ' Q-6.4 ' + (hy + 4) + ' -6 ' + (hy + 8.4) + ' Q0 ' + (hy + 10) + ' 6 ' + (hy + 8.4) + ' Q6.4 ' + (hy + 4) + ' 2.8 ' + (hy - .6) + ' Z" fill="#1b1519"/>';
       else k += '<path d="M-2.9 ' + (hy - .6) + ' Q-5.6 ' + (hy + 5) + ' -6.4 -.4 L-1 -.2 Q-1.4 -3 -.6 ' + (hy + 3) + ' L.6 ' + (hy + 3) + ' Q1.4 -3 1 -.2 L6.6 -.4 Q5.6 ' + (hy + 5) + ' 2.9 ' + (hy - .6) + ' Z" fill="#141015"/>';
+      hy = top;
       // 裳（十二単の後ろに引く白い裳）
       if (kind === 'juni') k += '<path d="M2 -5 Q8 -4 13 -.6 Q9 .8 4 .4 Z" fill="#f6f2ea" opacity=".9"' + ink + '/><path d="M5 -3.4 Q8.6 -2.4 11 -.8" stroke="#c9b07a" stroke-width=".3" fill="none"/>';
       // 女房装束：裾に襲の色がのぞく。外の色から重ねる
@@ -72,9 +86,9 @@
       });
       // 文様（金の小さな菱）
       k += '<path d="M-2.4 -6.4 l.5 -.5 l.5 .5 l-.5 .5 Z M1.6 -4.2 l.5 -.5 l.5 .5 l-.5 .5 Z M-.6 -2 l.5 -.5 l.5 .5 l-.5 .5 Z" fill="rgba(255,240,190,.55)"/>';
-      if (kind === 'ama') k += '<path d="M-2.6 ' + (hy - .6) + ' Q0 ' + (hy - 4) + ' 2.6 ' + (hy - .6) + ' L3 ' + (hy + 3) + ' L-3 ' + (hy + 3) + ' Z" fill="#4a4648"/>';
-      else k += '<path d="M-2.7 ' + (hy - .5) + ' Q0 ' + (hy - 4.2) + ' 2.7 ' + (hy - .5) + ' Q3.4 ' + (hy + 2.6) + ' 2.6 ' + (hy + 4) + ' L2 ' + (hy + .4) + ' L-2 ' + (hy + .4) + ' L-2.6 ' + (hy + 4) + ' Q-3.4 ' + (hy + 2.6) + ' -2.7 ' + (hy - .5) + ' Z" fill="#17131a"/>';
+      k += frontHair(kind, hy);
     } else {
+      hy = top;
       // 男の装束・僧・童：袖の広い袍。下に袴（指貫）の色が広がる
       var bw = kind === 'sou' ? 6 : 5.6, hk = col[1] || col[0];
       if (kind !== 'warawa' && kind !== 'chigo' && kind !== 'sou') k += '<path d="M' + (-bw * 1.5) + ' 0 Q' + (-bw * 1.3) + ' -3 ' + (-bw * .7) + ' -4 L' + (bw * .7) + ' -4 Q' + (bw * 1.3) + ' -3 ' + (bw * 1.5) + ' 0 Z" fill="' + hk + '"' + ink + '/>';
@@ -90,35 +104,69 @@
       if (kind === 'sokutai') k += '<path d="M-' + (bw * .7) + ' -5.4 H' + (bw * .7) + '" stroke="#c9a44a" stroke-width=".45"/><path d="M-.5 -9.4 L.5 -9.4 L.4 -5 L-.4 -5 Z" fill="#e9dcc0" stroke="#6a5540" stroke-width=".15"/>';
       if (kind === 'sou') k += '<path d="M' + (-bw * .6) + ' -11 L' + (bw * 1.1) + ' -3.4 L' + (bw * .5) + ' -2.6 L' + (-bw * .8) + ' -9 Z" fill="' + (col[1] || '#a58c5c') + '" opacity=".85"/>';
     }
-    // 顔（引目のみ。精密な顔は作らない）
+    // 顔（引目のみ。精密な顔は作らない）。うつむく姿は、頭ごと前へ垂れる
+    var body = k, down = pose === 'utsumuku'; k = '';
+    if (down && female) { k += frontHair(kind, hy); body = body.replace(frontHair(kind, hy), ''); }
     k += '<circle cx="0" cy="' + hy + '" r="2.5" fill="#f6ecdc" stroke="rgba(60,40,30,.4)" stroke-width=".2"/>';
-    if (kind !== 'sou') k += '<path d="M-2.5 ' + (hy - .3) + ' Q0 ' + (hy - 3.6) + ' 2.5 ' + (hy - .3) + ' Q0 ' + (hy - 1.5) + ' -2.5 ' + (hy - .3) + ' Z" fill="#17131a"/>';
-    k += '<path d="M-1.5 ' + (hy + .4) + ' h1.1 M.4 ' + (hy + .4) + ' h1.1" stroke="#2a2024" stroke-width=".28" stroke-linecap="round"/>';
+    if (kind !== 'sou') k += '<path d="M-2.56 ' + (hy - .3) + ' A2.6 2.6 0 0 1 2.56 ' + (hy - .3) + ' Q0 ' + (hy - 1.5) + ' -2.5 ' + (hy - .3) + ' Z" fill="#17131a"/>';
+    if (down) k += '<path d="M-1.7 ' + (hy + 1) + ' q.55 .45 1.1 0 M.6 ' + (hy + 1) + ' q.55 .45 1.1 0" stroke="#2a2024" stroke-width=".28" fill="none" stroke-linecap="round"/>';
+    else if (pose === 'weep') k += '<path d="M-1.6 ' + (hy + .1) + ' q.55 .5 1.1 .1 M.5 ' + (hy + .2) + ' q.55 .4 1.1 -.1" stroke="#2a2024" stroke-width=".28" fill="none" stroke-linecap="round"/>';
+    else k += '<path d="M-1.5 ' + (hy + .4) + ' h1.1 M.4 ' + (hy + .4) + ' h1.1" stroke="#2a2024" stroke-width=".28" stroke-linecap="round"/>';
     if (kind === 'noshi' || kind === 'kariginu') k += '<path d="M-1.3 ' + (hy - 2.2) + ' Q-1.5 ' + (hy - 6) + ' .4 ' + (hy - 6.4) + ' Q1.9 ' + (hy - 5.6) + ' 1.4 ' + (hy - 2.2) + ' Z" fill="#141216"/>';
     if (kind === 'sokutai') k += '<path d="M-1.6 ' + (hy - 2) + ' h3.2 v-1.6 h-3.2 Z M.4 ' + (hy - 3.4) + ' Q.6 ' + (hy - 6.8) + ' 3.4 ' + (hy - 5.2) + ' L2.9 ' + (hy - 4.6) + ' Q1.4 ' + (hy - 5.4) + ' 1.3 ' + (hy - 3.4) + ' Z" fill="#141216"/>';
     if (kind === 'warawa' || kind === 'chigo') k += '<circle cx="-2.4" cy="' + (hy + .2) + '" r=".9" fill="#17131a"/><circle cx="2.4" cy="' + (hy + .2) + '" r=".9" fill="#17131a"/>';
+    if (down && female && kind !== 'ama') k += '<path d="M-3 ' + (hy + .4) + ' Q-2.6 ' + (hy + 3.6) + ' -1.6 ' + (hy + 4) + ' L-1.5 ' + (hy - .6) + ' Z M3 ' + (hy + .4) + ' Q2.6 ' + (hy + 3.6) + ' 1.6 ' + (hy + 4) + ' L1.5 ' + (hy - .6) + ' Z" fill="#17131a"/>';
+    k = body + (down ? '<g transform="translate(0 1.7) scale(1 .94) translate(0 ' + (-hy * .06).toFixed(2) + ')">' + k + '</g>' : k);
     // 姿勢ごとの小道具
     if (pose === 'fan') k += '<path d="M-3.6 ' + (hy + 2.2) + ' L0 ' + (hy - 1.6) + ' L3.6 ' + (hy + 2.2) + ' Q0 ' + (hy + 3.4) + ' -3.6 ' + (hy + 2.2) + ' Z" fill="#e2c26a" stroke="#8a6a24" stroke-width=".25"/>';
-    if (pose === 'utsumuku') k += '<path d="M-3 ' + (hy + .4) + ' Q-2.6 ' + (hy + 3.6) + ' -1.6 ' + (hy + 4) + ' L-1.5 ' + (hy - .6) + ' Z M3 ' + (hy + .4) + ' Q2.6 ' + (hy + 3.6) + ' 1.6 ' + (hy + 4) + ' L1.5 ' + (hy - .6) + ' Z" fill="#17131a"/>';
-    if (pose === 'weep') k += '<ellipse cx="-.6" cy="' + (hy + .9) + '" rx="3.4" ry="2" fill="' + col[0] + '" stroke="rgba(30,20,30,.4)" stroke-width=".2"/>';
+    // 泣く：片袖を持ち上げて、目の下から口もとをおおう
+    if (pose === 'weep') k += '<path d="M-6 ' + (hy + 7) + ' Q-5.8 ' + (hy + 2.4) + ' -2.9 ' + (hy + 1.1) + ' Q-.4 ' + (hy + .2) + ' 2.5 ' + (hy + .7) + ' Q3.6 ' + (hy + 1.7) + ' 2.9 ' + (hy + 3.6) + ' Q.8 ' + (hy + 4.6) + ' -.6 ' + (hy + 7.4) + ' Z" fill="' + col[0] + '"' + ink + '/><path d="M2.5 ' + (hy + .7) + ' Q3.6 ' + (hy + 1.7) + ' 2.9 ' + (hy + 3.6) + '" stroke="' + (col[1] || '#f3ecdc') + '" stroke-width=".7" fill="none" stroke-linecap="round"/>';
     if (pose === 'pray') k += '<path d="M-.7 ' + (hy + 5) + ' L0 ' + (hy + 3.2) + ' L.7 ' + (hy + 5) + ' Z" fill="#f6ecdc" stroke="#6a5540" stroke-width=".2"/>';
     if (pose === 'write') k += '<rect x="2.6" y="-3.2" width="5" height="2.2" fill="#fbf6e8" stroke="#8a7a5a" stroke-width=".2" transform="rotate(-8 5 -2)"/>';
     if (pose === 'hold') k += '<ellipse cx="1.2" cy="-6.2" rx="3" ry="1.6" fill="#fbf8f2" stroke="#b9a58a" stroke-width=".25" transform="rotate(-14 1.2 -6.2)"/><circle cx="3.6" cy="-7" r="1.15" fill="#f6ecdc" stroke="rgba(60,40,30,.4)" stroke-width=".15"/>';
     // 撫でる：子の側（dir）へ袖をのばし、手を子の頭に
     if (pose === 'stroke') { var sd = dir || 1; k += '<path d="M' + (sd * 1.5) + ' ' + (hy + 4.6) + ' Q' + (sd * 6) + ' ' + (hy + 1) + ' ' + (sd * 10.5) + ' ' + (hy + 2.4) + ' L' + (sd * 10.4) + ' ' + (hy + 4.4) + ' Q' + (sd * 6) + ' ' + (hy + 3.6) + ' ' + (sd * 2.4) + ' ' + (hy + 7.4) + ' Z" fill="' + col[0] + '"' + ink + '/><ellipse cx="' + (sd * 11.6) + '" cy="' + (hy + 2.6) + '" rx="1.2" ry=".7" fill="#f6ecdc" stroke="rgba(60,40,30,.4)" stroke-width=".15"/>'; }
     // 印（seal）：誰かが一目で分かる小さな名札
-    // 臥す・平伏で体を回しても、印の字は立てたまま（体の外に置く）
-    var flat = pose === 'lie' || pose === 'bow', sy = flat ? (pose === 'lie' ? -6.2 : -7.4) : -4.2, sx = pose === 'lie' ? -5.5 : 0;
+    var sy = -4.2, sx = 0;
     var seal = '<circle cx="' + sx + '" cy="' + sy + '" r="2.5" fill="#fbf5e6" stroke="' + col[0] + '" stroke-width=".55"/><circle cx="' + sx + '" cy="' + sy + '" r="2.05" fill="none" stroke="' + col[0] + '" stroke-width=".18"/><text x="' + sx + '" y="' + (sy + 1.15) + '" text-anchor="middle" font-size="3.1" font-weight="700" fill="#3a2a3c">' + esc(c.seal || '?') + '</text>';
-    if (!flat) k += seal;
+    var back = pose === 'turn' ? '<g transform="scale(' + small + ') rotate(7)">' + seal + '</g>' : '';   // 振り向く姿は体を裏返して描くので、印の字は裏返さずに別に置く
+    if (!back) k += seal;
     var tf = 'scale(' + small + ')';
     if (standing && female) tf += ' scale(.86,1.2)';
     if (standing && !female) tf += ' scale(.95,1.12)';
-    if (pose === 'bow') tf += ' translate(0,-1) rotate(58) scale(.95)';
     if (pose === 'peek') tf += ' rotate(-13)';
     if (pose === 'run') tf += ' rotate(11)';
     if (pose === 'turn') tf += ' scale(-1,1) rotate(-7)';
-    return '<g class="gj-s2-body' + (pose === 'run' ? ' gj-s2-run' : '') + '" transform="' + tf + '">' + k + '</g>' + (flat ? '<g transform="scale(' + small + ')">' + seal + '</g>' : '');
+    return '<g class="gj-s2-body' + (pose === 'run' ? ' gj-s2-run' : '') + '" transform="' + tf + '">' + k + '</g>' + back;
+  }
+  /* 平伏：床に膝をつき、背を丸めて頭を低く垂れ、袖を前の床に広げる（横から見た絵。dir の側へ頭を下げる）。印は背に立てたまま */
+  function bowInner(c, kind, col, female, small, dir) {
+    var ink = ' stroke="rgba(38,22,30,.55)" stroke-width=".22" stroke-linejoin="round"', k = '', sd = dir < 0 ? -1 : 1, i, n = Math.min(col.length, 4);
+    // 裾：重ねの色を、後ろと下にのぞかせる
+    for (i = n - 1; i >= 1; i--) k += '<path d="M' + (-11 - i * 1.15) + ' ' + (.1 + i * .16) + ' Q' + (-11.4 - i * .8) + ' ' + (-5.6 + i * .7) + ' -6 ' + (-7 + i * .5) + ' L4 0 Z" fill="' + col[i] + '"' + (i === n - 1 ? ink : '') + '/>';
+    var robe = '<path d="M-10.6 .3 Q-11 -5.4 -8.2 -7.8 Q-5.4 -9.7 -2 -8.2 Q2.4 -6.2 6 -4.6 L6.6 .3 Z" fill="';
+    k += robe + col[0] + '"' + ink + '/>' + robe + 'url(#gj-s2-shade)"/>';
+    if (kind === 'sou') k += '<path d="M-4.4 -8.9 Q1 -5.6 3.2 .3 L.4 .3 Q-2 -5 -7 -8.5 Z" fill="' + (col[1] || '#a58c5c') + '" opacity=".85"/>';
+    if (female) k += '<path d="M-7.4 -3.4 l.5 -.5 l.5 .5 l-.5 .5 Z M-5 -1.4 l.5 -.5 l.5 .5 l-.5 .5 Z M2.6 -4.6 l.5 -.5 l.5 .5 l-.5 .5 Z" fill="rgba(255,240,190,.55)"/>';
+    // 長い髪は、背を越えて後ろの床へ流れる
+    if (female && kind !== 'ama') k += kind === 'shojo'
+      ? '<path d="M8.6 -6.6 Q4.6 -8.4 1 -8.4 Q-2.6 -8.6 -4.6 -6 Q-1 -6.6 2 -5.4 Q4.6 -4.2 5.6 -2 L8 -3 Z" fill="#1b1519"/>'
+      : '<path d="M8.6 -6.6 Q4 -8.2 .6 -9 Q-4.8 -11.4 -9 -8.8 Q-12.6 -5.8 -12.4 -1.6 Q-12.8 -.4 -14.6 .4 Q-10.8 .5 -10 -2 Q-9.4 -6.4 -5.8 -7.4 Q-2.6 -7.6 1 -5.8 Q4.2 -4.4 5.6 -2 L8 -3 Z" fill="#17131a"/>';
+    // 頭：額を袖のすぐ上まで下げる
+    k += '<g transform="translate(8.2 -4.1) rotate(34)"><circle r="2.5" fill="#f6ecdc" stroke="rgba(60,40,30,.4)" stroke-width=".2"/>';
+    if (kind === 'ama') k += '<path d="M1.6 -2.1 Q-.6 -3.6 -2.7 -1.6 Q-4.2 1 -3.6 3.6 Q-1.6 3.6 -.9 1.8 Q-1 -.6 1.6 -2.1 Z" fill="#4a4648"/>';
+    else if (kind !== 'sou') k += '<path d="M2 -1.7 Q.2 -3.7 -2.1 -2.2 Q-3.6 -.6 -2.5 1.9 Q-1.3 1.9 -1 .1 Q-.2 -1.4 2 -1.7 Z" fill="#17131a"/>';
+    k += '<path d="M.7 .2 q.5 .45 1.1 .1" stroke="#2a2024" stroke-width=".28" fill="none" stroke-linecap="round"/>';
+    if (kind === 'noshi' || kind === 'kariginu') k += '<path d="M-2 -1.9 Q-3 -5.4 -1 -6.3 Q.8 -5.8 .9 -2.3 Z" fill="#141216"/>';
+    if (kind === 'sokutai') k += '<path d="M-2 -1.7 L-1.8 -3.7 L1.2 -3.5 L1.2 -2 Z M-1.7 -3.4 Q-3 -6.4 -5 -5 L-4.6 -4.2 Q-3.2 -4.6 -2.6 -3 Z" fill="#141216"/>';
+    if (kind === 'warawa' || kind === 'chigo') k += '<circle cx="-1.7" cy="1.2" r=".9" fill="#17131a"/>';
+    k += '</g>';
+    // 袖：前の床に広げ、口に重ねの色を見せる
+    for (i = Math.min(n, 3) - 1; i >= 0; i--) k += '<path d="M2.2 -4.4 Q4.6 ' + (-2.9 - i * .1) + ' 7.2 ' + (-1.7 - i * .15) + ' Q9.8 ' + (-1.5 - i * .3) + ' ' + (12 + i * .75) + ' ' + (-1.1 - i * .3) + ' Q' + (13.4 + i * .8) + ' .2 ' + (11.6 + i * .8) + ' ' + (1.5 + i * .12) + ' Q5 ' + (2 + i * .1) + ' .4 .9 Q-.4 -2.4 2.2 -4.4 Z" fill="' + col[i] + '"' + (i === Math.min(n, 3) - 1 ? ink : '') + '/>';
+    k += '<path d="M2.2 -4.4 Q-.4 -2.4 .4 .9 M4.4 -2.7 Q3.6 -.8 4.6 1.4 M7.6 -1.6 Q7.2 0 8 1.6" stroke="rgba(30,20,30,.28)" stroke-width=".25" fill="none"/>';
+    var x = -4.6 * sd;
+    return '<g class="gj-s2-body gj-s2-bow" transform="scale(' + small + ')"><g' + (sd < 0 ? ' transform="scale(-1 1)"' : '') + '>' + k + '</g>' +
+      '<circle cx="' + x + '" cy="-3.2" r="2.5" fill="#fbf5e6" stroke="' + col[0] + '" stroke-width=".55"/><circle cx="' + x + '" cy="-3.2" r="2.05" fill="none" stroke="' + col[0] + '" stroke-width=".18"/><text x="' + x + '" y="-2.05" text-anchor="middle" font-size="3.1" font-weight="700" fill="#3a2a3c">' + esc(c.seal || '?') + '</text></g>';
   }
   /* 臥す姿：畳の上に横になり、枕に頭（右）をのせ、衾（ふすま）を掛ける。印は衾の上に立てたまま */
   function lieInner(c, kind, col, female) {
@@ -127,7 +175,7 @@
     if (female && kind !== 'ama') k += '<path d="M8.6 -5.6 Q13.4 -6.2 13.6 -2.4 Q13.4 .8 6 1.3 Q-1 1.7 -6.5 1.4 Q0 .4 5.4 -.4 Q7.4 -2 8.6 -5.6 Z" fill="#17131a"/>';
     k += '<rect x="7" y="-2.2" width="5.6" height="2.5" rx=".7" fill="#5b3a66"' + line + '/>';
     k += '<ellipse cx="9.4" cy="-3.9" rx="2.5" ry="2.2" fill="#f6ecdc" stroke="rgba(60,40,30,.45)" stroke-width=".2"/>';
-    k += kind === 'hoshi' || kind === 'so' ? '' : '<path d="M8.7 -6.1 Q12.6 -6.6 12.2 -2.6 Q11.2 -2.2 10.8 -3.2 Q10.6 -5 8.7 -6.1 Z" fill="' + (kind === 'ama' ? '#3f3b3e' : '#17131a') + '"/>';
+    k += kind === 'sou' ? '' : '<path d="M8.7 -6.1 Q12.6 -6.6 12.2 -2.6 Q11.2 -2.2 10.8 -3.2 Q10.6 -5 8.7 -6.1 Z" fill="' + (kind === 'ama' ? '#3f3b3e' : '#17131a') + '"/>';
     k += '<path d="M7.7 -4.5 q.5 .35 1 .05 M7.6 -3 q.35 .2 .7 .05" stroke="#2a2024" stroke-width=".26" fill="none" stroke-linecap="round"/>';
     k += '<path d="M7.4 -1.2 Q5.4 -5.4 .4 -5.5 Q-8 -5.4 -13.4 -2.2 Q-14.4 -.4 -13.6 1 L6.6 1 Q7.8 0 7.4 -1.2 Z" fill="' + col[0] + '"' + line + '/>';
     k += '<path d="M7.4 -1.2 Q5.4 -5.4 .4 -5.5 L-1.2 -5.5 Q3.6 -4.6 4.6 1 L6.6 1 Q7.8 0 7.4 -1.2 Z" fill="' + (col[1] || '#f3ecdc') + '"' + line + '/>';
@@ -237,13 +285,29 @@
       k += '<circle cx="109" cy="42" r="1.4" fill="#f3d3dc"/><circle cx="129" cy="42" r="1.4" fill="#f3d3dc"/><polygon points="62,60 118,60 114,72 56,72" fill="#a8925c" stroke="#6b5a34" stroke-width=".4"/>';
       return k;
     },
-    soubou: function () {
+    soubou: function (night) {
       var k = room({ floor: '#c2a274', tatami: '#b4b888', kicho: '#c8c6c0', misu: '#5b4a3a', garden: '#9fb088' });
       k += '<g><rect x="33" y="24" width="12" height="9" fill="#3d2a1c"/><rect x="35.5" y="26" width="7" height="6" fill="#e2c26a"/><text x="39" y="31" text-anchor="middle" font-size="3.4" fill="#5a3a12">仏</text></g>';
+      if (night) k += yarimizu();
       k += tree(150, 60, '#f3d3dc');
       return k;
     }
   };
+  /* 夜の僧坊の庭：遣水（細い流れ）と、ほとりの篝火（鉄の籠に薪の火。原文「月もなきころなれば、遣水に篝火ともし」） */
+  function yarimizu() {
+    var run = 'M160 34 Q150 42 147 52 Q144 62 137 68 Q129 75 132 84 Q134 92 128 100';
+    return '<path d="' + run + '" stroke="#5d5a48" stroke-width="6.6" fill="none"/><path d="' + run + '" stroke="#5f86a6" stroke-width="4.8" fill="none"/>' +
+      '<path d="M157 38 Q149 46 147 55 M143 63 Q135 70 131 77 M132 86 Q133 92 129 98" stroke="#d3e6ee" stroke-width=".5" fill="none" stroke-linecap="round" opacity=".8"/>' +
+      '<path d="M135 72 Q130 77 132 83" stroke="#ffc56e" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".85"/>' +
+      [[151, 41, 1.6], [141, 61, 1.8], [128, 80, 1.5], [137, 88, 1.9]].map(function (p) { return '<ellipse cx="' + p[0] + '" cy="' + p[1] + '" rx="' + p[2] + '" ry="' + p[2] * .65 + '" fill="#77756a" stroke="#4a483e" stroke-width=".25"/>'; }).join('');
+  }
+  /* 篝火は、夜の色を重ねた上に描く（火と照り返しを暗くしない） */
+  function kagari(x, y) {
+    return '<g class="gj-s2-kagari" transform="translate(' + x + ' ' + y + ')"><ellipse cx="0" cy="1" rx="17" ry="7" fill="#f2a54a" opacity=".2"/><circle cx="0" cy="-15" r="13" fill="#f2b45a" opacity=".2"/><circle cx="0" cy="-15" r="7" fill="#f8d98a" opacity=".3"/>' +
+      '<path d="M0 -10 L-3.6 1.4 M0 -10 L3.6 1.4 M0 -10 V2" stroke="#201713" stroke-width=".8" stroke-linecap="round"/>' +
+      '<path class="gj-s2-hi" d="M-3 -13 Q-4.4 -17 -1.6 -19.6 Q-1.4 -17.8 -.3 -17.4 Q-.8 -21 1.2 -23.4 Q1.4 -20 3 -18 Q4.2 -15.4 2.8 -13 Z" fill="#ef8a35"/><path class="gj-s2-hi" d="M-1.7 -13 Q-2.4 -15.6 -.6 -17 Q.2 -16 .6 -18.8 Q2.6 -15.8 1.6 -13 Z" fill="#ffe08a"/>' +
+      '<path d="M-3.8 -14 H3.8 L2.4 -9.8 H-2.4 Z M-1.6 -14 L-1 -9.8 M1.6 -14 L1 -9.8 M-3.2 -12 H3.2" fill="rgba(32,23,19,.55)" stroke="#201713" stroke-width=".55"/></g>';
+  }
   /** 絵の外（縦長の画面で見える上下）を空と地でつなぎ、境目を金雲（すやり霞）で隠す。 */
   function edge(stage, light) {
     var low = { kokyu: '#d9cfa6', watadono: '#b9bf98', iwaya: '#8b7760', kitayama: '#6f8f6c' }[stage] || '#b8a070';
@@ -320,7 +384,8 @@
   }
   /** 画面の縦横に合わせて、絵の見える範囲（viewBox）を決める。縦長では人物のいる所を中心に寄せ、上下は空と金雲でつなぐ。 */
   var VB = { x: 0, y: 0, w: W, h: H };
-  function resize() {
+  function resize() { fit(); if (S.act && S.act.redraw) S.act.redraw(); }
+  function fit() {
     if (!S.svg || !S.box) return;
     var bw = S.box.clientWidth, bh = S.box.clientHeight;
     if (!bw || !bh) return;
@@ -328,6 +393,7 @@
     if (a >= 1.5) { VB = { x: 0, y: 0, w: W, h: H }; S.svg.setAttribute('viewBox', '0 0 160 100'); S.svg.setAttribute('preserveAspectRatio', 'xMidYMid slice'); return; }
     var xs = S.order.map(function (id) { return S.cast[id].x; });
     var lo = xs.length ? Math.min.apply(null, xs) - 16 : 30, hi = xs.length ? Math.max.apply(null, xs) + 16 : 130;
+    if (S.fire) hi = Math.max(hi, S.fire[0] + 10);                     // 庭の篝火まで入れる
     var big = S.stage === 'kokyu' || S.stage === 'kitayama';          // 地図のような舞台は全体を見せる
     var vw = big ? W : Math.max(100, Math.min(W, hi - lo));
     if (H * a > vw) vw = Math.min(W, H * a);
@@ -341,7 +407,7 @@
 
   function place(id) {
     var c = S.cast[id]; if (!c) return;
-    var s = .78 + c.y / 100 * .62;
+    var s = (.78 + c.y / 100 * .62) * (c.k || 1);
     c.el.setAttribute('style', 'transform:translate(' + c.x + 'px,' + c.y + 'px) scale(' + s.toFixed(3) + ')');
     c.el.setAttribute('data-y', c.y);
   }
@@ -353,6 +419,7 @@
     S.cast[id] = { el: el, x: xy[0], y: xy[1], at: at, pose: pose || 'sit' };
     S.order.push(id);
     place(id);
+    S.layer.cast.appendChild(el);   // 画面に足すのはここ（重なりの順は sortDolls が整える）
     return el;
   }
   function sortDolls() {
@@ -369,11 +436,13 @@
     S.wrap.setAttribute('data-stage', n.stage || '');
     S.svg.style.setProperty('--s2-sky0', sky[0]); S.svg.style.setProperty('--s2-sky1', sky[1]);
     var sd = String(n.stage || '').length;
-    S.layer.back.innerHTML = edge(n.stage, light) + (BACK[n.stage] || BACK.kiritsubo)() + seasonDeco(n.season, n.stage) + kumo(-1, false, sd) + kumo(100.5, true, sd + 1);
+    S.fire = n.stage === 'soubou' && (light === 'night' || light === 'moon') ? [146, 76] : null;
+    S.layer.back.innerHTML = edge(n.stage, light) + (BACK[n.stage] || BACK.kiritsubo)(light === 'night' || light === 'moon') + seasonDeco(n.season, n.stage) + kumo(-1, false, sd) + kumo(100.5, true, sd + 1);
     S.layer.front.innerHTML = n.stage === 'soubou' ? fence() : '';
     S.layer.tint.innerHTML = '<rect x="-80" y="-160" width="320" height="430" fill="' + LIGHT[light][0] + '" opacity="' + LIGHT[light][1] + '" pointer-events="none"/>' +
       (light === 'moon' ? '<circle cx="138" cy="14" r="6" fill="#f6efc8" opacity=".95"/>' : '') +
-      (light === 'night' || light === 'moon' ? '<circle cx="24" cy="30" r="13" fill="#f2c56a" opacity=".2"/><circle cx="24" cy="30" r="6" fill="#f8d98a" opacity=".34"/><path d="M24 32 V52 M19 52 H29" stroke="#201713" stroke-width="1"/><ellipse cx="24" cy="32" rx="3.4" ry="1" fill="#201713"/><path d="M24 26 Q26 29.4 24 31.4 Q22 29.4 24 26 Z" fill="#fff0b8"/>' : '');
+      (light === 'night' || light === 'moon' ? '<circle cx="24" cy="30" r="13" fill="#f2c56a" opacity=".2"/><circle cx="24" cy="30" r="6" fill="#f8d98a" opacity=".34"/><path d="M24 32 V52 M19 52 H29" stroke="#201713" stroke-width="1"/><ellipse cx="24" cy="32" rx="3.4" ry="1" fill="#201713"/><path d="M24 26 Q26 29.4 24 31.4 Q22 29.4 24 26 Z" fill="#fff0b8"/>' : '') +
+      (S.fire ? kagari(S.fire[0], S.fire[1]) : '');
     S.layer.arrows.innerHTML = '';
     S.layer.cast.innerHTML = '';
     S.cast = {}; S.order = []; S.age = {};
@@ -394,7 +463,7 @@
       addDoll(id, xy, typeof c === 'object' ? c.pose : null);
       S.cast[id].at = at;
     });
-    S.order.forEach(function (k) { if (S.cast[k].pose === 'stroke') pose(k, 'stroke'); });
+    S.order.forEach(function (k) { if (/^(stroke|bow)$/.test(S.cast[k].pose)) pose(k, S.cast[k].pose); });
     sortDolls();
     var spec = G.stageSpec && G.stageSpec.stages && G.stageSpec.stages[n.stage];
     S.label.textContent = spec ? spec.name : '';
@@ -409,12 +478,26 @@
     if (VIEW[at]) xy = VIEW[at];
     else if (S.cast[at] && mt) xy = [(S.cast[at].x + mt.x) / 2, (S.cast[at].y + mt.y) / 2 - 8];
     else if (at && at !== 'wide') xy = S.cast[at] ? [S.cast[at].x, S.cast[at].y - 8] : slotXY(S.stage, at);
-    if (!xy) { S.cam.setAttribute('style', 'transform:none'); return; }
+    if (!xy) { S.view = [0, 0, 1]; S.cam.setAttribute('style', 'transform:none'); return; }
     // 見えている範囲の中心へ寄せる。絵の外が見えすぎないように留める
     var z = VB.w < W ? 1.35 : 1.55, cx = VB.x + VB.w / 2, cy = VB.y + VB.h / 2;
     function hold(t, v0, vl, pl) { return pl >= vl ? Math.min(v0, Math.max(v0 + vl - pl, t)) : v0 + (vl - pl) / 2; }
     var tx = hold(cx - xy[0] * z, VB.x, VB.w, W * z), ty = hold(cy - xy[1] * z, VB.y, VB.h, H * z);
+    S.view = [tx, ty, z];
     S.cam.setAttribute('style', 'transform:translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + z + ')');
+  }
+  /** 絵の座標（寄りの前）が、いまの画面のどこに来るか。舞台の枠の左上から % で */
+  function onBox(x, y) {
+    var v = S.view || [0, 0, 1], bw = S.box.clientWidth, bh = S.box.clientHeight, px = v[0] + x * v[2] - VB.x, py = v[1] + y * v[2] - VB.y;
+    if (!bw || !bh) return [px / VB.w * 100, py / VB.h * 100];
+    var k = Math.max(bw / VB.w, bh / VB.h);                             // 横長では slice（枠いっぱい）。縦長は枠と同じ比なので、どちらでも同じ
+    return [(px * k + (bw - VB.w * k) / 2) / bw * 100, (py * k + (bh - VB.h * k) / 2) / bh * 100];
+  }
+  /** その人の見えている所（胸のあたり x,y と、半分の幅・高さ。枠に対する %） */
+  function spot(id) {
+    var c = S.cast[id], s = (.78 + c.y / 100 * .62) * (c.k || 1), kd = (S.age && S.age[id]) || (charOf(id).look || {}).kind, h = kd === 'warawa' || kd === 'shojo' ? 5.6 : 7.4;
+    var a = onBox(c.x, c.y - h * s), b = onBox(c.x + 11 * s, c.y - h * s + 11 * s);
+    return { x: a[0], y: a[1], w: b[0] - a[0], h: b[1] - a[1] };
   }
   function speak(id) {
     if (!S.svg) return;
@@ -427,9 +510,9 @@
   function pose(id, p) {
     var c = S.cast[id]; if (!c || c.held) return;
     c.pose = p;
-    /* 撫でる：いちばん近い人の側へ手をのばす */
+    /* 撫でる・平伏する：いちばん近い人の側へ手をのばし、頭を下げる */
     var dir = 1, bd = 1e9;
-    if (p === 'stroke') S.order.forEach(function (k) { var o = S.cast[k]; if (k === id) return; var d = Math.abs(o.x - c.x) + Math.abs(o.y - c.y) * 0.5; if (d < bd) { bd = d; dir = o.x < c.x ? -1 : 1; } });
+    if (p === 'stroke' || p === 'bow') S.order.forEach(function (k) { var o = S.cast[k]; if (k === id) return; var d = Math.abs(o.x - c.x) + Math.abs(o.y - c.y) * 0.5; if (d < bd) { bd = d; dir = o.x < c.x - 8 ? -1 : 1; } });
     c.el.innerHTML = '<ellipse cx="0" cy=".4" rx="7.5" ry="1.6" fill="rgba(30,20,10,.22)"/>' + dollInner(id, p, dir);
   }
   /* 簾を下ろす（僧坊）：部屋の人々の手前・垣の源氏の奥に、上から下りてくる。場面が替わるまで下りたまま */
@@ -490,7 +573,7 @@
   }
   function stageName(id) {
     var st = G.stageSpec && G.stageSpec.stages && G.stageSpec.stages[id];
-    return st ? st.name : (charOf(id).name !== id ? charOf(id).name : id);
+    return SLOT_NAME[id] || (st ? st.name : G.chars && G.chars[id] ? G.chars[id].name : '');   // 知らない名は出さない（内部名を画面に漏らさない）
   }
   /** 渡る：道のりを「進む」で進み、events を順に出す。 */
   function wataru(cfg, cb, act) {
@@ -500,11 +583,19 @@
     var a = slotXY(stage, cfg.from) || (stage === 'kokyu' ? STAGE_SLOT.kokyu.kiritsubo : stage === 'watadono' ? STAGE_SLOT.watadono.oku : [130, 30]);
     var b = slotXY(stage, cfg.to) || (stage === 'kokyu' ? STAGE_SLOT.kokyu.seiryoden : stage === 'watadono' ? STAGE_SLOT.watadono.temae : [40, 80]);
     setScene({ stage: stage, light: (S.scene && S.scene.light) || 'day', season: S.scene && S.scene.season, cast: [] });
-    addDoll(who, a.slice(), 'stand');
+    addDoll(who, a.slice(), 'stand').classList.add('gj-on');
+    /* 図の上では、描いた廊のとおりに小さめの姿で歩く。渡殿では、まっすぐ奥へ */
+    var road = stage === 'kokyu' ? ROAD : [a, b];
+    if (stage === 'kokyu') { S.cast[who].k = .92; if (a[0] < b[0]) road = ROAD.slice().reverse(); }
+    move(0);
     S.wrap.classList.add('gj-s2-playing');
     function move(t) {
       var c = S.cast[who]; if (!c) return;
-      c.x = a[0] + (b[0] - a[0]) * t; c.y = a[1] + (b[1] - a[1]) * t; place(who);
+      var len = road.slice(1).map(function (q, k) { return Math.sqrt(Math.pow(q[0] - road[k][0], 2) + Math.pow(q[1] - road[k][1], 2)); });
+      var d = len.reduce(function (m, l) { return m + l; }, 0) * Math.max(0, Math.min(1, t)), k = 0;
+      while (k < len.length - 1 && d > len[k]) d -= len[k++];
+      var u = len[k] ? d / len[k] : 0;
+      c.x = road[k][0] + (road[k + 1][0] - road[k][0]) * u; c.y = road[k][1] + (road[k + 1][1] - road[k][1]) * u; place(who);
       var bar = S.ctl.querySelector('.gj-s2-way i'); if (bar) bar.style.width = Math.round(t * 100) + '%';
     }
     function ui(on) {
@@ -530,43 +621,71 @@
     }
     (cfg.intro ? say(cb, { x: cfg.intro }) : Promise.resolve()).then(function () { if (!act.dead) ui(true); });
   }
-  /** 垣間見：垣の隙間をタップして、targets を順に見つける。 */
+  /** 垣間見：垣の隙間をタップして、その向こうの人（targets）を見つける。押す順は自由。 */
   function kaimami(cfg, cb, act) {
     var targets = cfg.targets || [], found = 0, busy = false;
     S.wrap.classList.add('gj-s2-playing');
     if (cfg.stage && BACK[cfg.stage] && S.stage !== cfg.stage) setScene({ stage: cfg.stage, light: (S.scene && S.scene.light) || 'day', cast: targets.map(function (t) { return t.id; }) });
     targets.forEach(function (t, k) { if (!S.cast[t.id]) { addDoll(t.id, AUTO[k % AUTO.length], 'sit'); } });
     sortDolls();
-    function draw() {
-      // 垣は人数ぶんの帯。のぞいた帯は開いて、向こうが見える
-      var k = '', wd = 100 / targets.length;
-      targets.forEach(function (t, j) {
-        var left = (j + .5) * wd;
-        k += j < found
-          ? '<span class="gj-s2-seen" style="left:' + left + '%"><b>' + esc(t.label || charOf(t.id).name) + '</b></span>'
-          : '<div class="gj-s2-kaki" aria-hidden="true" style="left:' + (j * wd) + '%;width:' + (wd + .2) + '%"></div>' +
-            '<button type="button" class="gj-s2-gap" data-s2="gap" style="left:' + left + '%" aria-label="垣の隙間からのぞく">隙間</button>';
+    /* のぞいているのは源氏たち。遊びの間、垣の手前の二人は絵に出さない（3D と同じ） */
+    act.away = S.order.filter(function (id) { return /^kaki/.test(S.cast[id].at) && !targets.some(function (t) { return t.id === id; }); });
+    act.away.forEach(function (id) { S.cast[id].el.style.display = 'none'; });
+    var seen = {}, now = null;
+    function name(t) { return t.label || charOf(t.id).name; }
+    /* 垣（枠いっぱい）に、人のいる所だけ穴をあける。穴も名札も、その人の画面の上の位置から作る */
+    function fenceSVG(holes) {
+      var bw = S.box.clientWidth || VB.w * 6, bh = S.box.clientHeight || VB.h * 6;
+      var d = 'M0 0H' + bw + 'V' + bh + 'H0Z', rim = '';
+      holes.forEach(function (o) {
+        var x = o.x / 100 * bw, y = o.y / 100 * bh, rx = o.w / 100 * bw, ry = o.h / 100 * bh;
+        var e = 'M' + (x - rx).toFixed(1) + ' ' + y.toFixed(1) + 'a' + rx.toFixed(1) + ' ' + ry.toFixed(1) + ' 0 1 0 ' + (rx * 2).toFixed(1) + ' 0a' + rx.toFixed(1) + ' ' + ry.toFixed(1) + ' 0 1 0 ' + (-rx * 2).toFixed(1) + ' 0Z';
+        d += e; rim += e;
       });
-      S.over.innerHTML = k;
-      Array.prototype.forEach.call(S.over.querySelectorAll('[data-s2="gap"]'), function (b) { b.disabled = busy; b.onclick = peek; });
-      S.ctl.innerHTML = busy ? '' : '<p class="gj-s2-note">垣の隙間をタップしてのぞく（' + found + '／' + targets.length + '）</p>';
-      // まだ見つけていない人物は薄く
-      targets.forEach(function (t, j) { if (S.cast[t.id]) S.cast[t.id].el.classList.toggle('gj-veil', j >= found); });
+      return '<svg class="gj-s2-fencing" viewBox="0 0 ' + bw + ' ' + bh + '" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="gj-s2-shiba" width="24" height="90" patternUnits="userSpaceOnUse" patternTransform="rotate(3)">' +
+        '<rect width="24" height="90" fill="#4a381e"/><path d="M3 0V90M15 0V90" stroke="#6c5632" stroke-width="5"/><path d="M9 0V90M21 0V90" stroke="#5c4828" stroke-width="4"/><path d="M6 0V90M12 0V90M18.4 0V90" stroke="#33260f" stroke-width="1.4"/><path d="M0 44H24" stroke="#2e220f" stroke-width="5"/><path d="M0 42.4H24" stroke="#8a7044" stroke-width="1.2"/></pattern></defs>' +
+        '<path d="' + d + '" fill="url(#gj-s2-shiba)" fill-rule="evenodd"/><path d="' + rim + '" fill="none" stroke="#2a1d0a" stroke-width="7" opacity=".55"/><path d="' + rim + '" fill="none" stroke="#8a7044" stroke-width="1.6"/></svg>';
     }
-    function peek() {
-      if (act.dead || busy) return;
-      var t = targets[found]; if (!t) return;
-      busy = true; found++;
-      draw();
-      focus(t.id); speak(t.id);
+    function tag(t, o) {
+      var bw = S.box.clientWidth || VB.w * 6, half = (name(t).length * 6.8 + 12) / bw * 100;
+      return '<span class="gj-s2-seen" data-id="' + esc(t.id) + '" style="left:' + Math.max(half, Math.min(100 - half, o.x)).toFixed(2) + '%;top:' + Math.min(94, o.y + o.h).toFixed(2) + '%"><b>' + esc(name(t)) + '</b></span>';
+    }
+    // まだ見つけていない人物は薄く
+    function veil() { targets.forEach(function (t) { if (S.cast[t.id]) S.cast[t.id].el.classList.toggle('gj-veil', !seen[t.id]); }); }
+    /* 垣の全体：見つけた人は穴があいて姿と名が見え、まだの人の所は暗い隙間（押すとのぞく） */
+    function draw() {
+      veil();
+      var holes = [], k = '';
+      targets.forEach(function (t, j) {
+        var o = spot(t.id);
+        if (seen[t.id]) { holes.push(o); k += tag(t, o); }
+        else k += '<button type="button" class="gj-s2-gap" data-s2="gap" data-i="' + j + '" style="left:' + o.x.toFixed(2) + '%;top:' + o.y.toFixed(2) + '%;width:' + (o.w * 1.5).toFixed(2) + '%;height:' + (o.h * 1.7).toFixed(2) + '%" aria-label="垣の隙間からのぞく（' + (o.x < 34 ? '左' : o.x > 66 ? '右' : '中') + 'の' + (o.y < 55 ? '奥' : '手前') + '）">隙間</button>';
+      });
+      S.over.innerHTML = fenceSVG(holes) + k;
+      Array.prototype.forEach.call(S.over.querySelectorAll('[data-s2="gap"]'), function (b) { b.onclick = function () { peek(targets[+b.getAttribute('data-i')]); }; });
+      S.ctl.innerHTML = '<p class="gj-s2-note">垣の隙間をタップしてのぞく（' + found + '／' + targets.length + '）</p>';
+    }
+    /* のぞいている間：その人に寄り、その人のいる所だけ垣を開く */
+    function open(t) {
+      veil(); focus(t.id); speak(t.id);
+      var o = spot(t.id); o.w *= 1.45; o.h *= 1.35;
+      S.over.innerHTML = fenceSVG([o]) + tag(t, o);
+      S.ctl.innerHTML = '';
+    }
+    act.redraw = function () { if (now) open(now); else if (found < targets.length && S.over.firstChild) draw(); };
+    function peek(t) {
+      if (act.dead || busy || !t || seen[t.id]) return;
+      busy = true; found++; seen[t.id] = 1; now = t;
+      open(t);
       if (t.gen && cb && cb.gen) cb.gen(t.gen);
       say(cb, { x: t.x, src: 'gen' })
         .then(function () { return t.yaku ? say(cb, { x: t.yaku }) : null; })
         .then(function () {
           if (act.dead) return;
-          busy = false; focus('wide'); speak(null);
-          if (found < targets.length) draw();
-          if (found >= targets.length) return say(cb, cfg.outro ? { x: cfg.outro } : null).then(function () { finish(act, cb, { ok: true, kind: 'kaimami', found: found }); });
+          busy = false; now = null; focus('wide'); speak(null);
+          if (found < targets.length) return draw();
+          S.over.innerHTML = '';   // みな見つけたら、垣ごしの部屋ぜんたいを見せて結ぶ
+          return say(cb, cfg.outro ? { x: cfg.outro } : null).then(function () { finish(act, cb, { ok: true, kind: 'kaimami', found: found }); });
         });
     }
     (cfg.intro ? say(cb, { x: cfg.intro }) : Promise.resolve()).then(function () {
@@ -579,6 +698,7 @@
     if (act.dead) return;
     stopActivity();
     Object.keys(S.cast).forEach(function (id) { S.cast[id].el.classList.remove('gj-veil'); });
+    (act.away || []).forEach(function (id) { if (S.cast[id]) S.cast[id].el.style.display = ''; });
     if (cb && cb.done) cb.done(result);
   }
   function activity(kind, cfg, cb) {
