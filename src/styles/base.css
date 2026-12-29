@@ -26,18 +26,18 @@
   --gj-safe-r: env(safe-area-inset-right, 0px);
   --gj-top-h: 52px;          /* 上の帯の高さ */
   /* 文字の窓の高さ（固定。文の長さで伸び縮みしない）。原文の段は別の高さ。上のふちの札（ボタン）は押せる所 44px */
-  --gj-win-h: clamp(128px, 18vh, 172px);
-  --gj-win-gen: clamp(240px, 48vh, 420px);
+  --gj-win-h: max(128px, min(18vh, 172px));
+  --gj-win-gen: max(240px, min(48vh, 420px));
   --gj-tab-h: 44px;
   --gj-float-h: 0px;         /* 窓の上に浮かべた選択肢の高さ（ui.js が入れる） */
   --gj-reserve: calc(var(--gj-win-h) + var(--gj-tab-h) + 20px + var(--gj-float-h));   /* 絵巻の舞台の下に空けておく、文字の窓（と浮かべた選択肢）の場所 */
 }
 @media (max-width: 719px) {
-  :root { --gj-win-h: clamp(164px, 24vh, 214px); --gj-win-gen: 54vh; }
-  @supports (height: 1dvh) { :root { --gj-win-h: clamp(164px, 24dvh, 214px); --gj-win-gen: 54dvh; } }
+  :root { --gj-win-h: max(164px, min(24vh, 214px)); --gj-win-gen: 54vh; }
+  @supports (height: 1dvh) { :root { --gj-win-h: max(164px, min(24dvh, 214px)); --gj-win-gen: 54dvh; } }
 }
-html.gj-big { --gj-fs: 22px; --gj-win-h: clamp(176px, 27vh, 250px); --gj-win-gen: clamp(280px, 54vh, 520px); }
-@media (max-width: 719px) { html.gj-big { --gj-win-h: clamp(200px, 33vh, 280px); --gj-win-gen: 58vh; } }
+html.gj-big { --gj-fs: 22px; --gj-win-h: max(176px, min(27vh, 250px)); --gj-win-gen: max(280px, min(54vh, 520px)); }
+@media (max-width: 719px) { html.gj-big { --gj-win-h: max(200px, min(33vh, 280px)); --gj-win-gen: 58vh; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2430; color: var(--gj-sumi); }
 body { font-family: var(--gj-mincho); font-size: var(--gj-fs); line-height: 1.8; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -52,8 +52,8 @@ html.gj-noruby rt { display: none; }
 :focus-visible { outline: 3px solid var(--gj-kin); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(93, 58, 122, .35); }
 ::selection { background: rgba(165, 139, 192, .4); }
 
-#gj-stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #d9cfb8; }
-#gj-ui { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+#gj-stage { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; overflow: hidden; background: #d9cfb8; }
+#gj-ui { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; pointer-events: none; }
 #gj-ui > * { pointer-events: auto; }
 
 /* 料紙の地（金砂子を散らす） */
@@ -70,13 +70,17 @@ html.gj-noruby rt { display: none; }
 }
 
 /* ---------- 絵巻モード ---------- */
-.gj-s2 { position: absolute; inset: 0; overflow: hidden; }
-.gj-s2-sky { position: absolute; inset: 0; transition: background .6s; }
-.gj-s2-sky::after { content: ""; position: absolute; inset: 0; opacity: .5;
+.gj-s2 { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
+.gj-s2-sky { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transition: background .6s; }
+.gj-s2-sky::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: .5;
   background: radial-gradient(ellipse 60% 9% at 18% 12%, rgba(226, 201, 138, .8), transparent 70%), radial-gradient(ellipse 50% 8% at 82% 30%, rgba(226, 201, 138, .6), transparent 70%), radial-gradient(ellipse 70% 10% at 40% 92%, rgba(226, 201, 138, .5), transparent 70%); }
 .gj-s2-wrap { position: absolute; left: 0; right: 0; top: calc(var(--gj-safe-t) + var(--gj-top-h)); bottom: calc(var(--gj-safe-b) + var(--gj-reserve)); display: grid; place-items: center; padding: 6px max(12px, var(--gj-safe-r)) 8px max(12px, var(--gj-safe-l)); }
 .gj-s2-box { position: relative; width: min(100%, calc((100vh - var(--gj-top-h) - var(--gj-reserve) - var(--gj-safe-t) - var(--gj-safe-b) - 14px) * 1.6)); aspect-ratio: 16 / 10; overflow: hidden; border-radius: 3px; background: #c9c79a;
   box-shadow: 0 0 0 1px rgba(60, 40, 20, .45), 0 0 0 5px var(--gj-kami), 0 0 0 6px var(--gj-kin), 0 12px 30px rgba(30, 20, 30, .35); }
+/* aspect-ratio の無いブラウザー（Safari 14 以下）では高さが 0 になるので、高さで決める */
+@supports not (aspect-ratio: 1 / 1) {
+  .gj-s2-box { height: min(62.5vw, calc(100vh - var(--gj-top-h) - var(--gj-reserve) - var(--gj-safe-t) - var(--gj-safe-b) - 14px)); }
+}
 /* 縦長の画面（スマホ・タブレットの縦持ち）：舞台は文字の窓より上の領域いっぱいに、縁なしで */
 @media (orientation: portrait) and (max-width: 1024px) {
   .gj-s2-wrap { padding: 0; }
@@ -89,12 +93,12 @@ html.gj-noruby rt { display: none; }
   .gj-s2-box { width: 100%; height: 100%; aspect-ratio: auto; }
 }
 /* 料紙の繊維（絵の上にうすく重ねる） */
-.gj-s2-grain { position: absolute; inset: 0; pointer-events: none; opacity: .38; mix-blend-mode: multiply;
+.gj-s2-grain { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; opacity: .38; mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .45 0 0 0 0 .3 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"),
     radial-gradient(circle at 20% 30%, rgba(184, 146, 58, .35) 0 1px, transparent 1.5px), radial-gradient(circle at 70% 80%, rgba(184, 146, 58, .3) 0 1px, transparent 1.4px);
   background-size: 180px 180px, 140px 120px, 190px 160px; }
-.gj-s2-box::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 40px rgba(80, 50, 20, .22); }
-.gj-s2-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; font-family: var(--gj-mincho); }
+.gj-s2-box::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; box-shadow: inset 0 0 40px rgba(80, 50, 20, .22); }
+.gj-s2-svg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; display: block; font-family: var(--gj-mincho); }
 .gj-s2-cam { transition: transform .7s ease; transform-origin: 0 0; }
 .gj-s2-doll { transition: transform .6s ease, opacity .4s, filter .4s; }
 .gj-s2-doll.gj-off { opacity: .78; filter: saturate(.75) brightness(.97); }
@@ -107,7 +111,7 @@ html.gj-noruby rt { display: none; }
 .gj-s2-label { position: absolute; left: 10px; bottom: 8px; padding: 0 10px; font-size: 12px; line-height: 1.9; letter-spacing: .14em; color: #3a2a22; background: rgba(246, 239, 223, .9); border-left: 3px solid var(--gj-suou); box-shadow: 0 1px 4px rgba(40, 20, 10, .2); z-index: 1; }
 .gj-s2-playing .gj-s2-label { bottom: auto; top: 8px; }
 .gj-s2-label:empty { display: none; }
-.gj-s2-fx, .gj-s2-over { position: absolute; inset: 0; pointer-events: none; }
+.gj-s2-fx, .gj-s2-over { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
 .gj-s2-over > * { pointer-events: auto; }
 .gj-s2-fx i { position: absolute; width: 7px; height: 5px; border-radius: 60% 40%; background: #f6cfd9; animation: gj-fall 3s linear infinite; }
 .gj-fx-leaves i { background: #c9582e; }
@@ -119,7 +123,7 @@ html.gj-noruby rt { display: none; }
 @keyframes gj-wind { from { transform: translateX(-80px); opacity: 0; } 50% { opacity: 1; } to { transform: translateX(240px); opacity: 0; } }
 .gj-fx-shake { animation: gj-shake .5s; }
 @keyframes gj-shake { 20% { transform: translate(-5px, 2px); } 40% { transform: translate(5px, -2px); } 60% { transform: translate(-3px, 1px); } 80% { transform: translate(3px, 0); } }
-.gj-fx-flash::after, .gj-fx-dim::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.gj-fx-flash::after, .gj-fx-dim::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
 .gj-fx-flash::after { background: #fff; animation: gj-flash .7s forwards; }
 .gj-fx-dim::after { background: rgba(20, 14, 30, .5); animation: gj-dim 4s forwards; }
 @keyframes gj-flash { from { opacity: .9; } to { opacity: 0; } }

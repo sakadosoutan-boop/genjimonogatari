@@ -139,7 +139,7 @@
 .gj-wtab.gj-layer[aria-pressed="true"] i::after { content: ""; position: absolute; left: 2.5px; top: -.5px; width: 3.5px; height: 7px; border: solid #fff8e6; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .gj-hint-b i { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--gj-kin); color: #fff; font-style: normal; font-size: 11px; }
 .gj-text-hidden .gj-panel, .gj-text-hidden .gj-top, .gj-text-hidden .gj-notes, .gj-text-hidden .gj-caption { display: none; }
-.gj-reveal { position: absolute; inset: 0; z-index: 2; border: 0; background: transparent; display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(var(--gj-safe-b) + 18px); }
+.gj-reveal { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 2; border: 0; background: transparent; display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(var(--gj-safe-b) + 18px); }
 .gj-reveal span { padding: 10px 26px; border-radius: 24px; background: rgba(36, 22, 46, .78); border: 1px solid var(--gj-kin2); color: #fff8e6; font-size: 14px; letter-spacing: .12em; }
 .gj-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 .gj-nav > :last-child { margin-left: auto; }
@@ -422,18 +422,18 @@
 .gj-caption i { flex: none; width: 7px; height: 7px; transform: rotate(45deg); background: var(--gj-suou); }
 .gj-caption.on { opacity: 1; transform: translate(-50%, 0); }
 .gj-cutin.on ~ .gj-caption { opacity: 0; }
-.gj-card { position: absolute; inset: 0; z-index: 4; border: 0; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at 50% 50%, rgba(34, 22, 42, .45), rgba(20, 12, 26, .72)); animation: gj-fadein .5s ease both; }
+.gj-card { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 4; border: 0; display: grid; place-items: center; padding: 16px; background: radial-gradient(ellipse at 50% 50%, rgba(34, 22, 42, .45), rgba(20, 12, 26, .72)); animation: gj-fadein .5s ease both; }
 @keyframes gj-fadein { from { opacity: 0; } }
 .gj-card-in { position: relative; display: grid; gap: 8px; justify-items: center; width: min(92%, 520px); padding: 22px 28px 20px; border-top: 2px solid var(--gj-kin); border-bottom: 2px solid var(--gj-kin); background-color: var(--gj-kami); color: var(--gj-sumi); box-shadow: 0 0 0 1px rgba(184, 146, 58, .4), 0 20px 50px rgba(10, 4, 16, .5); animation: gj-rise .7s cubic-bezier(.2, .8, .2, 1) both; }
 .gj-card-in .gj-kumo { position: absolute; left: 0; right: 0; top: -14px; height: 24px; }
 .gj-card-no { padding: 0 12px; font-size: .82em; letter-spacing: .4em; text-indent: .4em; color: #fff8e6; background: var(--gj-suou); border-radius: 2px; line-height: 1.9; }
-.gj-card-in b { font-size: clamp(1.3em, 5.4vw, 1.7em); font-weight: 600; letter-spacing: .22em; text-indent: .22em; color: var(--gj-murasaki); text-align: center; line-height: 1.5; animation: gj-tighten .9s .1s ease both; }
+.gj-card-in b { font-size: max(1.3em, min(5.4vw, 1.7em)); font-weight: 600; letter-spacing: .22em; text-indent: .22em; color: var(--gj-murasaki); text-align: center; line-height: 1.5; animation: gj-tighten .9s .1s ease both; }
 @keyframes gj-tighten { from { letter-spacing: .5em; opacity: 0; } }
 .gj-card-in small { color: var(--gj-suou); letter-spacing: .12em; text-align: center; font-size: .9em; }
 .gj-card-go { margin-top: 10px; font-style: normal; font-size: 12px; letter-spacing: .14em; color: var(--gj-usuzumi); animation: gj-breathe 2s ease-in-out 1s infinite; }
 @keyframes gj-breathe { 50% { opacity: .4; } }
 @keyframes gj-rise { from { opacity: 0; transform: translateY(14px); } }
-.gj-fade { position: absolute; inset: 0; z-index: 5; background: #1a1220; opacity: 0; pointer-events: none !important; transition: opacity .4s; }
+.gj-fade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 5; background: #1a1220; opacity: 0; pointer-events: none !important; transition: opacity .4s; }
 .gj-fade.k-white { background: #fbf7ec; }
 .gj-fade.on { opacity: 1; }
 .gj-fade.on.k-cross { opacity: .6; }
@@ -445,13 +445,13 @@
 #gj-ui:not(.gj-at-screen):not(.gj-modal-open):has(.gj-cutin.on) .gj-toast { top: calc(var(--gj-safe-t) + var(--gj-top-h) + 140px); }
 
 /* ---------- 表紙・目次・結末 ---------- */
-.gj-screen { position: absolute; inset: 0; z-index: 3; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(var(--gj-safe-t) + 18px) max(16px, var(--gj-safe-r)) calc(var(--gj-safe-b) + 40px) max(16px, var(--gj-safe-l)); }
+.gj-screen { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 3; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(var(--gj-safe-t) + 18px) max(16px, var(--gj-safe-r)) calc(var(--gj-safe-b) + 40px) max(16px, var(--gj-safe-l)); }
 .gj-screen > div { max-width: 880px; margin: 0 auto; }
 .gj-screen h1:focus, .gj-screen h1:focus-visible { outline: none; box-shadow: none; }
 .gj-title-head { position: relative; text-align: center; padding: 26px 0 18px; background: radial-gradient(ellipse 60% 70% at 50% 45%, rgba(165, 139, 192, .26), transparent 70%); }
 .gj-title-head .gj-kumo, .gj-chapter-head .gj-kumo, .gj-end-head .gj-kumo { position: absolute; left: 6%; right: 6%; width: 88%; top: 4px; height: 30px; opacity: .9; }
 .gj-title-kicker { margin: 10px 0 0; font-size: .78em; letter-spacing: .34em; text-indent: .34em; color: var(--gj-suou); }
-.gj-title h1 { margin: 4px 0 6px; font-size: clamp(42px, 11vw, 76px); font-weight: 600; letter-spacing: .24em; text-indent: .24em; line-height: 1.55; color: var(--gj-murasaki); text-shadow: 0 1px 0 #fff, 0 0 26px rgba(184, 146, 58, .35); }
+.gj-title h1 { margin: 4px 0 6px; font-size: max(42px, min(11vw, 76px)); font-weight: 600; letter-spacing: .24em; text-indent: .24em; line-height: 1.55; color: var(--gj-murasaki); text-shadow: 0 1px 0 #fff, 0 0 26px rgba(184, 146, 58, .35); }
 .gj-title h1 rt { font-size: .18em; letter-spacing: .7em; color: var(--gj-kin); font-weight: 400; }
 .gj-title-lead { margin: 0 auto; max-width: 30em; font-size: .9em; color: #4a3f48; line-height: 1.9; }
 /* 襲の色の帯（紫の匂） */
@@ -465,7 +465,7 @@
 .gj-seg-d { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--gj-fuji); background: #fff; position: relative; }
 .gj-seg[aria-pressed="true"] { border-color: var(--gj-murasaki); background: var(--gj-usuyo); box-shadow: 0 0 0 1px var(--gj-murasaki); }
 .gj-seg[aria-pressed="true"] .gj-seg-d { border-color: var(--gj-murasaki); }
-.gj-seg[aria-pressed="true"] .gj-seg-d::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--gj-murasaki); }
+.gj-seg[aria-pressed="true"] .gj-seg-d::after { content: ""; position: absolute; top: 3px; right: 3px; bottom: 3px; left: 3px; border-radius: 50%; background: var(--gj-murasaki); }
 .gj-seg:hover:not(:disabled) { border-color: var(--gj-fuji); }
 .gj-seg:disabled { opacity: .4; }
 .gj-resume { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 18px; min-height: 64px; padding: 8px 18px 8px 0; border: 1px solid #3f2357; border-radius: 8px; color: #fff8e6; text-align: left;
@@ -495,18 +495,18 @@
 .gj-title-note { margin: 12px 0 0; font-size: .74em; color: var(--gj-usuzumi); line-height: 1.7; }
 /* ---------- 表紙：寝殿造の庭の絵を地に敷く（絵が無いときは料紙の地のまま）。文字と札は霞と半透明の料紙で読みやすく ---------- */
 .gj-s-title { background-color: #efe5d0; }
-.gj-cover { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.gj-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; opacity: 0; transition: opacity 1.4s ease; animation: gj-cover-drift 60s ease-in-out infinite alternate; transform-origin: 50% 40%; }
+.gj-cover { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.gj-cover img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; opacity: 0; transition: opacity 1.4s ease; animation: gj-cover-drift 60s ease-in-out infinite alternate; transform-origin: 50% 40%; }
 .gj-cover.on img { opacity: 1; }
 @keyframes gj-cover-drift { from { transform: scale(1.02); } to { transform: scale(1.09) translate(-1%, -1%); } }
 /* 上は夜空の縁取り、下へ向かって料紙の霞。四隅は少し沈める */
-.gj-cover::after { content: ""; position: absolute; inset: 0;
+.gj-cover::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0;
   background: linear-gradient(180deg, rgba(36, 22, 46, .34), rgba(36, 22, 46, 0) 18%, rgba(246, 239, 223, 0) 42%, rgba(246, 239, 223, .5) 72%, rgba(246, 239, 223, .78)),
     radial-gradient(ellipse 130% 95% at 50% 42%, transparent 58%, rgba(36, 22, 46, .3)); }
 /* 絵が無いとき：藤と金の淡い霞（料紙の地の上に） */
 .gj-cover.none { background: radial-gradient(ellipse 70% 46% at 50% 18%, rgba(165, 139, 192, .3), transparent 70%), radial-gradient(ellipse 60% 40% at 85% 92%, rgba(226, 201, 138, .32), transparent 70%), radial-gradient(ellipse 50% 36% at 8% 70%, rgba(142, 53, 72, .08), transparent 70%); }
 .gj-cover.none::after { display: none; }
-.gj-s-title .gj-title-head { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: clamp(230px, 40vh, 400px); padding: 30px 12px 22px; background: none; }
+.gj-s-title .gj-title-head { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: max(230px, min(40vh, 400px)); padding: 30px 12px 22px; background: none; }
 /* 題の後ろの霞：料紙の色をぼかして敷き、縁は絵へ溶かす */
 .gj-s-title .gj-title-head::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 4%; bottom: 0; background: rgba(251, 247, 236, .8);
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 52%, rgba(0, 0, 0, .55) 74%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 52%, #000 52%, rgba(0, 0, 0, .55) 74%, transparent 100%); }
@@ -542,7 +542,7 @@
     radial-gradient(ellipse 130% 95% at 50% 42%, transparent 58%, rgba(36, 22, 46, .3)); }
   .gj-screen.gj-s-title > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 448px); align-items: center; gap: 28px; width: 100%; max-width: 1240px; min-height: 100%; margin: auto; }
   .gj-s-title .gj-title-head { min-height: 0; padding: 40px 12px; }
-  .gj-s-title .gj-title h1 { font-size: clamp(56px, 6.6vw, 84px); }
+  .gj-s-title .gj-title h1 { font-size: max(56px, min(6.6vw, 84px)); }
   .gj-title-sheet { align-self: center; }
   .gj-title-sheet .gj-chapters { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .gj-title-sheet .gj-chap { min-height: 118px; }
@@ -551,7 +551,7 @@
 }
 @media (max-width: 719px) {
   .gj-cover img { object-position: 30% 50%; }   /* 縦長では月と桜を題の後ろに */
-  .gj-s-title .gj-title-head { min-height: clamp(206px, 28svh, 262px); }
+  .gj-s-title .gj-title-head { min-height: max(206px, min(28svh, 262px)); }
   .gj-title-sheet { padding: 2px 12px 14px; border-radius: 12px; }
 }
 /* 絵印のための余白は、札の幅に合わせて確保する */
@@ -598,7 +598,7 @@
 }
 .gj-chapter-head { position: relative; text-align: center; padding: 22px 0 12px; border-bottom: 1px solid var(--gj-line); }
 .gj-chapter-head .gj-chap-no { justify-content: center; }
-.gj-chapter-head h1 { margin: 0; font-size: clamp(36px, 9vw, 58px); letter-spacing: .32em; text-indent: .32em; color: var(--gj-murasaki); font-weight: 600; line-height: 1.4; }
+.gj-chapter-head h1 { margin: 0; font-size: max(36px, min(9vw, 58px)); letter-spacing: .32em; text-indent: .32em; color: var(--gj-murasaki); font-weight: 600; line-height: 1.4; }
 .gj-chapter-sub { margin: 0; letter-spacing: .16em; color: var(--gj-suou); }
 .gj-pov { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; font-weight: 700; letter-spacing: .06em; }
 .gj-intro { margin: 0 0 16px; line-height: 1.95; }
@@ -625,7 +625,7 @@
 .gj-end-head { position: relative; text-align: center; padding: 24px 0 6px; }
 .gj-end-kind { margin: 8px 0 0; text-align: center; letter-spacing: .5em; text-indent: .5em; font-size: .8em; color: var(--gj-suou); }
 .gj-end-kind.ibun { color: #44587a; }
-.gj-end h1 { word-break: keep-all; overflow-wrap: anywhere; margin: 2px 0 2px; text-align: center; font-size: clamp(28px, 7vw, 44px); letter-spacing: .2em; text-indent: .2em; color: var(--gj-murasaki); font-weight: 600; line-height: 1.5; }
+.gj-end h1 { word-break: keep-all; overflow-wrap: anywhere; margin: 2px 0 2px; text-align: center; font-size: max(28px, min(7vw, 44px)); letter-spacing: .2em; text-indent: .2em; color: var(--gj-murasaki); font-weight: 600; line-height: 1.5; }
 .gj-end-ch { margin: 0 0 14px; text-align: center; font-size: .8em; letter-spacing: .2em; color: var(--gj-usuzumi); }
 .gj-end-x { padding: 16px 20px; background: rgba(255, 255, 255, .55); border-top: 2px solid var(--gj-kin); border-bottom: 2px solid var(--gj-kin); line-height: 2; letter-spacing: .04em; }
 .gj-end-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 16px; }
@@ -668,7 +668,7 @@
 .gj-end-out .gj-title-note { margin: 0; flex: 1 1 12em; }
 
 /* ---------- モーダル ---------- */
-.gj-modal { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: max(10px, var(--gj-safe-t)) max(10px, var(--gj-safe-r)) max(10px, var(--gj-safe-b)) max(10px, var(--gj-safe-l)); background: rgba(30, 18, 40, .58); animation: gj-fadein .2s ease both; }
+.gj-modal { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 6; display: grid; place-items: center; padding: max(10px, var(--gj-safe-t)) max(10px, var(--gj-safe-r)) max(10px, var(--gj-safe-b)) max(10px, var(--gj-safe-l)); background: rgba(30, 18, 40, .58); animation: gj-fadein .2s ease both; }
 .gj-modal-box { width: min(540px, 100%); max-height: min(92vh, 100%); display: flex; flex-direction: column; border: 1px solid var(--gj-kin); border-radius: 10px; box-shadow: 0 0 0 4px rgba(246, 239, 223, .35), 0 18px 54px rgba(20, 10, 30, .55); animation: gj-pop .25s cubic-bezier(.2, .8, .3, 1.1) both; overflow: hidden; }
 @keyframes gj-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 .gj-modal-box.wide { width: min(900px, 100%); }
@@ -788,19 +788,20 @@ html.gj-big .gj-tool { font-size: 15px; }
 }
 
 /* 本文と原文帳。料紙に細い金の二重縁、右下に青海波を薄く重ねる。 */
-.gj-panel:is(.gj-p-say, .gj-p-gen) {
+.gj-panel.gj-p-say, .gj-panel.gj-p-gen {
   border-color: #b39657;
   border-radius: 5px;
   background-color: rgba(255, 250, 235, .94);
   box-shadow: inset 0 0 0 3px rgba(255, 250, 232, .92), inset 0 0 0 4px rgba(175, 133, 54, .36), 0 6px 20px rgba(27, 14, 37, .35);
 }
-.gj-panel:is(.gj-p-say, .gj-p-gen)::before {
+.gj-panel.gj-p-say::before, .gj-panel.gj-p-gen::before {
   content: "";
   position: absolute;
-  inset: 5px;
+  top: 5px; right: 5px; bottom: 5px; left: 5px;
   pointer-events: none;
   --wave: radial-gradient(circle at 50% 100%, transparent 3px, #b18b4a 4px, transparent 5px, transparent 7px, #b18b4a 8px, transparent 9px, transparent 11px, #b18b4a 12px, transparent 13px);
   background: var(--wave) 0 0 / 28px 14px, var(--wave) 14px 7px / 28px 14px;
+  -webkit-mask-image: radial-gradient(ellipse 310px 115px at right bottom, #000, transparent);
   mask-image: radial-gradient(ellipse 310px 115px at right bottom, #000, transparent);
   opacity: .16;
 }
@@ -815,14 +816,14 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj-p-say .gj-say.gen:not(.b-waka) .gj-text { border-left-color: #953950; }
 .gj-p-gen .gj-gen.compact .gj-gen-text { background-color: #fffcf3; border-color: #cfbc99; }
 .gj-p-gen .gj-gen-yaku p { background: #f4edf4; border-left-color: #835c92; color: #382b42; }
-:is(.gj-p-say, .gj-p-gen) .gj-wtab::before { border-radius: 4px 4px 0 0; }
-:is(.gj-p-say, .gj-p-gen) .gj-wtab:not(:hover):not([aria-pressed="true"]):not(.on)::before { background-color: rgba(255, 250, 236, .94); }
-:is(.gj-p-say, .gj-p-gen) .gj-next.gold {
+.gj-p-say .gj-wtab::before, .gj-p-gen .gj-wtab::before { border-radius: 4px 4px 0 0; }
+.gj-p-say .gj-wtab:not(:hover):not([aria-pressed="true"]):not(.on)::before, .gj-p-gen .gj-wtab:not(:hover):not([aria-pressed="true"]):not(.on)::before { background-color: rgba(255, 250, 236, .94); }
+.gj-p-say .gj-next.gold, .gj-p-gen .gj-next.gold {
   border-radius: 4px;
   background: linear-gradient(120deg, #633f79, #402a56);
   box-shadow: inset 0 0 0 2px #503163, inset 0 0 0 3px #c5a66d, 0 2px 5px #35203c38;
 }
-:is(.gj-p-say, .gj-p-gen) .gj-next-a { color: #ffe4a4; }
+.gj-p-say .gj-next-a, .gj-p-gen .gj-next-a { color: #ffe4a4; }
 .gj-p-say .gj-waka { max-width: 100%; }
 .gj-p-say .gj-waka-l { white-space: normal; }
 @media (max-width: 719px) {
@@ -863,7 +864,7 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj-card-in .gj-kumo { top: -16px; height: 28px; }
 .gj-card-ch { font-size: .74em; letter-spacing: .5em; text-indent: .5em; color: var(--gj-usuzumi); }
 .gj-card-no { font-size: .8em; padding: 1px 14px; }
-.gj-card-in b { font-size: clamp(1.5em, 5.6vw, 2.05em); color: var(--gj-murasaki); text-shadow: 0 1px 0 #fff; }
+.gj-card-in b { font-size: max(1.5em, min(5.6vw, 2.05em)); color: var(--gj-murasaki); text-shadow: 0 1px 0 #fff; }
 .gj-card-in small { font-size: .98em; color: var(--gj-suou); letter-spacing: .16em; }
 .gj-card-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
 .gj-card-meta em { font-style: normal; font-size: .72em; letter-spacing: .1em; padding: 1px 10px; border: 1px solid rgba(184, 146, 58, .6); border-radius: 12px; color: #6a5420; background: rgba(255, 255, 255, .5); }
@@ -885,7 +886,7 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj-sndchip[aria-checked="true"] em { background: var(--gj-murasaki); color: #fff8e6; }
 
 /* ---------- 表紙：舞う花びらと、ゆっくり流れる霞（動きを減らす設定では止める） ---------- */
-.gj-petals { position: absolute; inset: 0; overflow: hidden; }
+.gj-petals { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
 .gj-petals i { position: absolute; top: -6%; width: calc(14px * var(--s)); height: calc(10px * var(--s)); border-radius: 80% 0 80% 0; opacity: 0;
   background: radial-gradient(ellipse at 30% 30%, #fff4f6, #f4c6d2 60%, #e8a6b8); box-shadow: 0 0 2px rgba(255, 255, 255, .6);
   animation: gj-petal var(--d) linear var(--dl) infinite; }
@@ -897,7 +898,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   92% { opacity: .85; }
   100% { transform: translate3d(calc(var(--sw) * -1 + 40px), 108vh, 0) rotate(420deg); opacity: 0; }
 }
-.gj-kasumi { position: absolute; inset: 0; overflow: hidden; }
+.gj-kasumi { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; }
 .gj-kasumi i { position: absolute; left: -30%; width: 160%; height: 18%; border-radius: 50%;
   background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255, 250, 240, .55), rgba(255, 250, 240, 0) 70%); filter: blur(6px); animation: gj-kasumi 38s ease-in-out infinite alternate; }
 .gj-kasumi i:nth-child(1) { top: 26%; }
@@ -915,7 +916,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   .gj-screen.gj-s-title > div { grid-template-columns: minmax(380px, 440px) minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; align-items: start; column-gap: 0; row-gap: 10px; max-width: none; margin: 0; }
   .gj-s-title .gj-title-head { grid-column: 1; grid-row: 1; padding: 22px 8px 10px; }
   .gj-s-title .gj-title-head::before { left: -4%; right: -4%; top: 0; border-radius: 14px; }
-  .gj-s-title .gj-title h1 { font-size: clamp(50px, 4.6vw, 70px); margin: 0 0 2px; }
+  .gj-s-title .gj-title h1 { font-size: max(50px, min(4.6vw, 70px)); margin: 0 0 2px; }
   .gj-s-title .gj-title-lead { font-size: .84em; max-width: 25em; }
   .gj-s-title .gj-kasane { margin-top: 10px; }
   .gj-title-sheet { grid-column: 1; grid-row: 2; align-self: start; }
@@ -932,8 +933,8 @@ html.gj-big .gj-tool { font-size: 15px; }
 /* 背の低い横長（1366×768・1024×768 など）：題は右上の空へ、札の台は左いっぱいに */
 @media (min-width: 900px) and (orientation: landscape) and (max-height: 860px) {
   .gj-screen.gj-s-title > div { grid-template-rows: auto; align-content: start; }
-  .gj-s-title .gj-title-head { grid-column: 2; grid-row: 1; justify-self: start; margin-left: clamp(16px, 3vw, 48px); padding: 10px 26px 14px; }
-  .gj-s-title .gj-title h1 { font-size: clamp(44px, 4.4vw, 60px); }
+  .gj-s-title .gj-title-head { grid-column: 2; grid-row: 1; justify-self: start; margin-left: max(16px, min(3vw, 48px)); padding: 10px 26px 14px; }
+  .gj-s-title .gj-title h1 { font-size: max(44px, min(4.4vw, 60px)); }
   .gj-title-sheet { grid-row: 1; }
 }
 
@@ -1004,7 +1005,7 @@ html.gj-big .gj-tool { font-size: 15px; }
 }
 
 /* ---------- 段の終わりのまとめ：舞台の上に置く料紙の札 ---------- */
-.gj-actend { position: absolute; inset: calc(var(--gj-safe-t) + var(--gj-top-h)) 0 0; z-index: 4; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; padding: 26px 12px calc(var(--gj-safe-b) + 16px); background: rgba(22, 13, 30, .56); animation: gj-fadein .5s ease both; }
+.gj-actend { position: absolute; top: calc(var(--gj-safe-t) + var(--gj-top-h)); right: 0; bottom: 0; left: 0; z-index: 4; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; padding: 26px 12px calc(var(--gj-safe-b) + 16px); background: rgba(22, 13, 30, .56); animation: gj-fadein .5s ease both; }
 .gj-actend-in { position: relative; margin: auto; width: min(600px, 100%); padding: 24px 28px 20px; border-radius: 4px; color: var(--gj-sumi);
   background: linear-gradient(180deg, #fbf6ea, #f3e9d3); box-shadow: 0 0 0 1px rgba(184, 146, 58, .9), 0 0 0 5px #fbf6ea, 0 0 0 6px rgba(184, 146, 58, .55), 0 24px 60px rgba(10, 4, 16, .55); animation: gj-card-in .55s cubic-bezier(.2, .75, .25, 1) both; }
 .gj-actend-in .gj-kumo { position: absolute; left: 0; right: 0; top: -14px; }

@@ -275,6 +275,14 @@ test('スタイル：画面の要になる部品の指定がある（空や読�
   const css = [...fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map((m) => fs.readFileSync(path.join(root, m[1]), 'utf8')).join('\n');
   for (const c of ['gj-panel', 'gj-opt', 'gj-screen', 'gj-modal', 'gj-card', 'gj-nb-item', 'gj-ms-item', 'gj-book-tab', 'gj3-act', 'gj3-canvas']) assert.match(css, new RegExp('\\.' + c + '[^{};]*\\{[^}]*:'), '.' + c + ' の指定がある');
 });
+test('スタイル：古い Safari（iPadOS 12〜14）で画面が大きさ 0 になる書き方を使わない', () => {
+  for (const f of fs.readdirSync(path.join(root, 'src/styles'))) {
+    const css = fs.readFileSync(path.join(root, 'src/styles', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(css, /[;{]\s*inset\s*:/, f + '：inset は top / right / bottom / left に分けて書く');
+    assert.doesNotMatch(css, /\bclamp\(/, f + '：clamp(a, b, c) は max(a, min(b, c)) と書く（窓の高さが決まらなくなる）');
+    assert.doesNotMatch(css, /:is\(|:where\(/, f + '：:is() は並べて書く（知らないブラウザーでは規則ごと捨てられる）');
+  }
+});
 
 /* ---------- 公開するひとそろいに付ける版の印 ---------- */
 test('公開用の版の印：index.html の全ファイルと人物データに付き、変えたファイルの印だけが変わる', async () => {
