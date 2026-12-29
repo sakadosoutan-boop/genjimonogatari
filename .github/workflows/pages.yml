@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 速い検査（npm test）に合格したら公開する。時間の掛かるブラウザーでの確認（ci.yml）は待たない
+  # 速い検査（npm test）と、実ブラウザーでの短い通し（表紙 → 問い → 遊び → 結末）の両方に合格したら公開する。
+  # 時間の掛かるブラウザーでの確認（ci.yml）は待たない
   test:
     runs-on: ubuntu-latest
     steps:
@@ -27,8 +28,23 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright と Chromium
+        run: |
+          npm install --no-save --omit=dev playwright@1.63.0
+          npx playwright install --with-deps --only-shell chromium
+      - name: 公開するひとそろいを、実ブラウザーで通しで確かめる
+        run: npm run test:publish
+
   deploy:
-    needs: test
+    needs: [test, browser]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

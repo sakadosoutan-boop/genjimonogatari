@@ -226,4 +226,5 @@ activity(kind, cfg, cb)         // 3D の遊びを始める。→ { stop() }
   虹彩・まつ毛の画像は `tex.iris` / `tex.lash`。目印 `anchors` に眼球の中心・半径・まぶたを開いた角度（`eyes[].open`）・まつ毛を植える上まぶたのふち（`eyes[].lash`）・口の高さ（`mouth`）。
   人物 id → 頭の割り当てと、人ごとの少しの違い（顔の幅・目の大きさ・あごの長さ）は `stage3d-hd.js` の `heianRole` / `HSHAPE`。データに 4 体がないときは、もとの虞美人の頭（`female`）で白粉の顔になる。
 - 公開するときは `tools/stamp.mjs` が、`index.html` の src・href と人物データの URL に、ファイルの中身から作った `?v=` を付ける（pages.yml）。手元と dist では付かない。
+- 公開の条件（pages.yml）：`npm test` と、公開するひとそろいを実ブラウザーで通す `node tests/publish-smoke.cjs`（表紙 → 問い → 遊び → 結末。3D のまま・舞台に絵が出る・文字の窓が見える・音楽が鳴る・例外 0。30 秒〜1 分半）。
 - 確認：起動・切り替え・喪失・描画の休みは `node tests/tech-smoke.cjs`（30 秒ほど）。見た目は `node tests/stage-smoke.cjs`（実ブラウザーで全舞台・全人物 × 全姿勢・寄り・遊び・dist）。目視は `tools/stage-preview.html`（`?q=lite` で簡素な人形）。

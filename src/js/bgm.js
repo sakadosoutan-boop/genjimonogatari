@@ -17,7 +17,7 @@
   var MOOD = { on: 1, low: 0.45, off: 0 };   // 読んでいる間の場面ごとの加減（臨終などでは静かに消す）
   var SILENT = 'data:audio/wav;base64,UklGRjQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YRAAAAAAAAAAAAAAAAAAAAAAAAAA';
   var on = false, where = 'title', mood = 'on', el = null, gain = null, url = null;
-  var loading = false, fails = 0, retryAt = 0, fadeT = null, stopT = null, say = null, said = '';
+  var loading = false, fails = 0, retryAt = 0, fadeT = null, stopT = null, say = null, said = '', live = false;   // live：いまのデータで実際に鳴り始めた
 
   function ctx() { return G.UI && G.UI.audio ? G.UI.audio() : null; }
   /** 音の出口を起こす。電話などのあと、iPhone・iPad では 'interrupted' になっている。 */
@@ -41,7 +41,7 @@
   }
   /** 読めなかった。少し間をおけば（続けて失敗するほど長く）、次の操作・場面でまた取りに行く。 */
   function failed() {
-    loading = false; url = null;
+    loading = false; url = null; live = false;
     retryAt = Date.now() + Math.min(60000, 3000 * Math.pow(2, fails++));
     tell('fail');
   }
@@ -79,13 +79,14 @@
 
   /* ---------- 鳴らす・音量を変える・止める ---------- */
   function target() { return on ? (VOL[where] || 0) * (where === 'read' ? MOOD[mood] : 1) : 0; }
-  function playing() { return !!(url && el && !el.paused); }
+  function playing() { return !!(url && live && !el.paused); }
   function start() {
     rouse(ctx());
-    if (!el.paused) return tell('on');
+    if (live && !el.paused) return tell('on');
+    function went() { live = true; if (playing()) tell('on'); }
     var p; try { p = el.play(); } catch (e) { return; }
-    if (p && p.then) p.then(function () { if (playing()) tell('on'); }, function (e) { if (e && e.name === 'NotAllowedError') tell('tap'); });
-    else tell('on');
+    if (p && p.then) p.then(went, function (e) { if (e && e.name === 'NotAllowedError') tell('tap'); });
+    else went();
   }
   /** 消えていく・戻るまでの秒数。場面で消すときは、余韻を残してゆっくり。 */
   function fadeSec(v, now) { return on && where === 'read' && (mood !== 'on') ? 3.6 : v > now ? 1.6 : 1.1; }
