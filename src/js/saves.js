@@ -160,7 +160,7 @@
     if (!isMap(r)) return null;
     r.picks = Array.isArray(r.picks) ? r.picks.filter(isMap) : [];
     r.fq = Array.isArray(r.fq) ? r.fq.filter(function (q) { return typeof q === 'string'; }) : [];
-    ['astat', 'memo', 'note', 'm'].forEach(function (k) { if (!isMap(r[k])) r[k] = {}; });
+    ['astat', 'memo', 'note', 'm', 'day'].forEach(function (k) { if (!isMap(r[k])) r[k] = {}; });
     ['q', 'ok'].forEach(function (k) { if (typeof r[k] !== 'number' || !isFinite(r[k])) r[k] = 0; });
     return r;
   }

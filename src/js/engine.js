@@ -63,7 +63,7 @@
     return c && c.missed && c.fp && c.save !== undefined ? c : (meta.ch[id] = V.fixCh(c));
   }
   /** 読み進めた所の目印（履歴などは含めない）。これが前に書いたときと同じなら、このタブでは進めていない。 */
-  function place(s) { return JSON.stringify([s.node, s.phase, s.q, s.ok, s.picks.length, s.hinted, s.meters, s.flags, s.memo, s.note]); }
+  function place(s) { return JSON.stringify([s.node, s.phase, s.q, s.ok, s.picks.length, s.hinted, s.meters, s.flags, s.memo, s.note, s.day, s.only]); }
   function persist() {
     if (!st) return;
     var now = place(st);
@@ -123,17 +123,18 @@
   function freshState(chId, key) {
     var ch = G.chapters[chId], ix = index(chId), m = {};
     (ch.meters || []).forEach(function (x) { m[x.id] = typeof x.init === 'number' ? x.init : (x.min || 0); });
-    return { ch: chId, node: key || ix.keys[0], act: null, meters: m, flags: {}, q: 0, ok: 0, picks: [], log: [], phase: null, met: {}, hinted: {}, astat: {}, entry: {}, memo: {}, note: {}, seed: Math.floor(Math.random() * 1e9) };
+    return { ch: chId, node: key || ix.keys[0], act: null, meters: m, flags: {}, q: 0, ok: 0, picks: [], log: [], phase: null, met: {}, hinted: {}, astat: {}, entry: {}, memo: {}, note: {}, day: {}, only: null, seed: Math.floor(Math.random() * 1e9) };
   }
   function hydrate(chId, saved) {
     var s = freshState(chId), ix = index(chId);
     if (!saved || typeof saved !== 'object' || !ix.map[saved.node]) return null;
     s.node = saved.node;
     ['q', 'ok', 'seed'].forEach(function (k) { if (typeof saved[k] === 'number' && isFinite(saved[k])) s[k] = saved[k]; });
-    ['flags', 'met', 'hinted', 'astat', 'entry', 'memo', 'note'].forEach(function (k) { if (saved[k] && typeof saved[k] === 'object' && !Array.isArray(saved[k])) s[k] = saved[k]; });
+    ['flags', 'met', 'hinted', 'astat', 'entry', 'memo', 'note', 'day'].forEach(function (k) { if (saved[k] && typeof saved[k] === 'object' && !Array.isArray(saved[k])) s[k] = saved[k]; });
     if (saved.meters && typeof saved.meters === 'object') Object.keys(s.meters).forEach(function (k) { if (typeof saved.meters[k] === 'number') s.meters[k] = saved.meters[k]; });
     if (Array.isArray(saved.picks)) s.picks = saved.picks.filter(function (p) { return p && typeof p === 'object'; });
     if (Array.isArray(saved.log)) s.log = saved.log.filter(Array.isArray);
+    if (typeof saved.only === 'string' && ix.first[saved.only]) s.only = saved.only;
     var p = saved.phase, n = ix.map[s.node].n;
     if (p && typeof p === 'object' && p.node === s.node && (n.t === 'ask') && /^(retry|feedback|react)$/.test(p.kind)) {
       // 版が上がって選択肢が変わっていたら、問いから出し直す
@@ -159,14 +160,14 @@
     delete s.astat[actId];
     s.picks = s.picks.filter(function (p) { var e = pickItem(index(s.ch), p); return !e || e.act.id !== actId; });
   }
-  /** しおりの記録を引き継いで、別の段のはじめに立つ。読んだことのある段なら、メーターとフラグはその段に入ったときの値に戻す。 */
+  /** しおりの記録を引き継いで、別の段のはじめに立つ。メーターとフラグは、読んだことのある段ならその段に入ったときの値に、初めての段なら段ごとの標準の値（acts[].meters）にする。 */
   function carryTo(chId, actId) {
-    var s = hydrate(chId, chMeta(chId).save), key = index(chId).first[actId];
-    if (!s) return freshState(chId, key);
+    var s = hydrate(chId, chMeta(chId).save) || freshState(chId), key = index(chId).first[actId], act = index(chId).map[key].act;
     clearAct(s, actId);
     var en = s.entry[actId];
     if (en && en.m && en.f) { s.meters = copyOf(en.m); s.flags = copyOf(en.f); }
-    s.node = key; s.phase = null;
+    else if (act.meters) Object.keys(s.meters).forEach(function (k) { if (typeof act.meters[k] === 'number') s.meters[k] = act.meters[k]; });   // 初めてこの段から入る：通して読んだ人に近い値
+    s.node = key; s.phase = null; s.only = null;
     return s;
   }
   function meterList() {
@@ -386,7 +387,7 @@
     var ch = chapterNow(), cm = chMeta(st.ch), act = st.act, cleared = [];
     var e, n, t;
     var ended = resuming && atActEnd(index(st.ch), st);
-    if (ended) { st.act = ended; UI.top({ ch: ch.title, act: entry(index(st.ch).first[ended]).act.title }); return showActEnd(entry(key), key); }   // まとめの途中で読み込み直した：まとめに戻る
+    if (ended) { st.act = ended; UI.top({ ch: ch.title, act: entry(index(st.ch).first[ended]).act.title }); return showActEnd(entry(key), key, true); }   // まとめの途中で読み込み直した：まとめに戻る
     // 制御ノードをたどり、表示先が確かめられてから段の読了を記録する。
     for (var count = 0; count < 400; count++) {
       e = key && entry(key);
@@ -438,34 +439,51 @@
       .map(function (b) { return { id: b, title: G.bunpo[b].title }; });
   }
   /** 答えの記録に、段の題と出典を添えて出す（結末・段の終わり・コピーで同じ形）。 */
-  function picksOf() {
-    var ix = index(st.ch);
-    return st.picks.map(function (p) {
+  function picksOf(s) {
+    var ix = index(s.ch);
+    return s.picks.map(function (p) {
       var item = pickItem(ix, p);
       return item && Object.assign({}, p, { act: item.act.title, actId: item.act.id, source: item.n.source });
     }).filter(Boolean);
   }
-  function actInfo(act) {
-    var ch = chapterNow(), x = st.astat[act.id];
-    return { ch: ch, act: { id: act.id, title: act.title }, q: x ? x[0] : 0, ok: x ? x[1] : 0, allQ: st.q, allOk: st.ok,
-      words: actWords(st.ch, act), picks: picksOf().filter(function (p) { return p.actId === act.id; }), memo: st.memo[act.id] || '' };
+  /** 状態（読んでいる途中のしおり）を、読み終えた回の記録（cm.done）と同じ形にする。 */
+  function recOf(s, eid) {
+    // 結末の数値の言葉は、数値の動く最後の段まで読んだ回にだけ出す（桐壺の終だけを開いた人に、初めの値の言葉を見せない）
+    var ix = index(s.ch), moved = ix.ch.acts.slice(0, ix.map[s.node].ai + 1).filter(function (a) { return a.meters !== false; }).pop(), shown = moved && s.entry[moved.id];
+    return { e: eid || null, act: atActEnd(ix, s) || ix.map[s.node].act.id, q: s.q, ok: s.ok, picks: picksOf(s), astat: copyOf(s.astat), memo: copyOf(s.memo), note: copyOf(s.note), day: copyOf(s.day),
+      fq: eid ? (ix.ch.furikaeri || []).slice() : [], m: shown && eid ? copyOf(s.meters) : {} };
   }
-  function showActEnd(e, key) {
+  /** 記録 rec のうち、一段ぶん。段の終わりのまとめと、段ごとのコピーが使う。 */
+  function actInfo(chId, rec, act) {
+    var x = rec.astat[act.id];
+    return { ch: G.chapters[chId], act: { id: act.id, title: act.title }, q: x ? x[0] : 0, ok: x ? x[1] : 0, allQ: rec.q, allOk: rec.ok, at: rec.day[act.id] || null,
+      words: actWords(chId, act), picks: rec.picks.filter(function (p) { return p.actId === act.id; }), memo: rec.memo[act.id] || '' };
+  }
+  function hasAct(rec, id) { return !!rec.memo[id] || rec.picks.some(function (p) { return p.actId === id; }); }
+  /** その帖に残っている記録を新しい順に：読んでいる途中の回（'now'）、読み終えた回。 */
+  function recordsOf(chId) {
+    var cm = chMeta(chId), s = hasSave(chId) && hydrate(chId, cm.save), now = s && recOf(s);
+    return (now && (now.picks.length || Object.keys(now.memo).length) ? [{ key: 'now', rec: now }] : []).concat(recordKeys(cm).map(function (k) { return { key: k, rec: cm.done[k] }; }));
+  }
+  function showActEnd(e, key, resumed) {
     var was = index(st.ch).ch.acts.filter(function (a) { return a.id === st.act; })[0], sc = e.act.nodes[0] || {};
     stg('arrows', null); stg('speak', null);
     UI.panel(false); UI.caption(null);
     dropCutin();
     st.node = key; st.phase = { node: key, kind: 'actend', act: st.act }; cur = e.n;
+    if (!resumed) st.day[was.id] = Date.now();
     mode = 'actend'; actNext = key;
     persist();
-    var m = actInfo(was);
+    var m = actInfo(st.ch, recOf(st), was);
+    m.only = st.only === was.id;   // この段だけを読む段リンクで来た
     m.next = { title: e.act.title, sub: sc.card && sc.card.sub, scope: e.act.scope, minutes: e.act.minutes };
     UI.actEnd(m);
   }
   /** 段の開始の札に、帖の名・段の位置・目安の時間・教科書の範囲を添える。 */
+  /** 段の途中から読み始めた人（段リンク・目次・次の時間の再開）には、段の札に「これまで」を添える。 */
   function cardInfo(c, key) {
     var ch = chapterNow(), e = entry(key), acts = (ch && ch.acts) || [], i = e ? acts.indexOf(e.act) : -1;
-    return { title: c.title, sub: c.sub, ch: ch && ch.title, scope: e && e.act.scope, minutes: e && e.act.minutes, at: i + 1, total: acts.length };
+    return { title: c.title, sub: c.sub, ch: ch && ch.title, scope: e && e.act.scope, minutes: e && e.act.minutes, at: i + 1, total: acts.length, before: i > 0 && key === cameIn ? e.act.before : null };
   }
   function doScene(n, key, noCard) {
     mode = 'scene';
@@ -597,7 +615,7 @@
     to = eff.go || nextOf(key);
     var first = retried ? n.o[p.first] : o;
     st.picks.push({ key: key, f: V.marks(index(st.ch))[key], k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: rights.map(optLabel).join('／'),
-      retry: retried ? optLabel(o) : null });
+      retry: retried ? optLabel(o) : null, re: retried && o.ok ? 1 : 0 });
     logLine(chapterNow().pov, optLabel(o), 0, 'a', o.ok ? (retried ? 2 : 1) : 0);
     st.phase = { node: key, kind: 'feedback', choice: i, ok: !!o.ok, retried: retried, after: to, r: eff.r || null, rw: eff.rw || null };
     persist();
@@ -748,7 +766,8 @@
       cm.q = (cm.q || 0) + st.q; cm.ok = (cm.ok || 0) + st.ok;
     }
     var act = entry(st.node).act, order = G.chapterOrder || [], nextCh = e.kind !== 'ibun' && G.chapters[order[order.indexOf(st.ch) + 1]];
-    var rec = { e: eid, act: act.id, q: st.q, ok: st.ok, picks: picksOf(), astat: copyOf(st.astat), memo: copyOf(st.memo), note: copyOf(st.note), fq: (ch.furikaeri || []).slice(), m: copyOf(st.meters) };
+    st.day[act.id] = Date.now();
+    var rec = recOf(st, eid);
     record = resume ? null : { ch: st.ch, key: keepRecord(cm, rec) };
     saveMeta();
     screenNow = 'end';
@@ -782,18 +801,18 @@
   /** 目次から、残しておいた学習記録を開く。 */
   function openRecord(chId, key) {
     leave(); pull(); stale = false;
-    var rec = G.chapters[chId] && chMeta(chId).done[key];
+    var found = G.chapters[chId] && recordsOf(chId).filter(function (r) { return r.key === key; })[0], rec = found && found.rec;
     if (!rec) return showChapter(chId);
     mode = 'record'; screenNow = 'record'; st = null; cur = null;
     record = { ch: chId, key: key };
     UI.reading(true);
-    UI.ending(Object.assign(recordView(chId, rec, +key), { kept: true }));
+    UI.ending(Object.assign(recordView(chId, rec, key === 'now' ? Date.now() : +key), { kept: true, now: key === 'now' }));
   }
   /** 一言（memo）・ふり返り（note）を書いた。読み終えた回の記録なら、その記録に。読んでいる途中なら、しおりに。 */
   function write(map, id, x) {
     x = String(x || '').slice(0, 400);
-    var rec = record && chMeta(record.ch).done[record.key];
-    if (rec) { rec[map][id] = x; saveMeta(); }
+    var c = record && chMeta(record.ch), rec = c && (record.key === 'now' ? c.save : c.done[record.key]);
+    if (rec) { (rec[map] = rec[map] || {})[id] = x; saveMeta(); }
     else if (st) { st[map][id] = x; persist(); }
   }
 
@@ -836,19 +855,21 @@
     mode = 'title'; screenNow = 'chapter:' + chId; st = null; cur = null;
     UI.reading(false);
     bgm('title');
-    var cm = chMeta(chId), ix = index(chId), here = hasSave(chId) ? ix.map[cm.save.node].act.id : null;
+    var cm = chMeta(chId), ix = index(chId), recs = recordsOf(chId), here = hasSave(chId) ? ix.map[cm.save.node].act.id : null;
     UI.chapter({ ch: ch, hasSave: hasSave(chId), where: whereOf(chId), classroom: classroom(),
-      records: recordKeys(cm).map(function (k) { var r = cm.done[k], e = ch.endings && ch.endings[r.e]; return { key: k, at: +k, q: r.q, ok: r.ok, title: e ? G.plain(e.title) : '読了' }; }),
+      records: recs.map(function (r) { var e = ch.endings && ch.endings[r.rec.e]; return { key: r.key, at: +r.key, q: r.rec.q, ok: r.rec.ok, title: e ? G.plain(e.title) : r.key === 'now' ? '' : '読了' }; }),
+      copyActs: (ch.acts || []).filter(function (a) { return recs.some(function (r) { return hasAct(r.rec, a.id); }); }).map(function (a) { return { id: a.id, title: a.title }; }),
       acts: (ch.acts || []).map(function (a, i) {
         var x = Array.isArray(cm.stat[a.id]) ? cm.stat[a.id] : null;
         return { id: a.id, title: a.title, scope: a.scope, minutes: a.minutes, cleared: !!cm.cleared[a.id], open: actOpen(ch, cm, i), here: a.id === here, q: x ? x[0] : 0, ok: x ? x[1] : 0 };
       }),
       endings: Object.keys(cm.endings).map(function (e) { return ch.endings && ch.endings[e] ? G.plain(ch.endings[e].title) : e; }) });
   }
+  var cameIn = null;   // ここから読み始めた（通して読み進めて来たのではない）節
   function begin(state, resuming) {
     epoch++;
     mine = null; told = false;
-    st = state; cur = null; lastScene = null; screenNow = null;
+    st = state; cameIn = st.node; cur = null; lastScene = null; screenNow = null;
     meta.last = st.ch;
     UI.hideScreen(); UI.closeModal(); UI.reading(true);
     UI.meters(meterView(), classroom());
@@ -862,7 +883,8 @@
     if (sc && ix.map[st.node].n !== sc) { mode = 'scene'; return applyScene(sc).then(function () { if (my === epoch && st) go(st.node, resuming); }); }
     go(st.node, resuming);
   }
-  function start(chId, actId) {
+  /** link：段リンク（#帖/段）から。その段の終わりでは「今日はここまで」を主な道にする。 */
+  function start(chId, actId, link) {
     var ix = index(chId);
     if (!ix || !ix.keys.length) return;
     var ch = G.chapters[chId], cm = chMeta(chId), key = ix.keys[0];
@@ -872,7 +894,9 @@
       key = ix.first[actId];
     }
     leave();
-    begin(actId ? carryTo(chId, actId) : freshState(chId, key), false);
+    var s = actId ? carryTo(chId, actId) : freshState(chId, key);
+    if (actId && link) s.only = actId;
+    begin(s, false);
   }
   /** しおりがあるのに、はじめから・別の段から読もうとした：何が残り、何が消えるかを見せてから進む。 */
   function askStart(chId, actId, link) {
@@ -880,16 +904,17 @@
     var act = actId && ch.acts.filter(function (a) { return a.id === actId; })[0], kept = recordKeys(chMeta(chId));
     // 読み終えた帖の段リンクを読み込み直したとき：黙って始めからにせず、学習記録への道も見せる
     if (link && act && !s && kept.length && chMeta(chId).cleared[actId]) return UI.modal({ id: 'restart', title: '読み終えた段', html: UI.rereadHTML({ ch: chId, act: { id: act.id, title: act.title }, key: kept[0], at: +kept[0] }) });
-    if (!s || (!s.q && !s.picks.length && index(chId).map[s.node].ai === 0)) return start(chId, actId);
+    if (!s || (!s.q && !s.picks.length && index(chId).map[s.node].ai === 0)) return start(chId, actId, link);
     if (actId && !act) return;
     UI.modal({ id: 'restart', title: act ? '段を開く' : 'はじめから読む', html: UI.restartHTML({ ch: chId, act: act ? { id: act.id, title: act.title } : null, where: whereOf(chId),
       link: !!link, kept: !!kept.length, same: !!act && index(chId).map[s.node].act.id === act.id, q: s.q, ok: s.ok, redo: !!(act && s.astat[act.id]) }) });
   }
-  function continueSave(chId) {
+  function continueSave(chId, link) {
     pull();
     chId = chId || meta.last;
     var s = chId && G.chapters[chId] ? hydrate(chId, chMeta(chId).save) : null;
     if (!s) return chId && G.chapters[chId] ? start(chId) : showTitle();
+    if (link) s.only = link;
     leave();
     begin(s, true);
   }
@@ -918,7 +943,7 @@
     refresh();
   }
   var ACT = {
-    advance: advance, next: advance, card: advance,
+    advance: function () { if (mode !== 'actend' || st.only !== st.act) advance(); }, next: advance, card: advance,   // 段リンクで来た段の終わりでは、Enter の勢いで次の段へ進まない
     review: function (b) { openReview(b.getAttribute('data-ch')); },
     'review-pick': function (b) { if (UI.modalId() === 'review') reviewPick(+b.getAttribute('data-i')); },
     'review-hint': function () {
@@ -937,7 +962,7 @@
     chapter: function (b) { showChapter(b.getAttribute('data-ch')); },
     start: function (b) { askStart(b.getAttribute('data-ch')); },
     jump: function (b) { askStart(b.getAttribute('data-ch'), b.getAttribute('data-act')); },
-    'start-go': function (b) { start(b.getAttribute('data-ch'), b.getAttribute('data-act') || undefined); },
+    'start-go': function (b) { start(b.getAttribute('data-ch'), b.getAttribute('data-act') || undefined, !!b.getAttribute('data-link')); },
     memo: function (b) { write('memo', b.getAttribute('data-act'), b.value); },
     note: function (b) { write('note', b.getAttribute('data-note'), b.value); },
     record: function (b) { openRecord(b.getAttribute('data-ch'), b.getAttribute('data-key')); },
@@ -976,6 +1001,15 @@
     copy: function () {
       UI.copyText(mode === 'actend' ? UI.actText() : UI.summaryText()).then(function (ok) { UI.toast(ok ? '学習記録をコピーしました' : 'コピーできませんでした。印刷を使ってください'); });
     },
+    /** 一段ぶんの記録を、いちばん新しい回から写す（帖の画面）。 */
+    'copy-act': function (b) {
+      var id = b.getAttribute('data-ch'), a = b.getAttribute('data-act'), act = index(id).ch.acts.filter(function (x) { return x.id === a; })[0], r = recordsOf(id).filter(function (r) { return hasAct(r.rec, a); })[0];
+      if (act && r) UI.copyText(UI.actText(Object.assign(actInfo(id, r.rec, act), { kept: true }))).then(function (ok) { UI.toast(ok ? '「' + G.plain(act.title) + '」の記録をコピーしました' : 'コピーできませんでした。記録を開いて印刷してください'); });
+    },
+    'copy-link': function (b) {
+      var url = String(root.location.href).split('#')[0] + '#' + b.getAttribute('data-ch') + '/' + b.getAttribute('data-act');
+      UI.copyText(url).then(function (ok) { UI.toast(ok ? 'この段のリンクをコピーしました。開くと、この段から始まります' : url, 5000); });
+    },
     print: function () { try { root.print(); } catch (e) {} },
     settings: function () { openSettings(UI.modalId() === 'menu'); },
     set: function (b) { var k = b.getAttribute('data-k'); if (k in meta.settings) { meta.settings[k] = !meta.settings[k]; refresh(); if (k === 'sound' && meta.settings.sound) UI.sfx('on'); if (k === 'bgm') { bgm(); sayBgm(false); } } },
@@ -1010,7 +1044,7 @@
     if (h[1] && index(h[0]).first[h[1]]) {
       // 読み込み直したとき、しおりがその段の中にあれば続きから。ほかの段にあれば、確かめてから移る
       var sv = hasSave(h[0]) && chMeta(h[0]).save, ix = index(h[0]);
-      if (sv && (atActEnd(ix, sv) || ix.map[sv.node].act.id) === h[1]) { continueSave(h[0]); return !!st; }
+      if (sv && (atActEnd(ix, sv) || ix.map[sv.node].act.id) === h[1]) { continueSave(h[0], h[1]); return !!st; }
       showChapter(h[0]); askStart(h[0], h[1], true); return true;
     }
     showChapter(h[0]);

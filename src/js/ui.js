@@ -80,6 +80,7 @@
     var t = e.target, st = t.closest('[data-st]'), b = t.closest('[data-gj]');
     if (st && !st.disabled && st.tagName !== 'INPUT') { if (G.Study) G.Study.handle(st.getAttribute('data-st'), st, e); return; }
     if (b) { if (!b.disabled) handler(b.getAttribute('data-gj'), b, e); return; }
+    if (t.closest('.gj-fold')) return fold(t.closest('.gj-fold'));
     if (t === el.modal) return handler('closemodal', el.modal, e);
     // 本文の窓の余白を押すと送る（ボタンや原文の層の上は除く）
     if (el.panel.contains(t) && el.body.querySelector('[data-tap]') && !t.closest('button,a,input,.gj-gen,.gj-float,.gj-wbar')) handler('advance', el.panel, e);
@@ -384,9 +385,11 @@
       '<div class="gj-chapter-go">' +
       (m.hasSave ? '<button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(c.id) + '">続きから<small>' + esc(m.where || '') + '</small></button>' : '') +
       '<button type="button" class="gj-btn' + (m.hasSave ? '' : ' gold') + '" data-gj="start" data-ch="' + esc(c.id) + '">はじめから読む</button>' + reviewButton(c.id) + '</div>' +
-      (m.records && m.records.length ? '<h2 class="gj-h">学習記録<small>読み終えた回の答えと一言。コピー・印刷できます</small></h2><div class="gj-records">' + m.records.map(function (r) {
-        return '<button type="button" class="gj-btn" data-gj="record" data-ch="' + esc(c.id) + '" data-key="' + esc(r.key) + '">' + dateOf(r.at) + 'の記録<small>' + esc(r.title) + (r.q ? '　読解 ' + r.ok + '／' + r.q + ' 問' : '') + '</small></button>';
-      }).join('') + '</div>' : '') +
+      (m.records && m.records.length ? '<h2 class="gj-h">学習記録<small>答えと一言。開いてコピー・印刷できます</small></h2><div class="gj-records">' + m.records.map(function (r) {
+        return '<button type="button" class="gj-btn" data-gj="record" data-ch="' + esc(c.id) + '" data-key="' + esc(r.key) + '">' + (r.key === 'now' ? '読んでいる途中の記録' : dateOf(r.at) + 'の記録') + '<small>' + esc(r.title) + (r.q ? (r.title ? '　' : '') + '読解 ' + r.ok + '／' + r.q + ' 問' : '') + '</small></button>';
+      }).join('') + '</div>' + (m.copyActs.length ? '<div class="gj-copyacts" role="group" aria-label="段ごとに記録をコピー"><span>段ごとにコピー</span>' + m.copyActs.map(function (a) {
+        return '<button type="button" class="gj-chip link" data-gj="copy-act" data-ch="' + esc(c.id) + '" data-act="' + esc(a.id) + '" aria-label="' + esc(G.plain(a.title)) + 'の記録をコピー">' + esc(G.plain(a.title).split(/[　\s]+/)[0]) + '</button>';
+      }).join('') + '</div>' : '') : '') +
       '<h2 class="gj-h">目次<small>' + (m.classroom ? '授業モード：どの段からでも開けます' : '挑戦モード：前の段を読むと次が開きます') + '</small></h2>' +
       (m.acts.some(function (a) { return a.q; }) ? '<p class="gj-title-note">各段の読解率は直近の回答分です。途中の段も含みます。</p>' : '') + '<ol class="gj-acts">' + m.acts.map(function (a) {
         var t = String(a.title || ''), sp = t.split(/[　\s]+/), head = sp.length > 1 ? sp[0] : '', name = sp.length > 1 ? sp.slice(1).join(' ') : t;
@@ -395,13 +398,18 @@
         return '<li><button type="button" class="gj-act' + (a.cleared ? ' done' : '') + (a.here ? ' here' : '') + '" data-gj="jump" data-ch="' + esc(c.id) + '" data-act="' + esc(a.id) + '"' + (a.open ? '' : ' disabled') + '>' +
           '<span class="gj-act-n">' + esc(head || '・') + '</span><b>' + esc(name) + '</b>' +
           '<span class="gj-act-m">' + (a.scope ? '<i class="gj-scope">' + esc(a.scope === '教科書' ? '教科書採録例' : a.scope) + '</i>' : '') + (a.minutes ? '<small>約' + a.minutes + '分</small>' : '') +
-          (a.q ? '<small class="gj-act-r">読解 ' + pct(a.ok, a.q) + '％</small>' : '') + st + '</span></button></li>';
+          (a.q ? '<small class="gj-act-r">読解 ' + pct(a.ok, a.q) + '％</small>' : '') + st + '</span></button>' +
+          (m.classroom ? '<button type="button" class="gj-act-l" data-gj="copy-link" data-ch="' + esc(c.id) + '" data-act="' + esc(a.id) + '" aria-label="' + esc(G.plain(t)) + '　この段のリンクをコピー" title="この段のリンクをコピー"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0L5 13.300a4 4 0 0 0 5.700 5.700l1.200-1.200"/></svg><small>リンク</small></button>' : '') + '</li>';
       }).join('') + '</ol>' +
       '<div class="gj-title-foot"><button type="button" class="gj-btn" data-gj="book" data-ch="' + esc(c.id) + '">原文帳</button><button type="button" class="gj-btn" data-gj="chars" data-ch="' + esc(c.id) + '">人物</button><button type="button" class="gj-btn" data-gj="zukan">図鑑</button></div>' +
       (m.endings && m.endings.length ? '<p class="gj-title-note">見た結末：' + m.endings.map(esc).join('、') + '</p>' : '') + '</div>';
     screen(k, 'gj-s-chapter');
   }
   function dateOf(t) { var d = new Date(t); return isNaN(d) ? '' : d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  /* 答えの記号。履歴・段の終わり・結末・コピーで同じ意味に使う（答えた直後の札 .gj-fb も同じ） */
+  var MARK = { ok: ['◎', '一度目で正解'], re: ['○', '読み直して正解'], ng: ['△', '読み違い'], judge: ['◇', '決断'] };
+  function markOf(p) { return p.k === 'judge' ? 'judge' : p.ok ? 'ok' : p.re || (p.retry && ('／' + (p.right || '') + '／').indexOf('／' + p.retry + '／') >= 0) ? 're' : 'ng'; }
+  function legendText() { return Object.keys(MARK).map(function (k) { return MARK[k][0] + ' ' + MARK[k][1]; }).join('　'); }
   function readingNotes(p) {
     if (p.k === 'judge' || p.ok) return [];
     var notes = [];
@@ -412,28 +420,42 @@
   /** 結末とふり返り。授業のまとめに使えるよう、コピーと印刷ができる。 */
   function ending(m) {
     var e = m.ending || {}, rate = pct(m.ok, m.q);
-    var k = '<div class="gj-end"><p class="gj-sheet-h">' + esc('源氏物語「' + m.ch.title + '」　学習記録　' + dateOf(m.at)) + '<span>' + NAMES + '</span></p><div class="gj-end-head">' + kumo() + '<p class="gj-end-kind ' + esc(e.kind || 'true') + '">' + (e.kind === 'ibun' ? '異聞の結末' : e.kind ? '物語の結末' : '読了') + '</p>' +
-      '<h1>' + rich(e.title || m.ch.title) + '</h1><p class="gj-end-ch">' + esc(m.ch.title) + '　' + esc(m.ch.sub || '') + (m.kept ? '<span>' + dateOf(m.at) + 'の学習記録</span>' : '') + '</p></div><div class="gj-end-x">' + rich(e.x || '') + '</div>' +
+    var k = '<div class="gj-end"><p class="gj-sheet-h">' + esc('源氏物語「' + m.ch.title + '」　学習記録　' + dateOf(m.at)) + '<span>' + NAMES + '</span></p><div class="gj-end-head">' + kumo() + '<p class="gj-end-kind ' + esc(e.kind || 'true') + '">' + (m.now ? '読んでいる途中' : e.kind === 'ibun' ? '異聞の結末' : e.kind ? '物語の結末' : '読了') + '</p>' +
+      '<h1>' + rich(e.title || m.ch.title) + '</h1><p class="gj-end-ch">' + esc(m.ch.title) + '　' + esc(m.ch.sub || '') + (m.kept ? '<span>' + (m.now ? 'ここまでの' : dateOf(m.at) + 'の') + '学習記録</span>' : '') + '</p></div>' + (e.x ? '<div class="gj-end-x">' + rich(e.x) + '</div>' : '') +
       (m.resume ? '<div class="gj-title-foot"><button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(m.ch.id) + '">本文の分岐に戻る</button></div><p class="gj-title-note">ここまでの記録を残し、物語の続きを読めます。</p>' : '') +
       '<div class="gj-end-stats"><div class="main"><small>今回の読解率（一度目の答え）</small><b>' + (rate == null ? '—' : rate + '<s>％</s>') + '</b><span>' + (m.q ? m.ok + '／' + m.q + ' 問' : '設問なし') + '</span></div>' +
       (m.totalQ ? '<div><small>累計読解率（読了した回）</small><b>' + pct(m.totalOk, m.totalQ) + '<s>％</s></b><span>' + m.totalOk + '／' + m.totalQ + ' 問</span></div>' : '') +
       '<div><small>綴じた原文</small><b>' + m.bound + '<s>／' + m.genTotal + '</s></b><span>段</span></div></div>' +
       (m.meters && m.meters.length ? '<dl class="gj-end-m">' + m.meters.map(function (x) { return '<div><dt>' + esc(x.name) + '</dt><dd>' + esc(x.x) + '</dd></div>'; }).join('') + '</dl>' : '');
+    k += '<div class="gj-end-go">' + reviewButton(m.ch.id) + '<button type="button" class="gj-btn" data-gj="copy">学習記録をコピー</button>' + nextHTML(m) + '</div>';
     if (m.acts && m.acts.some(function (a) { return a.q; })) k += '<h2 class="gj-h">段ごとの読解<small>一度目の答えで数えます</small></h2><ul class="gj-end-acts">' + m.acts.filter(function (a) { return a.q; }).map(function (a) {
       return '<li><span>' + esc(a.title) + '</span>' + bar(a.ok, a.q) + '<b>' + a.ok + '／' + a.q + '</b></li>';
     }).join('') + '</ul>';
-    if (m.picks && m.picks.length) k += '<h2 class="gj-h">あなたの読みと決断<small>○ 一度目で正解　△ 一度目で不正解　◇ 決断</small></h2><ol class="gj-picks">' + m.picks.map(function (p) {
-      var c = p.k === 'judge' ? 'judge' : p.ok ? 'ok' : 'ng';
-      return '<li class="' + c + '"><i class="gj-pk" aria-label="' + (c === 'ok' ? '一度目で正しく読めた' : c === 'ng' ? '一度目で不正解' : '決断') + '">' + (c === 'ok' ? '○' : c === 'ng' ? '△' : '◇') + '</i><div><small>' + esc([p.act, p.source, ASK[p.k]].filter(Boolean).join('　')) + '</small><p>' + esc(p.q) + '</p><b>' + esc(p.a) + '</b>' + readingNotes(p).map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div></li>';
+    if (m.picks && m.picks.length) k += '<h2 class="gj-h">あなたの読みと決断<small>' + legendText() + '</small></h2>' + foldHTML(m.picks) + '<ol class="gj-picks" id="gj-picks">' + m.picks.map(function (p) {
+      var c = markOf(p);
+      return '<li class="' + c + '"><i class="gj-pk" role="img" aria-label="' + MARK[c][1] + '">' + MARK[c][0] + '</i><div><small>' + esc([p.act, p.source, ASK[p.k]].filter(Boolean).join('　')) + '</small><p>' + esc(p.q) + '</p><b>' + esc(p.a) + '</b>' + readingNotes(p).map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div></li>';
     }).join('') + '</ol>';
     if (m.furikaeri && m.furikaeri.length) k += '<h2 class="gj-h">ふり返り<small>話し合ってみよう・書いてみよう</small></h2><ol class="gj-furikaeri">' + m.furikaeri.map(function (f, i) { return '<li><p id="gj-fq' + i + '">' + rich(f.q) + '</p><div class="gj-memo">' + field('data-note="' + esc(f.id) + '" aria-labelledby="gj-fq' + i + '" placeholder="わたしの考え"', f.x) + '</div></li>'; }).join('') + '</ol>';
     if (m.memos && m.memos.length) k += '<h2 class="gj-h">段ごとの一言<small>わかったこと・気になったこと</small></h2>' + m.memos.map(function (a) { return '<label class="gj-memo"><span>' + esc(G.plain(a.title)) + '</span>' + field('data-act="' + esc(a.id) + '"', a.x) + '</label>'; }).join('');
     if (m.words && m.words.length) k += '<h2 class="gj-h gj-noprint">最後の段の語</h2>' + wordsHTML(m.words);
-    k += '<div class="gj-end-out">' + reviewButton(m.ch.id) + '<button type="button" class="gj-btn" data-gj="copy">学習記録をコピー</button><button type="button" class="gj-btn" data-gj="print">印刷する</button><span class="gj-title-note">' + (m.resume || m.lost ? 'ノートや提出用の文書に貼りつけられます。' : 'この記録は残ります。目次の「学習記録」から、あとで開けます。') + '</span></div>';
-    k += '<div class="gj-title-foot">' + (m.nextCh ? '<button type="button" class="gj-btn gold" data-gj="chapter" data-ch="' + esc(m.nextCh.id) + '">次の帖へ　' + esc(m.nextCh.title) + '</button>' : '') +
+    k += '<div class="gj-end-out"><button type="button" class="gj-btn" data-gj="copy">学習記録をコピー</button><button type="button" class="gj-btn" data-gj="print">印刷する</button><span class="gj-title-note">' + (m.resume || m.lost ? 'ノートや提出用の文書に貼りつけられます。' : 'この記録は残ります。目次の「学習記録」から、あとで開けます。') + '</span></div>';
+    k += '<div class="gj-title-foot">' + (m.nextCh ? nextHTML(m) : '') +
       '<button type="button" class="gj-btn' + (m.nextCh || m.resume ? '' : ' gold') + '" data-gj="chapter" data-ch="' + esc(m.ch.id) + '">目次へ</button><button type="button" class="gj-btn" data-gj="book" data-ch="' + esc(m.ch.id) + '">原文帳で読み直す</button><button type="button" class="gj-btn" data-gj="title">表紙へ</button></div></div>';
     screen(k, 'gj-s-end');
     ending.last = m;
+  }
+  function nextHTML(m) {
+    return m.nextCh ? '<button type="button" class="gj-btn gold" data-gj="chapter" data-ch="' + esc(m.nextCh.id) + '">次の帖へ　' + esc(m.nextCh.title) + '</button>' : m.now ? '<button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(m.ch.id) + '">続きから読む</button>' : '';
+  }
+  /** 答えの一覧は長いので、画面では畳んでおく（印刷では、畳んでいても全部出す）。 */
+  function foldHTML(picks) {
+    var n = {}; picks.forEach(function (p) { var c = markOf(p); n[c] = (n[c] || 0) + 1; });
+    return '<button type="button" class="gj-btn gj-fold" aria-expanded="false" aria-controls="gj-picks"><span class="gj-fold-l">答えの一覧を開く</span><small>' + Object.keys(MARK).filter(function (c) { return n[c]; }).map(function (c) { return MARK[c][0] + ' ' + n[c]; }).join('　') + '</small></button>';
+  }
+  function fold(b) {
+    var open = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', String(open));
+    b.querySelector('.gj-fold-l').textContent = open ? '答えの一覧を畳む' : '答えの一覧を開く';
   }
   function wordsHTML(words) {
     return words && words.length ? '<div class="gj-words">' + words.map(function (w) { return '<button type="button" class="gj-chip link" data-st="zukan" data-id="' + esc(w.id) + '"><i class="gj-zk-i" aria-hidden="true">図</i>' + rich(w.title) + '</button>'; }).join('') + '</div>' : '';
@@ -451,12 +473,15 @@
     if (!m) { el.actend.hidden = true; el.actend.innerHTML = ''; return; }
     actEnd.last = m;
     var r = pct(m.ok, m.q), redo = m.picks.filter(function (p) { return p.k !== 'judge' && !p.ok; }), nx = m.next;
+    // 段リンクで来た段（先生がこの段だけを渡した）では「今日はここまで」を主な道に、ふだんは「次の段へ」を主な道にする
+    var big = function (on) { return 'gj-btn' + (on ? ' gold gj-actend-go' : ''); }, info = nx.minutes ? '（約' + esc(nx.minutes) + '分' + (nx.scope ? '・' + esc(nx.scope) : '') + '）' : '';
+    var stop = '<button type="button" class="' + big(m.only) + '" data-gj="title"><span>今日はここまで<small>しおりは次の段のはじめ</small></span></button>';
+    var next = '<button type="button" class="' + big(!m.only) + '" data-gj="next"><span><small>次の段へ' + info + '</small>' + rich(nx.title) + '</span>' + (m.only ? '' : '<i class="gj-next-a" aria-hidden="true"></i>') + '</button>';
     el.actend.innerHTML = '<div class="gj-actend-in">' + kumo() + '<p class="gj-actend-k">ここまで</p><h2 tabindex="-1">' + rich(m.act.title) + '</h2>' +
       '<div class="gj-actend-r"><span>この段の読解</span><b>' + (r == null ? '—' : m.ok + '<s>／' + m.q + ' 問</s>') + '</b>' + (r == null ? '' : bar(m.ok, m.q)) + '<small>一度目の答え' + (m.allQ > m.q ? '　通して ' + pct(m.allOk, m.allQ) + '％' : '') + '</small></div>' +
-      (redo.length ? '<details class="gj-actend-redo"><summary>読み直した問い　' + redo.length + ' つ</summary><ul>' + redo.map(function (p) { return '<li>' + esc(p.q) + '<b>' + esc(p.right || '') + '</b></li>'; }).join('') + '</ul></details>' : '') +
+      (redo.length ? '<details class="gj-actend-redo"><summary>読み直した問い　' + redo.length + ' つ</summary><ul>' + redo.map(function (p) { var c = markOf(p); return '<li><i class="' + c + '" role="img" aria-label="' + MARK[c][1] + '">' + MARK[c][0] + '</i>' + esc(p.q) + '<b>' + esc(p.right || '') + '</b></li>'; }).join('') + '</ul><p class="gj-title-note">' + legendText() + '</p></details>' : '') +
       (m.words.length ? '<h3>今日の語<small>押すと図鑑が開く</small></h3>' + wordsHTML(m.words) : '') + memoHTML(m) +
-      '<div class="gj-actend-b"><button type="button" class="gj-btn" data-gj="copy">記録をコピー</button><button type="button" class="gj-btn" data-gj="title">今日はここまで<small>しおりは次の段のはじめ</small></button></div>' +
-      '<button type="button" class="gj-btn gold gj-actend-go" data-gj="next"><span><small>次の段へ' + (nx.minutes ? '（約' + esc(nx.minutes) + '分' + (nx.scope ? '・' + esc(nx.scope) : '') + '）' : '') + '</small>' + rich(nx.title) + '</span><i class="gj-next-a" aria-hidden="true"></i></button></div>';
+      '<div class="gj-actend-b"><button type="button" class="gj-btn" data-gj="copy">記録をコピー</button>' + (m.only ? next : stop) + '</div>' + (m.only ? stop : next) + '</div>';
     el.actend.hidden = false; el.actend.scrollTop = 0;
     el.panel.hidden = true;
     sfx('page');
@@ -464,18 +489,17 @@
   }
   function picksText(L, picks) {
     picks.forEach(function (p, i) {
-      var mk = p.k === 'judge' ? '◇' : p.ok ? '○' : '△';
-      L.push((i + 1) + '. ' + mk + '［' + [p.act, p.source, ASK[p.k]].filter(Boolean).join('　') + '］' + p.q, '　→ ' + p.a + readingNotes(p).map(function (s) { return '（' + s + '）'; }).join(''));
+      L.push((i + 1) + '. ' + MARK[markOf(p)][0] + '［' + [p.act, p.source, ASK[p.k]].filter(Boolean).join('　') + '］' + p.q, '　→ ' + p.a + readingNotes(p).map(function (s) { return '（' + s + '）'; }).join(''));
     });
   }
   /** 一段ぶんの学習記録（一時間の授業の提出用）。 */
   function actText(m) {
     m = m || actEnd.last; if (!m) return '';
-    var L = ['源氏物語「' + m.ch.title + '」　' + G.plain(m.act.title) + '　学習記録', '年　　組　　番　氏名：', '日付：' + dateOf(Date.now())];
+    var L = ['源氏物語「' + m.ch.title + '」　' + G.plain(m.act.title) + '　学習記録', '年　　組　　番　氏名：', '日付：' + dateOf(m.at || Date.now())];
     L.push('この段の読解（一度目の答え）：' + (m.q ? m.ok + '／' + m.q + '問（' + pct(m.ok, m.q) + '％）' : '—'));
     if (m.words.length) L.push('今日の語：' + m.words.map(function (w) { return G.plain(w.title); }).join('、'));
-    if (m.picks.length) { L.push('', '■ わたしの読みと決断（○ 一度目で読めた　△ 読み直した　◇ 決断）'); picksText(L, m.picks); }
-    var ta = el.actend && el.actend.querySelector('textarea'), memo = ta ? ta.value : m.memo;
+    if (m.picks.length) { L.push('', '■ わたしの読みと決断（' + legendText() + '）'); picksText(L, m.picks); }
+    var ta = !m.kept && el.actend.querySelector('textarea'), memo = ta ? ta.value : m.memo;
     L.push('', '■ この段の一言', memo || '');
     return L.join('\n');
   }
@@ -486,7 +510,7 @@
       : '<p>いまのしおり（' + esc(m.where) + '）と、これまでの答え・一言・読解率' + rec + 'が消え、序から読みなおします。</p><p>綴じた原文と、読み終えた段の印' + (m.kept ? '、読み終えた回の学習記録' : '') + 'は残ります。</p>';
     var on = m.act && !m.link;   // 主な道：目次で段を選んだときは「開く」、はじめから・段リンク（読み込み直しのことが多い）では「続きから」
     var keep = '<button type="button" class="gj-btn' + (on ? '' : ' gold') + '" data-gj="continue"' + at + '>しおりの続きから読む</button>';
-    var go = '<button type="button" class="gj-btn' + (on ? ' gold' : m.act ? '' : ' danger') + '" data-gj="start-go"' + at + (m.act ? ' data-act="' + esc(m.act.id) + '"' : '') + '>' + (m.act ? 'この段を開く' : '消して、はじめから読む') + '</button>';
+    var go = '<button type="button" class="gj-btn' + (on ? ' gold' : m.act ? '' : ' danger') + '" data-gj="start-go"' + at + (m.act ? ' data-act="' + esc(m.act.id) + '"' : '') + (m.link ? ' data-link="1"' : '') + '>' + (m.act ? 'この段を開く' : '消して、はじめから読む') + '</button>';
     return '<div class="gj-restart">' + x + '<div class="gj-restart-b">' + (on ? go + keep : keep + go) + '<button type="button" class="gj-btn" data-gj="closemodal">やめる</button></div></div>';
   }
   /** 読み終えた帖の段リンクから開いたとき：記録を開くか、段を読み直すかを選ぶ。 */
@@ -494,19 +518,19 @@
     var at = ' data-ch="' + esc(m.ch) + '"';
     return '<div class="gj-restart"><p>この帖は、' + dateOf(m.at) + 'に結末まで読み終えています。答えと一言は、学習記録に残っています。</p><div class="gj-restart-b">' +
       '<button type="button" class="gj-btn gold" data-gj="record"' + at + ' data-key="' + esc(m.key) + '">学習記録を開く</button>' +
-      '<button type="button" class="gj-btn" data-gj="start-go"' + at + ' data-act="' + esc(m.act.id) + '">「' + rich(m.act.title) + '」を読み直す</button><button type="button" class="gj-btn" data-gj="closemodal">やめる</button></div></div>';
+      '<button type="button" class="gj-btn" data-gj="start-go"' + at + ' data-act="' + esc(m.act.id) + '" data-link="1">「' + rich(m.act.title) + '」を読み直す</button><button type="button" class="gj-btn" data-gj="closemodal">やめる</button></div></div>';
   }
   /** 学習記録（コピー用のプレーンテキスト）。 */
   function summaryText(m) {
     m = m || ending.last; if (!m) return '';
     var e = m.ending || {}, L = [], rate = pct(m.ok, m.q);
     L.push('源氏物語「' + m.ch.title + '」　学習記録', '年　　組　　番　氏名：', '日付：' + dateOf(m.at));
-    L.push('結末：' + G.plain(e.title || '読了') + (e.kind === 'ibun' ? '（異聞）' : ''));
+    L.push(m.now ? '読んでいる途中' : '結末：' + G.plain(e.title || '読了') + (e.kind === 'ibun' ? '（異聞）' : ''));
     L.push('今回の読解率（一度目の答え）：' + (rate == null ? '—' : rate + '％（' + m.ok + '／' + m.q + '問）') + '　綴じた原文：' + m.bound + '／' + m.genTotal + '段');
     if (m.totalQ) L.push('累計読解率（読了した回）：' + pct(m.totalOk, m.totalQ) + '％（' + m.totalOk + '／' + m.totalQ + '問）');
     (m.acts || []).filter(function (a) { return a.q; }).forEach(function (a) { L.push('　' + G.plain(a.title) + '：' + a.ok + '／' + a.q); });
     if (m.picks && m.picks.length) {
-      L.push('', '■ わたしの読みと決断');
+      L.push('', '■ わたしの読みと決断（' + legendText() + '）');
       picksText(L, m.picks);
     }
     var memos = (m.memos || []).filter(function (a) { return a.x; });
@@ -825,11 +849,12 @@
     el.card.hidden = false;
     var dots = '';
     if (info.total > 1) for (var i = 1; i <= info.total; i++) dots += '<i class="' + (i < info.at ? 'done' : i === info.at ? 'now' : '') + '"></i>';
-    el.card.setAttribute('aria-label', G.plain(t) + (info.sub ? '　' + G.plain(info.sub) : '') + '。押すと始まります');
+    el.card.setAttribute('aria-label', G.plain(t) + (info.sub ? '　' + G.plain(info.sub) : '') + (info.before ? '。これまで：' + G.plain(info.before) : '') + '。押すと始まります');
     el.card.innerHTML = '<span class="gj-card-in">' + kumo() +
       (info.ch ? '<span class="gj-card-ch">' + esc(info.ch) + '</span>' : '') +
       (m ? '<span class="gj-card-no">' + esc(m[1]) + '</span><b>' + rich(t.replace(/^(序|終|第[一二三四五六七八九十〇]+段)[　\s]+/, '')) + '</b>' : '<b>' + rich(t) + '</b>') +
       (info.sub ? '<small>' + rich(info.sub) + '</small>' : '') +
+      (info.before ? '<span class="gj-card-before"><i>これまで</i>' + rich(info.before) + '</span>' : '') +
       ((info.scope || info.minutes) ? '<span class="gj-card-meta">' + (info.scope ? '<em>' + esc(info.scope === '教科書' ? '教科書採録例' : info.scope + 'の範囲') + '</em>' : '') + (info.minutes ? '<em>目安 ' + esc(info.minutes) + ' 分</em>' : '') + '</span>' : '') +
       (dots ? '<span class="gj-card-dots" aria-hidden="true">' + dots + '</span>' : '') +
       '<span class="gj-card-go"><span>読みはじめる</span><i class="gj-next-a" aria-hidden="true"></i></span><span class="gj-card-key" aria-hidden="true">タップ／Enter</span></span>';
@@ -969,13 +994,13 @@
   /** 履歴：これまでの文と、自分の答え。log の一行は [話し手, 文, 原文か, 種類?, 正誤?]。 */
   function logHTML(log, pov) {
     if (!log || !log.length) return '<p class="gj-empty">まだ何もありません。物語を読み進めると、ここに文と答えが残ります。</p>';
-    return '<div class="gj-log">' + log.map(function (l) {
+    return (log.some(function (l) { return l[3] === 'a'; }) ? '<p class="gj-title-note">' + legendText() + '</p>' : '') + '<div class="gj-log">' + log.map(function (l) {
       var kind = l[3];
       if (kind === 'act') return '<h4 class="gj-log-act">' + rich(l[1]) + '</h4>';
       if (kind === 'q') return '<div class="gj-log-q"><span class="gj-tag k-' + esc(l[4] || 'read') + '">' + esc(ASK[l[4]] || '問い') + '</span>' + rich(l[1]) + '</div>';
       if (kind === 'a') {
         var c = l[4] === 1 ? 'ok' : l[4] === 2 ? 're' : l[4] === 0 ? 'ng' : 'judge';
-        return '<div class="gj-log-a ' + c + '"><i aria-hidden="true">' + ({ ok: '◎', re: '○', ng: '△', judge: '◇' })[c] + '</i><span>' + (c === 'judge' ? 'あなたの決断' : 'あなたの答え') + '</span><b>' + rich(l[1]) + '</b><small>' + ({ ok: '読み解いた', re: '読み直して正解', ng: '読み違え', judge: '' })[c] + '</small></div>';
+        return '<div class="gj-log-a ' + c + '"><i aria-hidden="true">' + MARK[c][0] + '</i><span>' + (c === 'judge' ? 'あなたの決断' : 'あなたの答え') + '</span><b>' + rich(l[1]) + '</b><small>' + (c === 'judge' ? '' : MARK[c][1]) + '</small></div>';
       }
       var w = l[0];
       return '<div class="gj-log-l' + (l[2] ? ' gen' : '') + (w ? '' : ' narr') + '">' + (w ? '<span class="gj-log-w" style="--c:' + esc(colorOf(w)) + '">' + esc(charOf(w).name) + (pov && w === pov ? '<small>あなた</small>' : '') + '</span>' : '') +

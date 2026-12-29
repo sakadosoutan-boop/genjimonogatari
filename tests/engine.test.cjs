@@ -86,7 +86,7 @@ for (const id of ['kiritsubo', 'wakamurasaki']) {
     if (id === 'kiritsubo') {
       const rows = w.document.querySelectorAll('.gj-picks li'), text = w.GENJI.UI.summaryText();
       assert.equal(rows.length, 63);
-      assert.equal((text.match(/^[0-9]+[.] [○△◇]/gm) || []).length, rows.length);
+      assert.equal((text.match(/^[0-9]+[.] [◎○△◇]/gm) || []).length, rows.length);
       for (const out of [w.document.querySelector('.gj-picks').textContent, text]) {
         assert.match(out, /父の遺言。「本意」/);
         assert.match(out, /再回答：幼い心に/);
