@@ -56,7 +56,9 @@ GENJI.registerChapter({
   intro: '表紙に出す二〜三行の紹介',
   meters: [ { id: 'oboe', name: '御おぼえ', desc: '…', init: 2, min: 0, max: 10, tone: 'good'|'bad'|'life',
               end: [[0, 'まだ、かすか'], [4, '日ごとに深い'], …] } ],   // end＝結末で数字の代わりに出す言葉（この値以上のとき）。min から小さい順
-  // act に meters: false と書くと、その段ではメーターを出さない（視点人物の死後など）
+  // act に meters: false と書くと、その段ではメーターを出さない（視点人物の死後など）。
+  // meters: { oboe: 6, soshiri: 5, kokochi: 4 } と書くと、段リンク・目次から初めてその段に入る人の値になる（帖の全メーター。省くと init）
+  // before: 'これまでの話を二行ほど（90 字まで。ルビ可）' … 段の途中から読み始めた人にだけ、段の札で見せる。省くと出さない。最初の段には書かない
   acts: [ { id: 'k1', title: '第一段　いづれの御時にか', scope: '教科書'|null, minutes: 10, nodes: [ …ノード… ] } ],
   genbun: [ …原文の段… ],
   endings: { 'k-true': { title: '…', kind: 'true'|'ibun', x: '結末の文章' } },

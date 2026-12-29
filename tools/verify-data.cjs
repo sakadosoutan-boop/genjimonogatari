@@ -69,7 +69,17 @@ function verify(G, only) {
     const nodeIds = {}, all = [];
     (ch.acts || []).forEach((act) => {
       if (!act.id || !act.title) E('act に id / title がありません');
-      if (act.meters !== undefined && act.meters !== false) E(`act ${act.id}: meters は false だけ（省くと出す）`);
+      // meters：false＝この段では出さない／{ メーターid: 値 }＝この段から読み始めた人の値（帖の全メーターを書く）
+      if (act.meters !== undefined && act.meters !== false) {
+        const m = act.meters || {}, ids = Object.keys(meters);
+        if (typeof m !== 'object' || Array.isArray(m) || Object.keys(m).some((k) => !meters[k]) || ids.some((k) => !(m[k] >= (meters[k].min || 0) && m[k] <= (typeof meters[k].max === 'number' ? meters[k].max : 10)))) E(`act ${act.id}: meters は false か、帖の全メーターの値 { ${ids.join(', ')} }（min〜max）`);
+      }
+      // before：段の途中から読み始めた人に、段の札で見せる「これまで」（二行ほど）
+      if (act.before !== undefined) {
+        const len = typeof act.before === 'string' ? G.plain(act.before).length : 0;
+        if (!len || len > 90) E(`act ${act.id}: before は 1〜90 字の文（いま ${len} 字）`);
+        if (act === ch.acts[0]) W(`act ${act.id}: 最初の段の before は使われません`);
+      }
       if (!(act.nodes || []).length) E(`act ${act.id}: nodes が空`);
       if (!act.nodes[0] || act.nodes[0].t !== 'scene') E(`act ${act.id}: 最初のノードは scene にする`);
       (act.nodes || []).forEach((n, i) => {
