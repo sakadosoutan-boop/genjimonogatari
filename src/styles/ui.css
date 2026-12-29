@@ -247,6 +247,7 @@
 .gj-opts.subject .gj-seal { font-size: 1.3em; }
 .gj-opts.subject .gj-plate-n { font-size: .92em; letter-spacing: .06em; line-height: 1.35; }
 .gj-opts.subject .gj-opt-x { font-size: .8em; color: var(--gj-usuzumi); }
+html.gj-big .gj-modal .gj-opts.subject .gj-opt { padding-top: 1.5em; }   /* 復習の窓：左上の番号に、選択肢の字を重ねない */
 .gj-opts.subject .gj-opt.chosen::before { right: auto; left: 50%; transform: translateX(-50%); }
 .gj-opt.ok { border-color: var(--gj-moegi); background: rgba(93, 122, 74, .14); color: var(--gj-sumi); opacity: 1; box-shadow: 0 0 0 1px var(--gj-moegi); }
 .gj-opt.ok .gj-opt-n { background: var(--gj-moegi); color: #fff; border-color: var(--gj-moegi); }
