@@ -301,3 +301,51 @@ test('公開用の版の印：index.html の全ファイルと人物データに
     w.close();
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+/* ---------- 結末のふり返りと、異聞からの戻り先 ---------- */
+test('版が上がって節が増えても、結末のふり返りに出る「答えた問い」は同じ問いを指す', () => {
+  const { saved, q, text } = makeSave('kiritsubo', 'k2');
+  for (const p of [{ key: q, q: text, k: 'read' }, { key: q, q: text, k: 'read', f: 'なし' }]) {
+    const s = JSON.parse(JSON.stringify(saved)); if (p.f) delete p.f; s.ch.kiritsubo.save.picks = [p];
+    const w = boot(s, grow('kiritsubo', 'k2')), key = w.GENJI.Engine._meta().ch.kiritsubo.save.picks[0].key;
+    assert.notEqual(key, q); assert.equal(nodeAt(w, 'kiritsubo', key).q, text);
+  }
+});
+
+/* ---------- 重い端末の画質 ---------- */
+test('遅いコマの見張り：続いたときだけ一度知らせる。組んだ直後の重さや、一時の引っかかりでは知らせない', async () => {
+  const { w } = await openIndex(path.join(root, 'index.html')), mk = w.GENJI.Stage3D._slowWatch;
+  const run = (seq) => { let n = 0, t = 1000; const W = mk(0.045, () => n++); seq.forEach(([dt, sec]) => { if (dt === 'scene') return W.calm(); for (let i = 0; i < sec / dt; i++) { t += dt * 1000; W.frame(t, dt); } }); return n; };
+  assert.equal(run([[1 / 60, 60]]), 0, '速い端末');
+  assert.equal(run([[1 / 30, 60]]), 0, '省電力の 30 コマ');
+  assert.equal(run([[0.1, 60]]), 1, '遅いままなら、一度だけ');
+  assert.equal(run([[0.1, 6], [1 / 60, 20], [0.1, 5], [1 / 60, 20]]), 0, '一時の引っかかり');
+  assert.equal(run([[0.4, 1.4], ['scene'], [0.4, 1.4], ['scene'], [0.4, 1.4], [1 / 60, 20]]), 0, '場面を組んだ直後');
+  w.close();
+});
+test('自動の画質：遅ければ次の場面から一段だけ下げ、次に開いたときも戻らない。生徒が選び直したら従う', async () => {
+  const nav = (w) => Object.defineProperty(w, 'innerWidth', { value: 1280, configurable: true });
+  let F; const w = boot(saveOf({}, null, { view: '3d' }), (w) => { nav(w); F = fake3D(w); }), E = w.GENJI.Engine;
+  const ix = E._index('kiritsubo'), scene = (i) => ix.keys.filter((k) => ix.map[k].n.t === 'scene')[i];
+  assert.equal(F.q, 'high');
+  E.start('kiritsubo'); await tick(400);
+  F.opts.onSlow();
+  assert.equal(F.q, 'high', '読んでいる途中では組み直さない');
+  E._go(scene(1)); await tick(400);
+  assert.equal(F.q, 'low'); assert.match(w.document.querySelector('.gj-toast').textContent, /標準/);
+  F.opts.onSlow(); E._go(scene(2)); await tick(400);
+  assert.equal(F.q, 'low', '二段は下げない');
+  let F2; const again = boot(w.localStorage.getItem(KEY), (w) => { nav(w); F2 = fake3D(w); });
+  assert.equal(F2.q, 'low', '開き直しても行き来しない');
+  press(again, 'quality', 'high'); assert.equal(F2.q, 'high', '選んだ画質に従う');
+  F2.opts.onSlow(); again.GENJI.Engine.start('kiritsubo'); await tick(400);
+  assert.equal(F2.q, 'high', '選んだ画質は勝手に下げない');
+});
+test('舞台が覆われているかを 3D に伝える（表紙・目次＝2、帳面＝1、読んでいる間＝0）', async () => {
+  let F; const w = boot(saveOf({}, null, { view: '3d' }), (w) => { F = fake3D(w); }), E = w.GENJI.Engine;
+  assert.equal(F.opts.covered(), 2);
+  E.start('kiritsubo', 'k1'); await tick(400); assert.equal(F.opts.covered(), 0);
+  press(w, 'book'); assert.equal(F.opts.covered(), 1);
+  press(w, 'closemodal'); assert.equal(F.opts.covered(), 0);
+  E.chapter('kiritsubo'); assert.equal(F.opts.covered(), 2);
+});
