@@ -271,14 +271,14 @@ test('自動歩行：原文の行だけは「次へ」まで待ち、ほかの�
     div(cls, parent, tag = 'div') { const el = d.createElement(tag); el.className = cls; parent.appendChild(el); return el; },
     say(cb, line) { return line ? cb.say(line) : Promise.resolve(); } };
   const act = {};
-  const seen = [];
+  const seen = [], tagged = [];
   let ended = false, blocking = 0, next = null;
   const events = [{ at: .1, x: '淑景舎を出る。' }, { at: .3, kind: 'whisper', x: '「また、桐壺の方よ。」御簾の内から、声がもれる。' },
     { at: .5, kind: 'door', x: '行く手の戸が、内から閉ざされた。' }, { at: .7, kind: 'block', x: '振り返ると、来た側の戸も閉ざされている。' },
-    { at: .8, kind: 'dirt', w: 'kataribe', x: '「あやしきわざをしつつ、」——足もとに、何かがまかれている。' }, { at: .9, x: '戸が開いた。' }];
+    { at: .8, kind: 'dirt', w: 'kataribe', src: 'gen', x: 'あやしきわざをしつつ、' }, { at: .9, x: '戸が開いた。' }];
   G.S3A.wataru(ctx, act, { intro: 'はじめ', outro: 'おわり', events }, {
-    say(line) { seen.push(line.x); if (!line.flow) blocking++;
-      return /^「あやしき/.test(line.x) ? new Promise((res) => { next = res; }) : Promise.resolve(); }
+    say(line) { seen.push(line.x); if (!line.flow) blocking++; if (line.src === 'gen') tagged.push(line.x);
+      return /^あやしき/.test(line.x) ? new Promise((res) => { next = res; }) : Promise.resolve(); }
   }, () => { ended = true; });
   await Promise.resolve(); await Promise.resolve();
   const cap = () => stage.querySelector('.gj3-map-cap').textContent;
@@ -309,6 +309,7 @@ test('自動歩行：原文の行だけは「次へ」まで待ち、ほかの�
   assert.equal(ended, true, '最後まで歩ける');
   assert.ok(t < 45, '全行程（本文を読む時間こみ）は 45 秒未満：' + t + ' 秒');
   assert.deepEqual(seen.slice(1, 7), events.map((e) => e.x), 'すべての出来事の文が出る');
+  assert.deepEqual(tagged, ['あやしきわざをしつつ、'], '原文の行だけ、原文の札が付くように src を渡す');
   assert.equal(blocking, 3, '「次へ」が要るのは、はじめ・おわりの文と、原文の行だけ');
   assert.ok(stalled < 12, '本文が出ても、ほとんど立ち止まらない（' + stalled + ' 秒）');
   assert.equal(cap(), '着いた');
@@ -651,9 +652,10 @@ test('若紫の序は出典を明示し、同じ問いの選択肢番号をモ�
   const question = ix.keys.find((key) => ix.map[key].n.source), kokoro = ix.keys.find((key) => ix.map[key].n.k === 'kokoro');
   const ending = ix.keys.find((key) => ix.map[key].n.t === 'end' && ix.map[key].n.e !== 'w-ibun');
   const order = () => Array.from(d.querySelectorAll('.gj-opt[data-i]'), (b) => b.getAttribute('data-i'));
-  E.start('wakamurasaki');
+  E.start('wakamurasaki', kokoro.split('#')[0]);
   E._go(kokoro);
   assert.match(d.querySelector('.gj-choose').textContent, /根拠のある読みを一つ選ぶ/);
+  E.start('wakamurasaki');
   E._go(question);
   const classroomOrder = order();
   E.pick(0);

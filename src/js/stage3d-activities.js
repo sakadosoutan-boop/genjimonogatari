@@ -133,7 +133,7 @@
       var snd = { door: 'to', block: 'to', dirt: 'kinu' }[ev.kind]; if (snd && cb.sfx) try { cb.sfx(snd); } catch (x) {}
       if (isGen(ev)) {
         busy = true; readLeft = standLeft = lookBackT = 0; hint.style.opacity = 0; go.classList.add('gj3-wait'); go.setAttribute('aria-disabled', 'true');
-        ctx.say(cb, { w: ev.w, x: ev.x }).then(function () {
+        ctx.say(cb, { w: ev.w, x: ev.x, src: ev.src }).then(function () {
           if (act.dead) return;
           busy = false; still = 0; if (ev.kind === 'dirt') lookBackT = 0.01;
           go.classList.remove('gj3-wait'); go.removeAttribute('aria-disabled');

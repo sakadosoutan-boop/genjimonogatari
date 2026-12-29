@@ -526,7 +526,7 @@
       if (e.fx && cb && cb.meter) cb.meter(e.fx);
       var snd = { door: 'to', block: 'to', dirt: 'kinu' }[e.kind]; if (snd && cb && cb.sfx) cb.sfx(snd);
       if (e.kind === 'block' || e.kind === 'dirt') fx('shake');
-      say(cb, { w: e.w, x: e.x }).then(function () { if (!act.dead) ui(true); });
+      say(cb, { w: e.w, x: e.x, src: e.src }).then(function () { if (!act.dead) ui(true); });
     }
     (cfg.intro ? say(cb, { x: cfg.intro }) : Promise.resolve()).then(function () { if (!act.dead) ui(true); });
   }
