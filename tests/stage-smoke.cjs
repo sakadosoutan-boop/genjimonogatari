@@ -1,7 +1,8 @@
 // 3D 舞台（GENJI.Stage3D）だけを実ブラウザーで確かめる。実行: node tests/stage-smoke.cjs （数分かかる）
 // tools/stage-preview.html を file:// で開き、次を見る。
 //   - 高精細の人物のデータ（stage3d-hd-assets.js）が表紙のあとに裏で届き、人物が差し替わる（file:// でも）
-//   - 8 つの舞台 × 光で描け、真っ白・真っ黒にならない。コンソールのエラーが 0
+//   - 9 つの舞台 × 光で描け、真っ白・真っ黒にならない。コンソールのエラーが 0
+//   - 構図の決まり：顔が柱・簾・人に隠れない／臥す人と枕もとの人の顔がそろう／簾が下りる／組の人が殿舎に埋まらない／月が空にある
 //   - 全人物 × stage-spec.js の全姿勢を高精細版で作れる。寄り（focus）で顔が文字の窓（下 4 割）より上に来る
 //   - 画質 lite では簡素な人形のまま。遊び（wataru・kaimami）が最後まで進む
 //   - 女性・子どもは新しい頭（lady / woman / ama / girl。stage3d-portraits.js）で、肌の画像・左右の瞬きと表情がそろう。データは 8MB 以下
@@ -51,7 +52,54 @@ async function stages(browser) {
   }
   assert.deepEqual(errors, [], '舞台めぐり: エラーなし');
   await p.close();
-  console.log('✔ 8 つの舞台 × 光（高精細の人物）');
+  console.log('✔ 9 つの舞台 × 光（高精細の人物）');
+}
+
+/* 監査で見つかった構図の不具合が戻らないか */
+async function framing(browser, viewport, label) {
+  const { p, errors } = await open(browser, viewport, 'stage=soubou&bare=1&q=low');
+  await hdReady(p);
+  const shot = (scene, steps) => p.evaluate(async ([scene, steps]) => {
+    const St = window.GENJI.Stage3D, S = St._state;
+    S.hold = true; St.setScene(scene);
+    for (const [fn, ...a] of steps) { St[fn](...a); await null; await null; }
+    St._settle();
+    const r = St._frame(), pos = {}; S.order.forEach((k) => { pos[k] = S.figs[k].map((f) => { const q = f.root.position; return [q.x, q.y, q.z]; }); });
+    return { occl: r.occl, el: S.cam.el, safe: r.safe, w: S.w, heads: Object.fromEntries(r.figs.map((f) => [f.id, f.hp])), pos,
+      solids: S.set.solids, misu: (S.set.sudare || []).map((m) => m.userData.bottom), moon: S.scene.children.filter((o) => o.isSprite).length, dom: !!document.querySelector('.gj3-moon') };
+  }, [scene, steps]);
+  const inView = (r, id, why) => { const h = r.heads[id], s = r.safe; assert.ok(h && h[0] > s.x0 && h[0] < s.x1 && h[1] > s.y0 && h[1] < s.y1, label + ' ' + why + ': ' + id + ' の顔が見える範囲にある（' + h + '）'); };
+  /* 若紫 第三段：駆けてきた少女が座る。寄っている間に姿勢が変わっても、顔が見える側から撮り直す */
+  const nokiba = { stage: 'soubou', light: 'dusk', season: 'spring', cast: [{ id: 'amagimi', at: 'kami', pose: 'sit' }, { id: 'murasaki', at: 'kamiR', pose: 'stand' }, { id: 'shonagon', at: 'naka', pose: 'sit' }] };
+  let r = await shot(nokiba, [['focus', 'murasaki'], ['pose', 'murasaki', 'sit']]);
+  inView(r, 'murasaki', '少女の寄り'); assert.ok(r.occl < 0.35, label + ': 少女の顔が柱や簾に隠れない（' + r.occl + '）'); assert.ok(r.el < 0.7, label + ': 見下ろしの逃げ道に落ちない');
+  /* 簾が下りる */
+  assert.ok(r.misu.length && r.misu.every((b) => b > 0.8), label + ': はじめ簾は巻き上げてある');
+  r = await shot(nokiba, [['focus', 'kaki'], ['fx', 'misu']]);
+  assert.ok(r.misu.every((b) => b < 0.05), label + ': fx misu で簾が床まで下りる（' + r.misu + '）');
+  /* 臥す人と枕もとの人 */
+  for (const st of ['sato', 'seiryoden', 'iwaya']) {
+    r = await shot({ stage: st, light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'haha', at: 'naka', pose: 'sit' }] }, [['focus', 'haha']]);
+    inView(r, 'koui', st + ' 臥す人'); inView(r, 'haha', st + ' 枕もと');
+    assert.ok(r.occl < 0.35, label + ' ' + st + ': 枕もとの人が隠れない'); assert.ok(r.el < 0.95, label + ' ' + st + ': 真上から見ない');
+    r = await shot({ stage: st, light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }] }, [['focus', 'koui@yoko']]);
+    inView(r, 'koui', st + ' 横顔'); assert.ok(r.occl < 0.5, label + ' ' + st + ': 臥す人の顔が柱に掛からない（' + r.occl + '）');
+  }
+  /* 臥していた人が起きると、枕もとの人は間をあけて座り直す */
+  r = await shot({ stage: 'sato', light: 'night', season: 'spring', cast: [{ id: 'genji', at: 'naka', pose: 'lie' }, { id: 'koremitsu', at: 'naka', pose: 'sit' }] }, [['pose', 'genji', 'sit'], ['focus', 'genji', true]]);
+  inView(r, 'genji', '起き直った人');
+  const gap = Math.hypot(r.pos.genji[0][0] - r.pos.koremitsu[0][0], r.pos.genji[0][2] - r.pos.koremitsu[0][2]);
+  assert.ok(gap > 1.1 && gap < 2, label + ': 起き直った人と枕もとの人の間（' + gap + '）');
+  /* 後宮：三人組が殿舎に埋まらず、三人とも廊の上にいる */
+  r = await shot({ stage: 'kokyu', light: 'day', season: 'summer', cast: [{ id: 'kata', at: 'michi2' }] }, [['focus', 'michi2']]);
+  inView(r, 'kata', '後宮の三人組'); assert.equal(r.pos.kata.length, 3);
+  r.pos.kata.forEach((q) => assert.ok(!r.solids.some((b) => q[0] > b[0] && q[0] < b[3] && q[2] > b[2] && q[2] < b[5]), label + ': 三人組が殿舎に埋まらない（' + q + '）'));
+  /* 月は画面に貼らず、空にある */
+  r = await shot({ stage: 'sato', light: 'moon', season: 'autumn', cast: [] }, [['focus', 'tsuki']]);
+  assert.ok(r.moon >= 1 && !r.dom, label + ': 月が空にある');
+  assert.deepEqual(errors, [], label + ' 構図: エラーなし');
+  await p.close();
+  console.log('✔ ' + label + '：構図の決まり');
 }
 
 async function figures(browser, viewport, label) {
@@ -297,6 +345,8 @@ async function dist(browser) {
   const browser = await chromium.launch();
   try {
     await stages(browser);
+    await framing(browser, { width: 1180, height: 820 }, 'PC 1180×820');
+    await framing(browser, { width: 390, height: 844 }, 'スマホ縦 390×844');
     await heian(browser);
     const wide = await open(browser, {width:1920,height:999}, 'stage=seiryoden&bare=1&q=low');
     await hdReady(wide.p);
