@@ -15,7 +15,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 速い検査（npm test）に合格したら公開する。時間の掛かるブラウザーでの確認（ci.yml）は待たない
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -27,6 +40,8 @@ jobs:
           mkdir _site
           cp -r index.html src _site/
           touch _site/.nojekyll
+      - name: 版の印を付ける（新しい index.html に古い JS・CSS が混ざらないように）
+        run: node tools/stamp.mjs _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

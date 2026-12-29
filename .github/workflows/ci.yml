@@ -35,5 +35,26 @@ jobs:
         run: |
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
+      - name: 3D の起動まわり（切り替え・喪失・描画の休み・版の印）
+        run: npm run test:tech
       - name: 実ブラウザーでの画面確認（PC・スマホ縦・3D）
         run: npm run test:browser
+
+  # 3D の舞台と人物（軽い版：光と姿勢の組み合わせを減らし、遊びの通しは省く）
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright と Chromium
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: 舞台・人物の描画
+        run: node tests/stage-smoke.cjs
+        env:
+          QUICK: '1'
+          SKIP_ACT: '1'
