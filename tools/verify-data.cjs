@@ -79,6 +79,16 @@ function verify(G, only) {
     const askKinds = {};
     const target = (id, where) => { if (id && !nodeIds[id]) E(`${where}: 分岐先 ${id} がありません`); };
     const fxOk = (fx, where) => Object.keys(fx || {}).forEach((k) => { if (!meters[k]) E(`${where}: meter ${k} がありません`); });
+    /* カメラの寄り先：人物には「A+B」（二人を一枚に）と「@撮り方」を添えられる。見どころ（views）は人物を入れない絵 */
+    const camOk = (stage, at, cast, where) => {
+      const m = /^([^@+]+)(?:\+([^@]+))?(?:@(.+))?$/.exec(at);
+      if (!m) return E(`${where}: at の書き方 ${at} が不正`);
+      if (m[3] && !(S.shots || []).includes(m[3])) E(`${where}: 撮り方 @${m[3]} が不正`);
+      if (m[2] && !isChar(m[2])) E(`${where}: at の相手 ${m[2]} がありません`);
+      if ((m[2] || m[3]) && !isChar(m[1])) E(`${where}: 「+」「@」は人物にだけ付けられる（${at}）`);
+      if (!(S.views || []).includes(m[1])) slotOk(stage, m[1], where);
+      [m[1], m[2]].forEach((p) => { if (p && isChar(p) && !cast.includes(p)) W(`${where}: at の人物 ${p} はこの場面の cast にいません`); });
+    };
     const slotOk = (stage, at, where) => {
       if (!at || at === 'wide' || isChar(at)) return;
       const st = S.stages[stage];
@@ -118,14 +128,16 @@ function verify(G, only) {
         if (n.w && !isChar(n.w)) E(`${where}: 話し手 ${n.w} がありません`);
         if (n.b && !S.bubbles.includes(n.b)) E(`${where}: 吹き出し ${n.b} が不正`);
         if (n.fx && !S.fx.includes(n.fx)) E(`${where}: fx ${n.fx} が不正`);
+        if (n.fx === 'misu' && stage !== 'soubou') E(`${where}: fx misu（簾を下ろす）は、巻き上げた簾のある舞台（soubou）だけで使える`);
         if (n.sfx && !S.sfx.includes(n.sfx)) E(`${where}: sfx ${n.sfx} が不正`);
-        if (n.at) { slotOk(stage, n.at, where); if (isChar(n.at) && !cast.includes(n.at)) W(`${where}: at の人物 ${n.at} はこの場面の cast にいません`); }
+        if (n.at) camOk(stage, n.at, cast, where);
         Object.keys(n.pose || {}).forEach((p) => { if (!isChar(p)) E(`${where}: pose の人物 ${p} がありません`); if (!S.poses.includes(n.pose[p])) E(`${where}: 姿勢 ${n.pose[p]} が不正`); if (!cast.includes(p)) W(`${where}: pose の人物 ${p} は cast にいません`); });
         Object.keys(n.pose || {}).forEach((p) => { if (n.pose[p] === 'stroke' && cast.length < 2) E(`${where}: stroke（撫でる）の相手がいません`); });
         if (G.plain(n.x).length > 130) W(`${where}: 一度に出す文が長い（${G.plain(n.x).length} 字）。スマホでは 130 字までが読みやすい`);
       } else if (t === 'gen') {
         if (!gens[n.g]) E(`${where}: 原文の段 ${n.g} がありません`); usedGen[n.g] = true;
       } else if (t === 'ask') {
+        if (n.at) camOk(stage, n.at, cast, where);
         if (!S.askKinds.includes(n.k)) E(`${where}: ask の k が不正（${n.k}）`);
         askKinds[n.k] = (askKinds[n.k] || 0) + 1;
         if (!n.q) E(`${where}: q がありません`);

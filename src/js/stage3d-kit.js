@@ -487,6 +487,20 @@
         g.save(); g.translate(0, 32); g.scale(1, 0.22); g.translate(0, -32); g.fillStyle = gr; g.fillRect(0, -200, w, 464); g.restore();
       }, false);
     },
+    /* 霞の海：まん中は透け、外へ行くほど濃い（北山の麓） */
+    umi: function () {
+      return tex('umi', 512, 512, function (g, w, h) {
+        g.clearRect(0, 0, w, h);
+        var gr = g.createRadialGradient(256, 256, 34, 256, 256, 256), r = K.rng(12), i;
+        [[0, 0], [0.12, 0.12], [0.24, 0.6], [0.36, 0.9], [0.5, 1], [1, 1]].forEach(function (c) { gr.addColorStop(c[0], 'rgba(255,255,255,' + c[1] + ')'); });
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        for (i = 0; i < 26; i++) {   /* 縁に、横へたなびく濃淡 */
+          var a = r() * PI * 2, q = 58 + r() * 46, x = 256 + Math.cos(a) * q, y = 256 + Math.sin(a) * q, rx = 26 + r() * 30;
+          var e = g.createRadialGradient(0, 0, 1, 0, 0, rx); e.addColorStop(0, 'rgba(255,255,255,.5)'); e.addColorStop(1, 'rgba(255,255,255,0)');
+          g.save(); g.translate(x, y); g.scale(1, 0.3); g.fillStyle = e; g.fillRect(-rx, -rx, rx * 2, rx * 2); g.restore();
+        }
+      }, false);
+    },
     glow: function () {
       return tex('glow', 64, 64, function (g) {
         var gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);

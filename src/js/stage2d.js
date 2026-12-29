@@ -18,12 +18,13 @@
   var STAGE_SLOT = {
     kokyu: { seiryoden: [40, 76], kokiden: [42, 44], kiritsubo: [128, 26], michi1: [108, 36], michi2: [88, 50], michi3: [64, 64] },
     watadono: { oku: [112, 30], temae: [48, 78] },
+    iwaya: { kami: [84, 44], naka: [74, 66], nakaL: [48, 66], nakaR: [104, 66], sunoko: [30, 78], to: [26, 70], niwa: [20, 88] },
     kitayama: { takami: [112, 34], sakamichi: [72, 66], iwaya: [40, 40] },
     soubou: { kaki: [80, 93], kakiL: [50, 93], kakiR: [110, 93], jibutsu: [40, 38], kamiR: [94, 40] }   // kamiR：尼君（kami）のすぐそば
   };
   var AUTO = ['naka', 'nakaL', 'nakaR', 'kami', 'shimo', 'kamiL', 'kamiR', 'shimoL', 'shimoR', 'sunoko', 'to', 'misu', 'niwa'];
   var KEIGO = { sonkei: ['尊敬', '#6a3d8f'], kenjo: ['謙譲', '#2f5d8c'], teinei: ['丁寧', '#4a7a32'] };   // UI の凡例・3D の矢印と同じ系統
-  var LIGHT = { dawn: ['#f3c9c2', .16], day: ['#fff', 0], dusk: ['#d9783a', .24], night: ['#141a3a', .5], moon: ['#1c2550', .4] };
+  var LIGHT = { dawn: ['#f3c9c2', .16], day: ['#fff', 0], dusk: ['#d9783a', .24], night: ['#141a3a', .3], moon: ['#1c2550', .3] };
   var SKY = { dawn: ['#f6d8cf', '#f7ecd6'], day: ['#dfe9ea', '#f5efdc'], dusk: ['#e9a56c', '#f2dcb4'], night: ['#1a2040', '#3a3f5e'], moon: ['#222a52', '#59608a'] };
 
   var S = { el: null, wrap: null, svg: null, layer: {}, ctl: null, scene: null, stage: null, cast: {}, order: [], act: null, fxT: null };
@@ -36,6 +37,10 @@
     return st[at] || SLOT[at] || null;
   }
 
+  /* 見どころ（stage-spec の views）：灯・月 */
+  var VIEW = { akari: [24, 36], tsuki: [134, 20] };
+  function parseAt(at) { var m = /^([^@+]+)(?:\+([^@]+))?(?:@(.+))?$/.exec(at || '') || []; return { at: m[1] || null, mate: m[2] || null }; }
+
   /* ---------- 人形（襲の色の重なり＋印の一字）。原点は裾の中央 ---------- */
   function mound(w, h, fill, extra) {
     return '<path d="M' + (-w) + ' 0 Q' + (-w * .92) + ' ' + (-h * .78) + ' 0 ' + (-h) + ' Q' + (w * .92) + ' ' + (-h * .78) + ' ' + w + ' 0 Z" fill="' + fill + '"' + (extra || '') + '/>';
@@ -46,6 +51,7 @@
     var col = look.colors && look.colors.length ? look.colors : ['#b9a7c9'];
     var kind = look.kind || 'juni', k = '', i;
     var female = /juni|kouchiki|shojo|ama/.test(kind), small = { shojo: .8, warawa: .68, chigo: .5 }[kind] || 1;
+    if (pose === 'lie') return '<g class="gj-s2-body gj-s2-lie" transform="scale(' + small + ')">' + lieInner(c, kind, col, female) + '</g>';
     var standing = pose === 'stand' || pose === 'run' || pose === 'peek';
     var hy = female ? -11 : -13;            // 頭の高さ
     var ink = ' stroke="rgba(38,22,30,.55)" stroke-width=".22" stroke-linejoin="round"';
@@ -93,6 +99,7 @@
     if (kind === 'warawa' || kind === 'chigo') k += '<circle cx="-2.4" cy="' + (hy + .2) + '" r=".9" fill="#17131a"/><circle cx="2.4" cy="' + (hy + .2) + '" r=".9" fill="#17131a"/>';
     // 姿勢ごとの小道具
     if (pose === 'fan') k += '<path d="M-3.6 ' + (hy + 2.2) + ' L0 ' + (hy - 1.6) + ' L3.6 ' + (hy + 2.2) + ' Q0 ' + (hy + 3.4) + ' -3.6 ' + (hy + 2.2) + ' Z" fill="#e2c26a" stroke="#8a6a24" stroke-width=".25"/>';
+    if (pose === 'utsumuku') k += '<path d="M-3 ' + (hy + .4) + ' Q-2.6 ' + (hy + 3.6) + ' -1.6 ' + (hy + 4) + ' L-1.5 ' + (hy - .6) + ' Z M3 ' + (hy + .4) + ' Q2.6 ' + (hy + 3.6) + ' 1.6 ' + (hy + 4) + ' L1.5 ' + (hy - .6) + ' Z" fill="#17131a"/>';
     if (pose === 'weep') k += '<ellipse cx="-.6" cy="' + (hy + .9) + '" rx="3.4" ry="2" fill="' + col[0] + '" stroke="rgba(30,20,30,.4)" stroke-width=".2"/>';
     if (pose === 'pray') k += '<path d="M-.7 ' + (hy + 5) + ' L0 ' + (hy + 3.2) + ' L.7 ' + (hy + 5) + ' Z" fill="#f6ecdc" stroke="#6a5540" stroke-width=".2"/>';
     if (pose === 'write') k += '<rect x="2.6" y="-3.2" width="5" height="2.2" fill="#fbf6e8" stroke="#8a7a5a" stroke-width=".2" transform="rotate(-8 5 -2)"/>';
@@ -108,11 +115,24 @@
     if (standing && female) tf += ' scale(.86,1.2)';
     if (standing && !female) tf += ' scale(.95,1.12)';
     if (pose === 'bow') tf += ' translate(0,-1) rotate(58) scale(.95)';
-    if (pose === 'lie') tf += ' translate(-4,-2.4) rotate(84)';
     if (pose === 'peek') tf += ' rotate(-13)';
     if (pose === 'run') tf += ' rotate(11)';
     if (pose === 'turn') tf += ' scale(-1,1) rotate(-7)';
     return '<g class="gj-s2-body' + (pose === 'run' ? ' gj-s2-run' : '') + '" transform="' + tf + '">' + k + '</g>' + (flat ? '<g transform="scale(' + small + ')">' + seal + '</g>' : '');
+  }
+  /* 臥す姿：畳の上に横になり、枕に頭（右）をのせ、衾（ふすま）を掛ける。印は衾の上に立てたまま */
+  function lieInner(c, kind, col, female) {
+    var line = ' stroke="rgba(38,22,30,.55)" stroke-width=".22" stroke-linejoin="round"', k = '';
+    k += '<rect x="-14.5" y="-1.4" width="29" height="3.6" rx=".5" fill="#c9c08a" stroke="#4a5040" stroke-width=".45"/>';
+    if (female && kind !== 'ama') k += '<path d="M8.6 -5.6 Q13.4 -6.2 13.6 -2.4 Q13.4 .8 6 1.3 Q-1 1.7 -6.5 1.4 Q0 .4 5.4 -.4 Q7.4 -2 8.6 -5.6 Z" fill="#17131a"/>';
+    k += '<rect x="7" y="-2.2" width="5.6" height="2.5" rx=".7" fill="#5b3a66"' + line + '/>';
+    k += '<ellipse cx="9.4" cy="-3.9" rx="2.5" ry="2.2" fill="#f6ecdc" stroke="rgba(60,40,30,.45)" stroke-width=".2"/>';
+    k += kind === 'hoshi' || kind === 'so' ? '' : '<path d="M8.7 -6.1 Q12.6 -6.6 12.2 -2.6 Q11.2 -2.2 10.8 -3.2 Q10.6 -5 8.7 -6.1 Z" fill="' + (kind === 'ama' ? '#3f3b3e' : '#17131a') + '"/>';
+    k += '<path d="M7.7 -4.5 q.5 .35 1 .05 M7.6 -3 q.35 .2 .7 .05" stroke="#2a2024" stroke-width=".26" fill="none" stroke-linecap="round"/>';
+    k += '<path d="M7.4 -1.2 Q5.4 -5.4 .4 -5.5 Q-8 -5.4 -13.4 -2.2 Q-14.4 -.4 -13.6 1 L6.6 1 Q7.8 0 7.4 -1.2 Z" fill="' + col[0] + '"' + line + '/>';
+    k += '<path d="M7.4 -1.2 Q5.4 -5.4 .4 -5.5 L-1.2 -5.5 Q3.6 -4.6 4.6 1 L6.6 1 Q7.8 0 7.4 -1.2 Z" fill="' + (col[1] || '#f3ecdc') + '"' + line + '/>';
+    k += '<path d="M-3.4 -4.8 Q-1.2 -2.6 -1.4 1 M-8.4 -3.8 Q-6.6 -2 -6.8 1" stroke="rgba(30,20,30,.22)" stroke-width=".25" fill="none"/>';
+    return k + '<circle cx="-4.4" cy="-2" r="2.3" fill="#fbf5e6" stroke="' + col[0] + '" stroke-width=".5"/><text x="-4.4" y="-.9" text-anchor="middle" font-size="3" fill="#3a2230">' + esc(c.seal || String(c.name || '?').charAt(0)) + '</text>';
   }
   /** 人物一覧などで使う、単体の人形の SVG 文字列。 */
   function dollSVG(id, pose) {
@@ -206,6 +226,17 @@
       k += '<path d="M30 44 q10 -8 20 0 v6 h-20 Z" fill="#5d6a5a"/><text x="40" y="49" text-anchor="middle" font-size="3" fill="#eee">岩屋</text>';
       return k + '<rect y="50" width="160" height="12" fill="#fff" opacity=".28"/>';
     },
+    iwaya: function () {
+      /* 岩の洞の中：奥に壇と金の仏、左の口に外の光と桜、床に筵 */
+      var k = '<rect width="160" height="100" fill="#4a4038"/><path d="M0 100 V30 Q10 12 26 20 Q40 6 62 14 Q84 2 108 12 Q136 6 160 26 V100 Z" fill="#6b5d50"/>';
+      k += '<path d="M0 34 Q14 24 34 34 L40 60 L30 100 H0 Z" fill="#dfe6d8"/><path d="M0 60 Q14 46 36 58 L32 100 H0 Z" fill="#8fa98a"/>';
+      [[8, 46], [16, 40], [24, 48], [12, 54], [28, 42]].forEach(function (p) { k += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4.4" fill="#f3d3dc" opacity=".92"/>'; });
+      k += '<path d="M34 32 Q48 44 42 62 Q46 80 34 100 L52 100 Q60 74 52 56 Q54 38 34 32 Z" fill="#5a4d42"/><path d="M42 74 Q90 58 160 72 V100 H34 Z" fill="#8b7760"/>';
+      [[66, 22, 74, 40], [92, 18, 88, 36], [128, 20, 134, 44], [148, 34, 144, 58]].forEach(function (l) { k += '<path d="M' + l[0] + ' ' + l[1] + ' L' + l[2] + ' ' + l[3] + '" stroke="#3c332c" stroke-width=".7" opacity=".6"/>'; });
+      k += '<rect x="106" y="46" width="26" height="9" fill="#3d2a1c"/><rect x="104" y="44.6" width="30" height="1.8" fill="#201713"/><circle cx="119" cy="35" r="4.6" fill="none" stroke="#e2c26a" stroke-width=".8"/><circle cx="119" cy="35" r="1.9" fill="#e2c26a"/><path d="M114.6 44.6 Q114.6 37.4 119 37.4 Q123.4 37.4 123.4 44.6 Z" fill="#e2c26a"/>';
+      k += '<circle cx="109" cy="42" r="1.4" fill="#f3d3dc"/><circle cx="129" cy="42" r="1.4" fill="#f3d3dc"/><polygon points="62,60 118,60 114,72 56,72" fill="#a8925c" stroke="#6b5a34" stroke-width=".4"/>';
+      return k;
+    },
     soubou: function () {
       var k = room({ floor: '#c2a274', tatami: '#b4b888', kicho: '#c8c6c0', misu: '#5b4a3a', garden: '#9fb088' });
       k += '<g><rect x="33" y="24" width="12" height="9" fill="#3d2a1c"/><rect x="35.5" y="26" width="7" height="6" fill="#e2c26a"/><text x="39" y="31" text-anchor="middle" font-size="3.4" fill="#5a3a12">仏</text></g>';
@@ -215,7 +246,7 @@
   };
   /** 絵の外（縦長の画面で見える上下）を空と地でつなぎ、境目を金雲（すやり霞）で隠す。 */
   function edge(stage, light) {
-    var low = { kokyu: '#d9cfa6', watadono: '#b9bf98', kitayama: '#6f8f6c' }[stage] || '#b8a070';
+    var low = { kokyu: '#d9cfa6', watadono: '#b9bf98', iwaya: '#8b7760', kitayama: '#6f8f6c' }[stage] || '#b8a070';
     var k = '<rect x="-80" y="-160" width="320" height="162" fill="url(#gj-s2-sky)"/><rect x="-80" y="98" width="320" height="170" fill="' + low + '"/>';
     k += '<rect x="-80" y="98" width="320" height="170" fill="url(#gj-s2-low)"/>';
     return k;
@@ -342,7 +373,7 @@
     S.layer.front.innerHTML = n.stage === 'soubou' ? fence() : '';
     S.layer.tint.innerHTML = '<rect x="-80" y="-160" width="320" height="430" fill="' + LIGHT[light][0] + '" opacity="' + LIGHT[light][1] + '" pointer-events="none"/>' +
       (light === 'moon' ? '<circle cx="138" cy="14" r="6" fill="#f6efc8" opacity=".95"/>' : '') +
-      (light === 'night' ? '<circle cx="24" cy="30" r="9" fill="#f2c56a" opacity=".22"/>' : '');
+      (light === 'night' || light === 'moon' ? '<circle cx="24" cy="30" r="13" fill="#f2c56a" opacity=".2"/><circle cx="24" cy="30" r="6" fill="#f8d98a" opacity=".34"/><path d="M24 32 V52 M19 52 H29" stroke="#201713" stroke-width="1"/><ellipse cx="24" cy="32" rx="3.4" ry="1" fill="#201713"/><path d="M24 26 Q26 29.4 24 31.4 Q22 29.4 24 26 Z" fill="#fff0b8"/>' : '');
     S.layer.arrows.innerHTML = '';
     S.layer.cast.innerHTML = '';
     S.cast = {}; S.order = []; S.age = {};
@@ -357,7 +388,7 @@
       if (hk) { S.cast[id] = { el: g(), x: S.cast[hk].x + 1, y: S.cast[hk].y - 2, at: at, pose: 'held', held: hk }; return; }
       var xy = slotXY(n.stage, at).slice();
       var lieAt = used[at] && S.order.some(function (k) { return S.cast[k].at === at && S.cast[k].pose === 'lie'; });
-      if (lieAt) { xy[0] += 10 + 7 * (used[at] - 1); xy[1] -= 3; }       // 臥している人のかたわら（少し奥）に
+      if (lieAt) { xy[0] += used[at] > 1 ? -5 : 10; xy[1] -= 6; }       // 臥している人の枕もと（少し奥）に
       else if (used[at]) { xy[0] += 7 * used[at]; xy[1] += 2 * used[at]; }   // 同じ場所に重なるときは少しずらす
       used[at] = (used[at] || 0) + 1;
       addDoll(id, xy, typeof c === 'object' ? c.pose : null);
@@ -373,8 +404,11 @@
   }
   function focus(at) {
     if (!S.cam) return;
-    var xy = null;
-    if (at && at !== 'wide') xy = S.cast[at] ? [S.cast[at].x, S.cast[at].y - 8] : slotXY(S.stage, at);
+    var xy = null, q = parseAt(at), mt = q.mate && S.cast[q.mate]; at = q.at;
+    if (S.stage === 'soubou' && at === 'kaki') at = 'wide';   // 垣から見る絵は、部屋と垣の両方を見せる
+    if (VIEW[at]) xy = VIEW[at];
+    else if (S.cast[at] && mt) xy = [(S.cast[at].x + mt.x) / 2, (S.cast[at].y + mt.y) / 2 - 8];
+    else if (at && at !== 'wide') xy = S.cast[at] ? [S.cast[at].x, S.cast[at].y - 8] : slotXY(S.stage, at);
     if (!xy) { S.cam.setAttribute('style', 'transform:none'); return; }
     // 見えている範囲の中心へ寄せる。絵の外が見えすぎないように留める
     var z = VB.w < W ? 1.35 : 1.55, cx = VB.x + VB.w / 2, cy = VB.y + VB.h / 2;
@@ -398,6 +432,15 @@
     if (p === 'stroke') S.order.forEach(function (k) { var o = S.cast[k]; if (k === id) return; var d = Math.abs(o.x - c.x) + Math.abs(o.y - c.y) * 0.5; if (d < bd) { bd = d; dir = o.x < c.x ? -1 : 1; } });
     c.el.innerHTML = '<ellipse cx="0" cy=".4" rx="7.5" ry="1.6" fill="rgba(30,20,10,.22)"/>' + dollInner(id, p, dir);
   }
+  /* 簾を下ろす（僧坊）：部屋の人々の手前・垣の源氏の奥に、上から下りてくる。場面が替わるまで下りたまま */
+  function lowerMisu() {
+    if (S.stage !== 'soubou' || S.layer.cast.querySelector('.gj-s2-misu')) return;
+    var e = g('gj-s2-misu'), k = '', i;
+    for (i = 0; i < 4; i++) k += '<g transform="translate(' + (3 + i * 34) + ' 18)"><rect width="33" height="62" fill="#c9ab62"/><rect width="33" height="62" fill="url(#gj-s2-reed)"/><path d="M8 0V62 M16.5 0V62 M25 0V62" stroke="#6b4a26" stroke-width=".9"/><rect width="33" height="3.4" fill="#5f6a48"/><rect y="59" width="33" height="3" rx="1.4" fill="#8a6a34"/></g>';
+    e.innerHTML = k;
+    var front = S.order.map(function (id) { return S.cast[id]; }).filter(function (c) { return c.y > 85 && c.el.parentNode === S.layer.cast; }).sort(function (a, b) { return a.y - b.y; })[0];
+    S.layer.cast.insertBefore(e, front ? front.el : null);
+  }
   function fx(name) {
     if (!S.box) return;
     var list = (G.stageSpec && G.stageSpec.fx) || [];
@@ -405,6 +448,7 @@
     S.box.classList.remove('gj-fx-shake', 'gj-fx-flash', 'gj-fx-dim');
     S.fxEl.innerHTML = '';
     clearTimeout(S.fxT);
+    if (name === 'misu') { lowerMisu(); return; }
     if (name === 'shake' || name === 'flash' || name === 'dim') {
       void S.box.offsetWidth;
       S.box.classList.add('gj-fx-' + name);

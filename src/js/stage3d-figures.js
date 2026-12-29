@@ -31,6 +31,7 @@
     sit:   { lean: 0.06, hp: 0.08, lf: 0.62, ls: 0.10, rf: 0.62, rs: 0.10 },
     stand: { st: 1, lean: 0.03, hp: 0.04, lf: 0.28, ls: 0.10, rf: 0.28, rs: 0.10 },
     bow:   { lean: 1.12, hp: 0.30, lf: 1.45, ls: 0.22, rf: 1.45, rs: 0.22 },
+    utsumuku: { lean: 0.2, hp: 0.5, lf: 0.62, ls: 0.1, rf: 0.62, rs: 0.1 },
     fan:   { lean: 0.08, hp: 0.10, hy: -0.18, lf: 0.6, ls: 0.1, rf: 2.05, rs: -0.42, prop: 'fan' },
     weep:  { lean: 0.34, hp: 0.38, lf: 0.75, ls: 0.05, rf: 2.2, rs: -0.46, anim: 'weep' },
     lie:   { lie: 1, lean: -1.38, hp: 0.25, lf: 0.2, ls: 0.25, rf: 0.2, rs: 0.25, prop: 'fusuma' },

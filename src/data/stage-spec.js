@@ -24,21 +24,29 @@
       sato:      { name: '更衣の里邸', note: '母北の方の家。荒れかけた庭、野分のあとの夕月夜', slots: [] },
       /* 若紫 */
       kitayama:  { name: '北山', note: '山の全景。山桜の盛り、霞。高みから僧坊を見下ろす', slots: ['takami', 'sakamichi', 'iwaya'] },
+      iwaya:     { name: '聖の岩屋', note: '岩の洞の中の近景。奥に本尊の壇と灯、左の口の外に山桜。kami は聖の座', slots: [] },
       soubou:    { name: '北山の僧坊', note: '小柴垣をめぐらした僧坊。西面に持仏を据えた部屋。kami は尼君の座、kaki は垣の外で源氏が覗く位置',
                    slots: ['kaki', 'kakiL', 'kakiR', 'jibutsu'] }
     },
     lights:  ['dawn', 'day', 'dusk', 'night', 'moon'],
     seasons: ['spring', 'summer', 'autumn', 'winter'],
     /* 姿勢 */
-    poses:   ['stand', 'sit', 'bow', 'fan', 'weep', 'lie', 'peek', 'run', 'write', 'pray', 'turn', 'hold', 'stroke'],
+    poses:   ['stand', 'sit', 'bow', 'fan', 'weep', 'lie', 'peek', 'run', 'write', 'pray', 'turn', 'hold', 'stroke', 'utsumuku'],
     /*   stand 立つ / sit 座る（居る） / bow 平伏 / fan 扇で顔を隠す / weep 袖で顔をおおう / lie 臥す（病）
      *   peek のぞく / run 走る / write 書く / pray 手を合わせる・経を読む / turn 顔をそむける / hold 幼子を抱く
  *   stroke そばに座る子の髪をなでる（いちばん近い子の頭へ手をのばす）
+ *   utsumuku 座ったまま目を伏せてうつむく（平伏の bow より浅い）
  *   hold の人と同じ立ち位置に幼子（chigo の人物）を置くと、その幼子は抱かれた嬰児として腕の中に描く（別の人形は立てない） */
     /* 年ごろ（cast の age）：人物表の姿とは別の年ごろで出す。chigo＝幼子（三つほどまで）／warawa＝童（七〜十二ほど。元服前） */
     ages:    ['chigo', 'warawa'],
-    /* カメラの寄り先（at）：'wide'、人物 id、立ち位置の名前のどれか */
-    fx:      ['shake', 'petals', 'leaves', 'rain', 'mist', 'dim', 'flash', 'wind'],
+    /* カメラの寄り先（at）：'wide'、人物 id、立ち位置の名前、見どころ（views）のどれか。
+     * 人物 id には「A+B」（二人を一枚に収める）と「@撮り方」（shots）を添えられる。例：'koui@yoko'、'mikado+koui'、'haha@ushiro' */
+    views:   ['akari', 'tsuki'],
+    /*   akari 灯（ともしび。人物を入れない静かな絵） / tsuki 庭ごしの軒と空（月の光なら月が入る低い構図） */
+    shots:   ['mae', 'yoko', 'ushiro', 'hiki'],
+    /*   mae 正面から一人だけ / yoko 横顔 / ushiro 後ろ姿 / hiki 全身の引き */
+    fx:      ['shake', 'petals', 'leaves', 'rain', 'mist', 'dim', 'flash', 'wind', 'misu'],
+    /*   misu 巻き上げた簾を下ろす（場面が替わるまで下りたまま）。僧坊では at: 'kaki' と合わせ、垣の外から見せる */
     sfx:     ['koto', 'fue', 'kane', 'suzume', 'kaze', 'ame', 'mushi', 'ashioto', 'to', 'namida', 'kinu', 'sudare', 'ougi'],
     /*   to 戸／kinu 衣ずれ／sudare 簾が下りる／ougi 扇を鳴らす */
     /* 場面の音楽（music）：off 静かに消す／low ごく小さく／on 戻す */

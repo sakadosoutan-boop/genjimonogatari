@@ -25,14 +25,10 @@
     radial-gradient(140% 120% at 50% 40%, rgba(0,0,0,0) 55%, rgba(6,8,20,.5) 100%); }
 .gj3-root[data-light="dusk"] .gj3-kumo { filter: saturate(1.15) hue-rotate(-8deg); }
 
-/* 夕月夜の月（moon の光のときだけ） */
-.gj3-moon { position: absolute; left: 9%; top: 7%; width: clamp(34px, 7vmin, 64px); aspect-ratio: 1; border-radius: 50%; pointer-events: none; opacity: 0;
-  background: radial-gradient(circle at 42% 40%, #fbf8e6 0 55%, #e9e2bc 100%); box-shadow: 0 0 28px 10px rgba(240,236,200,.35); transition: opacity .8s; }
-.gj3-root[data-light="moon"] .gj3-moon { opacity: .95; }
-
 /* 効果の幕：dim（かげる）・flash（ひらめく）・mist（霞）・rain */
 .gj3-veil { position: absolute; inset: 0; pointer-events: none; background: rgba(12,10,24,0); transition: background 1.2s; }
-.gj3-veil.gj3-dim { background: rgba(12,10,24,.46); }
+/* かげり：灰色を重ねず、藍をかけ合わせて色味を残したまま沈める */
+.gj3-veil.gj3-dim { background: rgba(128,104,146,.74); mix-blend-mode: multiply; }
 .gj3-veil.gj3-misty { background: linear-gradient(rgba(255,255,255,.34), rgba(255,255,255,.12) 45%, rgba(255,255,255,.3)); }
 .gj3-veil.gj3-rainy { background: rgba(40,50,70,.2); }
 .gj3-veil.gj3-dim.gj3-misty { background: rgba(40,40,60,.42); }
@@ -49,7 +45,7 @@
 .gj3-arrow-head { fill: var(--c); stroke: rgba(255,252,240,.9); stroke-width: 1.5; stroke-linejoin: round; }
 .gj3-arrow-text { fill: var(--c); font-size: 14px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: rgba(255,252,240,.95); stroke-width: 4px; }
 @keyframes gj3-flow { to { stroke-dashoffset: -16; } }
-.gj3-legend { position: absolute; left: 50%; top: max(8px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+.gj3-legend { position: absolute; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 40px); /* 場所の札の下に置く */ transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
   max-width: 92%; padding: 5px 12px; border-radius: 999px; background: rgba(252,247,232,.9); border: 1px solid rgba(92,63,42,.35); font-size: 13px; color: #3a2c20; pointer-events: none; }
 .gj3-legend[hidden] { display: none; }
 .gj3-legend-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
@@ -119,3 +115,13 @@
 @media (prefers-reduced-motion: reduce) { .gj3-chev.gj3-show { animation: none; } }
 /* 歩きながら読む文の札 */
 .gj-tag.flow { background: rgba(93,122,74,.14); color: #3d5a2e; border: 1px solid rgba(93,122,74,.4); }
+
+/* 垣間見：柴が鳴って身を縮める間、目の前が暗くせばまる */
+.gj3-vig { transition: box-shadow .35s ease; }
+.gj3-vig.gj3-kasa { box-shadow: inset 0 0 150px 50px rgba(20,12,6,.72); }
+.gj3-go.gj3-wait { opacity: .45; }
+
+/* 絵巻：簾がするすると下りる */
+.gj-s2-misu { clip-path: inset(0 0 0 0); animation: gj-s2-misu 1.9s cubic-bezier(.4, 0, .5, 1) backwards; }
+@keyframes gj-s2-misu { from { clip-path: inset(0 0 100% 0); } }
+@media (prefers-reduced-motion: reduce) { .gj-s2-misu { animation: none; } }
