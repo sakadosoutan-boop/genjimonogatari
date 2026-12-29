@@ -297,7 +297,7 @@
     sc.add(sun); sc.add(sun.target);
     if (L.moon && !opt.custom) moonDisc(sc);
     /* 顔の補助光：カメラの位置からやわらかく当てる（逆光・暗い室内でも話し手の顔が読めるように）。寄っているときは強める */
-    S.fill = new T.DirectionalLight(0xfff0e4, 0); sc.add(S.fill); sc.add(S.fill.target); S.fillK = L.dark ? 0.55 : 0.32;
+    S.fill = new T.DirectionalLight(0xfff0e4, 0); sc.add(S.fill); sc.add(S.fill.target); S.fillK = (L.dark ? 0.55 : 0.32) * (set.fill || 1);
     (set.lamps || []).slice(0, 2).forEach(function (l) { if (!L.lamp) return; var p = new T.PointLight(0xffb060, L.lamp, 9, 1.6); p.position.set(l.x, l.y, l.z); sc.add(p); l.light = p; });
     /* 話し手の足もとの光の輪 */
     S.ring = new T.Mesh(K.G.plane(), K.mat('#ffe9b0', { basic: true, map: K.tex.glow(), transparent: true, depthWrite: false, add: true, fog: false, opacity: 0.999 }));
@@ -925,13 +925,13 @@
       else s.o.rotation[s.ax] = wave * s.amp * wa + S.wind * s.amp * (s.ax === 'x' ? 4 : 3);
     });
     (set.drift || []).forEach(function (d) { d.o.position.x = d.x + Math.sin(t * d.sp * (set.outdoor ? 1.5 : 0.5) + d.x) * (set.outdoor ? 7 : 2.5); d.o.material.opacity = 0.8; });
-    (set.lamps || []).forEach(function (l) { var fl = 0.9 + Math.sin(t * 11 + l.x) * 0.06 + Math.sin(t * 23) * 0.04; l.s.scale.set(0.7 * fl, 0.7 * fl, 1); if (l.light) l.light.intensity = S.L.lamp * fl; });
+    (set.lamps || []).forEach(function (l) { var fl = 0.9 + Math.sin(t * 11 + l.x) * 0.06 + Math.sin(t * 23) * 0.04; l.s.scale.set(0.7 * fl * (l.k || 1), 0.7 * fl * (l.k || 1), 1); if (l.light) l.light.intensity = S.L.lamp * fl; });
     if (S.act && S.act.frame) S.act.frame(dt, t, elapsed === undefined ? dt : elapsed); else applyCam(dt);
     if (S.shake > 0) { S.shake -= dt; var a = S.shake * 0.16 * (set.figScale || 1); S.camera.position.x += Math.sin(t * 61) * a; S.camera.position.y += Math.cos(t * 53) * a * 0.7; }
     /* 話し手の光の輪 */
     var sp = S.speaker && S.figs[S.speaker] && S.figs[S.speaker][0], rm = S.ring.material;
-    rm.opacity += ((sp ? 0.5 : 0) - rm.opacity) * (1 - Math.exp(-dt * 5));
-    if (sp) { var fs = set.figScale || 1; S.ring.position.set(sp.root.position.x, sp.root.position.y + 0.03, sp.root.position.z); S.ring.scale.set(2.6 * fs, 1, 2.6 * fs); }
+    rm.opacity += ((sp ? 0.62 : 0) - rm.opacity) * (1 - Math.exp(-dt * 5));
+    if (sp) { var fs = set.figScale || 1; S.ring.position.set(sp.root.position.x, sp.root.position.y + 0.03, sp.root.position.z); S.ring.scale.set(3.3 * fs, 1, 3.3 * fs); }
     S.ring.visible = rm.opacity > 0.01;
     /* 霞 */
     var fogFar = S.mistOn ? 60 * Math.max(1, (set.figScale || 1)) + S.cam.dist : Math.max(240, S.cam.dist * 2.6);

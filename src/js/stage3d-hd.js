@@ -932,6 +932,7 @@
     /* 材質：装束（頂点色×絹の地紋）・髪 */
     this.mat = new T.MeshStandardMaterial({ vertexColors: true, map: this.fem && (look.kind === 'juni' || look.kind === 'kouchiki') ? maruTex() : silkTex(), bumpMap: silkBump(), bumpScale: 0.0004, roughness: 0.74, metalness: 0, side: T.DoubleSide });
     this.mat.emissive = new T.Color(0, 0, 0);
+    this.mat.onBeforeCompile = rimOnly;   // 話し手の光は輪郭にだけ差す（黒い袍を灰色に変えない）
     this.hmat = hairMat(this.fem || this.child ? '#120f14' : '#17131a', true);
     if (isHeian(this.headLook.role)) this.hmat = lockMat('#1d1512');
     this.root = new T.Group(); this.root.scale.setScalar(this.scale);
@@ -1926,6 +1927,9 @@
     if (this.sleeveL && (b.lx !== c.lfx || b.lz !== c.lfz)) { bendSleeve(this.sleeveL.geometry, c.lfx, c.lfz); this._placeFore(1, c.lfx, c.lfz); b.lx = c.lfx; b.lz = c.lfz; }
     if (this.sleeveR && (b.rx !== c.rfx || b.rz !== c.rfz)) { bendSleeve(this.sleeveR.geometry, c.rfx, c.rfz); this._placeFore(-1, c.rfx, c.rfz); b.rx = c.rfx; b.rz = c.rfz; }
   };
+  function rimOnly(sh) {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 5.0);');
+  }
   HFig.prototype.speak = function (on) { this.spkT = on ? 1 : 0; };
   HFig.prototype.update = function (dt, t) {
     var c = this.cur, g = this.tgt, k = 1 - Math.exp(-dt * 6), i, key, P = this.P, ph = this.ph, PK = HKEYS;
@@ -1968,7 +1972,7 @@
       var inf = h.skin.morphTargetInfluences;
       if (inf) { var neu = P.anim === 'weep' || this.pose === 'lie' || this.pose === 'bow' || this.pose === 'pray' || this.pose === 'write' ? 1 : 0; inf[0] += (neu - inf[0]) * (1 - Math.exp(-dt * 4)); }
     }
-    var e = this.spk * 0.06; this.mat.emissive.setRGB(e, e * 0.9, e * 0.62);
+    var e = this.spk * 0.25; this.mat.emissive.setRGB(e, e * 0.9, e * 0.62);
   };
   HFig.prototype.headWorld = function (v) { v.set(0, this.headO.y, this.headO.z); return this.headG.localToWorld(v); };
   HFig.prototype.dispose = function () {

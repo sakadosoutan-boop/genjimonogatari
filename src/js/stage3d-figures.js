@@ -305,7 +305,7 @@
     this.armL.rotation.set(-c.lf - sw, 0, c.ls + br * 0.012);
     this.armR.rotation.set(-c.rf + sw, 0, -c.rs - br * 0.012);
     if (this.hair && this.hairOnHead) this.hair.rotation.x = -c.lean * 0.5 + (P.anim === 'run' ? -0.35 + Math.sin(t * 9 + ph) * 0.12 : Math.sin(t * 1.1 + ph) * 0.012);
-    var e = this.spk * 0.085; this.mat.emissive.setRGB(e, e * 0.9, e * 0.62);
+    /* 話し手は足もとの光の輪（stage3d.js）で示す。衣の色は変えない */
   };
   var _hv = null;
   Fig.prototype.headWorld = function (v) { v.set(0, 0.115, 0); return this.headG.localToWorld(v); };

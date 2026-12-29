@@ -341,12 +341,40 @@ async function dist(browser) {
   console.log('✔ 一枚 HTML（dist）でも高精細の人物');
 }
 
+/* 話し手の強調で衣の色を変えない（黒い袍の一人だけが灰色にならない）。夜の僧坊の遣水と篝火、僧都の顔の明るさ */
+async function lights(browser) {
+  const { p, errors } = await open(browser, { width: 1180, height: 820 }, 'stage=soubou&bare=1&q=low');
+  await hdReady(p);
+  const look = (scene, id, talk, down) => p.evaluate(([scene, id, talk, down]) => {
+    const St = window.GENJI.Stage3D, S = St._state, T = window.THREE;
+    S.hold = true; St.setScene(scene); St.focus(id); St._settle();
+    const f = S.figs[id][0]; f.speak(!!talk); for (let i = 0; i < 60; i++) f.update(0.05, 1);
+    S.fill.intensity = S.fillK * 0.8; S.renderer.render(S.scene, S.camera);
+    const c = document.createElement('canvas'); c.width = S.cv.width; c.height = S.cv.height; const g = c.getContext('2d'); g.drawImage(S.cv, 0, 0);
+    const v = f.headWorld(new T.Vector3()); v.y -= down * f.root.scale.x; v.project(S.camera);
+    const x = Math.round((v.x + 1) / 2 * c.width), y = Math.round((1 - v.y) / 2 * c.height), d = g.getImageData(x - 8, y - 8, 16, 16).data, m = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k] / 256;
+    return { m, lum: (m[0] + m[1] + m[2]) / 3, lamps: S.set.lamps.length, lit: S.set.lamps.filter((l) => l.light).length };
+  }, [scene, id, talk, down]);
+  const court = { stage: 'seiryoden', light: 'day', season: 'spring', cast: [{ id: 'kandachime', at: 'naka', pose: 'sit' }] };
+  const a = await look(court, 'kandachime', false, 0.45), b = await look(court, 'kandachime', true, 0.45);
+  assert.ok(a.lum < 60, '袍は黒い（' + a.m + '）'); assert.ok(b.lum - a.lum < 8, '話し手になっても袍の黒さは変わらない（' + a.lum.toFixed(1) + ' → ' + b.lum.toFixed(1) + '）');
+  const bou = (light) => ({ stage: 'soubou', light, season: 'spring', cast: [{ id: 'sozu', at: 'kami', pose: 'sit' }, { id: 'genji', at: 'naka', pose: 'sit' }] });
+  const n = await look(bou('night'), 'sozu', false, 0), d = await look(bou('dusk'), 'sozu', false, 0);
+  assert.equal(n.lamps - d.lamps, 2, '夜の僧坊の庭に篝火がともる'); assert.equal(n.lit, 2, '灯台と篝火が、まわりを照らす');
+  assert.ok(n.lum > 175 && n.lum < 230, '夜の僧都の顔が暗くつぶれない（' + n.lum.toFixed(0) + '）');
+  assert.deepEqual(errors, [], '灯と強調: エラーなし');
+  await p.close();
+  console.log('✔ 話し手の衣の色・夜の僧坊の篝火（顔の明るさ ' + n.lum.toFixed(0) + '）');
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
     await stages(browser);
     await framing(browser, { width: 1180, height: 820 }, 'PC 1180×820');
     await framing(browser, { width: 390, height: 844 }, 'スマホ縦 390×844');
+    await lights(browser);
     await heian(browser);
     const wide = await open(browser, {width:1920,height:999}, 'stage=seiryoden&bare=1&q=low');
     await hdReady(wide.p);

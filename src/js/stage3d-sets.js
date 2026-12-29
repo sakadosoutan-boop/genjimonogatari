@@ -20,6 +20,7 @@
       yamatoe: K.mat('#ffffff', { map: K.tex.yamatoe(), side: T.DoubleSide, rough: 0.5, metal: 0.12 }), koshi: K.mat('#ffffff', { map: K.tex.koshi(), side: T.DoubleSide }),
       hiwada: K.mat('#ffffff', { map: K.tex.hiwada(), rough: 0.9, bump: K.tex.hiwada(), bumpScale: 0.02 }), kinun: K.mat('#ffffff', { map: K.tex.kinun(), basic: true, transparent: true, depthWrite: false, fog: false }),
       kasumi: K.mat('#ffffff', { map: K.tex.kasumi(), basic: true, transparent: true, depthWrite: false, opacity: 0.8, fog: false }),
+      kasumiN: K.mat('#5b6b93', { map: K.tex.kasumi(), basic: true, transparent: true, depthWrite: false, opacity: 0.3, fog: false }),   // 夜の霞：光らせず、藍にうすく
       miki: K.mat(WA.miki), iwa: K.mat(WA.iwa), yuki: K.mat(WA.yuki), mizu: K.mat(WA.mizu), shiba: K.mat('#7a6146'), take: K.mat(WA.take),
       flame: K.mat('#ffd9a0', { basic: true, map: K.tex.glow(), transparent: true, depthWrite: false, add: true, fog: false })
     });
@@ -144,12 +145,44 @@
     }
     K.bake(g);
   }
+  function night(env) { return env.light === 'night' || env.light === 'moon'; }
+  /* 篝火：三本脚の鉄の籠に薪を燃やす。火は小さな錐と光の粒だけで描く */
+  function kagaribi(g, env, x, z, y) {
+    var k = K.grp(g, x, y, z), m = M(), i, a; k.userData.dyn = true; occ(x, z, 0.3, y + 1.7, y, k);
+    for (i = 0; i < 3; i++) { a = i * PI * 2 / 3 + 0.4; var leg = K.cy(k, 0.018, 1.12, m.kuro, Math.cos(a) * 0.17, 0, Math.sin(a) * 0.17, 6); leg.rotation.set(-Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3); }
+    var iron = K.mat('#2a211c'), hot = K.mat('#ff7a22', { basic: true, fog: false }), core = K.mat('#ffd36a', { basic: true, fog: false });
+    for (i = 0; i < 7; i++) { a = i * PI * 2 / 7; var bar = K.cy(k, 0.012, 0.3, iron, Math.cos(a) * 0.17, 1.0, Math.sin(a) * 0.17, 5); bar.rotation.set(Math.sin(a) * 0.32, 0, -Math.cos(a) * 0.32); }
+    [[0.13, 1.01], [0.215, 1.28]].forEach(function (q) { var h = new T.Mesh(new T.TorusGeometry(q[0], 0.012, 5, 16), iron); h.rotation.x = PI / 2; h.position.y = q[1]; k.add(h); });
+    for (i = 0; i < 4; i++) { var log = K.cy(k, 0.032, 0.36, K.mat('#4a2c1a'), 0, 1.06, 0, 6); log.rotation.set(1.15, i * 0.8, 0); }
+    [[0, 0, 0.11, 0.5], [0.08, 0.04, 0.075, 0.34], [-0.08, -0.03, 0.08, 0.38], [0.01, -0.09, 0.07, 0.3]].forEach(function (q, j) {
+      [[hot, 1], [core, 0.55]].forEach(function (c) { var f = new T.Mesh(new T.ConeGeometry(q[2] * c[1], q[3] * c[1], 7), c[0]); f.position.set(q[0], 1.18 + q[3] * c[1] / 2, q[1]); f.rotation.set(0.1 * (j % 2 ? 1 : -1), j, 0.12 * (j % 2 ? -1 : 1)); k.add(f); });
+    });
+    var s = new T.Sprite(new T.SpriteMaterial({ map: K.tex.glow(), color: 0xb8541c, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+    s.position.set(x, y + 1.42, z); s.renderOrder = 8; g.add(s);
+    env.lamps.push({ x: x, y: y + 1.5, z: z, s: s, k: 3.2 });
+    var pool = K.pl(g, 3.6, 3.6, K.mat('#8a4a1c', { basic: true, map: K.tex.glow(), transparent: true, depthWrite: false, add: true, fog: false }), x, y + 0.035, z); pool.renderOrder = 3;   // 地と水への照り返し
+    K.bake(k);
+  }
+  /* 遣水：点をなめらかに結ぶ細い流れ。岸の小石と、水の筋を添える */
+  function yarimizu(g, env, pts, wd, y, seed) {
+    var c = new T.CatmullRomCurve3(pts.map(function (p) { return new T.Vector3(p[0], 0, p[1]); })), r = K.rng(seed), n = env.low ? 36 : 60, i;
+    function ribbon(w, h, off, mat, wave) {
+      var m = new T.Mesh(K.surf(1, n, function (u, v, o) {
+        var p = c.getPointAt(v), t = c.getTangentAt(v), q = (u - 0.5) * w * (wave ? 1 : 1 + 0.16 * Math.sin(v * 23) + 0.1 * Math.sin(v * 51)) + off + (wave ? 0.07 * Math.sin(v * 34 + off * 9) : 0);
+        o[0] = p.x + t.z * q; o[1] = y + h; o[2] = p.z - t.x * q;
+      }, false, true), mat); m.receiveShadow = !wave; g.add(m); return m;
+    }
+    ribbon(wd + 0.5, 0.012, 0, K.mat(cool(env, '#8d8468'), { side: T.DoubleSide }));
+    ribbon(wd, 0.022, 0, K.mat('#33536b', { rough: 0.3, side: T.DoubleSide }));
+    [-0.24, 0.02, 0.27].forEach(function (f) { ribbon(0.028, 0.03, f * wd, K.mat('#5d7f96', { basic: true, side: T.DoubleSide, transparent: true, opacity: 0.4, depthWrite: false }), true); });
+    for (i = 0; i < 26; i++) { var v = (i + r()) / 26, p = c.getPointAt(v), t = c.getTangentAt(v), s = (i % 2 ? 1 : -1) * (wd / 2 + 0.1 + r() * 0.16); rock(g, p.x + t.z * s, y - 0.02, p.z - t.x * s, 0.1 + r() * 0.17); }
+  }
   /* 金雲（すやり霞）：水平に寝かせた帯。斜め上から見ると絵巻の雲になる */
   function kinun(g, x, y, z, w, d, ry) {
     var p = K.pl(g, w, d, M().kinun, x, y, z); if (ry) p.rotation.y = ry; p.renderOrder = 6; p.receiveShadow = false; return p;
   }
   function kasumi(g, env, x, y, z, w, d) {
-    var p = K.pl(null, w, d, M().kasumi, x, y, z); p.renderOrder = 7; p.receiveShadow = false; p.userData.dyn = true; g.add(p);
+    var p = K.pl(null, w, d, night(env) ? M().kasumiN : M().kasumi, x, y, z); p.renderOrder = 7; p.receiveShadow = false; p.userData.dyn = true; g.add(p);
     env.drift.push({ o: p, x: x, sp: 0.12 + (x * 7 % 5) * 0.02 }); return p;
   }
 
@@ -495,6 +528,12 @@
       beam(g, f[0], FENCE_Z + 0.05, f[1], FENCE_Z + 0.05, gy + top * 0.3, 0.05, K.mat('#9a8a5a')); if (f[2]) beam(g, f[0], FENCE_Z + 0.05, f[1], FENCE_Z + 0.05, gy + top * 0.62, 0.05, K.mat('#9a8a5a'));
     });
     for (var fz2 = -1.5; fz2 < FENCE_Z; fz2 += 0.1) { var hh = 1.2 * (0.85 + r() * 0.2); K.bx(g, 0.035, hh, 0.035, m.shiba, -8 + (r() - 0.5) * 0.06, gy + hh / 2, fz2); }
+    /* 夜（僧都に招かれた夜）：「月もなきころなれば、遣水に篝火ともし」。部屋の前の庭を細い流れが横切り、ほとりに篝火 */
+    if (night(env)) {
+      yarimizu(g, env, [[9.6, 6.8], [6.4, 6.0], [3.6, 5.1], [0.6, 5.7], [-2.6, 5.1], [-5.4, 5.8], [-9.6, 5.0]], 0.85, gy, 77);
+      kagaribi(g, env, 1.7, 4.5, gy); kagaribi(g, env, -4.4, 4.6, gy);
+      d.fill = 1.45;   // 灯を背にする僧都の顔が沈まないよう、寄りの補助光を少し強める
+    }
     /* 夕暮れの霞は部屋の向こうだけに（垣の手前に置くと、のぞく源氏の肩越しの絵が白く洗われる） */
     kasumi(g, env, 5, 2.6, -7, 30, 7);
     /* 垣の外の木立：のぞく源氏たちの横顔の背景。肩越しの視線（垣の正面）はふさがない */
