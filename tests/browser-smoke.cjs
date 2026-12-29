@@ -481,6 +481,72 @@ async function reading(browser, name, viewport, big) {
   console.log('✔ ' + name);
 }
 
+/** 読み落とさせない：全部の問いで読み直しのときに問いと原文が残る・縦書きは左端まで見せてから訳へ・遊びの解説・原文帳・初登場の札。 */
+async function keep(browser, viewport) {
+  const name = '読み落とさない ' + viewport.width + '×' + viewport.height, flat = viewport.height <= 520, { p, errors } = await open(browser, viewport, '2d');
+  await p.emulateMedia({ reducedMotion: 'reduce' });   // 送りの動きを待たずに数える
+  const asks = await p.evaluate(async () => {
+    const out = [], G = window.GENJI, frame = () => new Promise((r) => requestAnimationFrame(r));
+    for (const id of G.chapterOrder.filter((c) => c !== 'tameshi')) { const c = G.chapters[id]; for (const act of c.acts) for (const [i, n] of act.nodes.entries()) { if (n.t !== 'ask') continue;
+      G.UI.ask(n, { pov: c.pov, order: n.o.map((_, j) => j) }); await frame();
+      const list = document.querySelector('.gj-choice-list'), page = document.querySelector('.gj-choice-page'), hidden = list.scrollHeight - list.clientHeight > 8, told = !page.hidden;
+      G.UI.askRetry(n, [n.o.findIndex((o) => !o.ok)]); await frame();
+      const B = document.querySelector('.gj-panel-body').getBoundingClientRect();
+      const see = (s) => { const e = [...document.querySelectorAll(s)].find((x) => x.offsetParent); if (!e) return null; const r = e.getBoundingClientRect(); return Math.max(0, Math.min(r.bottom, B.bottom) - Math.max(r.top, B.top)) / r.height; };
+      out.push({ k: act.id + '#' + i, hidden, told, q: see('.gj-ask-q'), stem: see('.gj-panel-body .gj-stem'), hint: !n.hint || !!document.querySelector('.gj-hint').offsetParent });
+    } } return out;
+  });
+  assert.ok(asks.length > 100, name + ': 本物の帖の問いをすべて見る（' + asks.length + '）');
+  asks.forEach((r) => { assert.ok(r.q >= .97, name + ': 読み直しでも問いの文が窓に残る ' + JSON.stringify(r)); assert.ok(r.hint, name + ': ヒントが見える ' + r.k);
+    if (!flat) assert.ok(r.stem === null || r.stem >= .97, name + ': 読み直しでも問う原文が窓に残る ' + JSON.stringify(r));
+    assert.ok(!r.hidden || r.told, name + ': 隠れた選択肢の件数を知らせる ' + r.k); });
+  const gens = await p.evaluate(async () => {
+    const G = window.GENJI, E = G.Engine, out = [], wait = () => new Promise((r) => setTimeout(r, 5));
+    for (const c of G.chapterOrder.filter((x) => x !== 'tameshi')) { const ix = E._index(c).map; for (const k of Object.keys(ix)) { if (ix[k].n.t !== 'gen') continue;
+      E.start(c, ix[k].act.id); G.UI.card(null); E._go(k); await wait();
+      const v = () => document.querySelector('.gj-panel .gj-gen-text'), nx = document.querySelector('.gj-panel .gj-next').getBoundingClientRect(), P = document.querySelector('.gj-panel').getBoundingClientRect();
+      const over = v().scrollWidth - v().clientWidth, r = { k, next: nx.height > 0 && nx.top >= P.top && nx.bottom <= Math.min(P.bottom, innerHeight) + 1, vt: v().classList.contains('gj-vt'), over, left: 0, n: 0 };
+      while (E._mode() === 'gen' && E._state().node === k && r.n < 20) { r.left = Math.max(r.left, Math.abs(v().scrollLeft)); r.n++; E.advance(); await wait(); }
+      out.push(r);
+    } } return out;
+  });
+  assert.ok(gens.length > 40);
+  gens.forEach((r) => { assert.ok(r.next, name + ': 原文の「次へ／続き」が窓の中に見える ' + r.k); assert.ok(!r.vt || r.left >= r.over - 2, name + ': 縦書きは左端まで見せてから次へ ' + JSON.stringify(r)); assert.ok(r.n <= (flat ? 8 : 6), name + ': 送る回数が増えすぎない ' + JSON.stringify(r)); });
+  // 並べ替え・結ぶ：答えたあと、解説を終わりまで見せてから次へ
+  const games = await p.evaluate(async () => {
+    const G = window.GENJI, E = G.Engine, out = [], wait = () => new Promise((r) => setTimeout(r, 60)), q = (s) => document.querySelector(s);
+    for (const c of G.chapterOrder.filter((x) => x !== 'tameshi')) { const ix = E._index(c).map; for (const k of Object.keys(ix)) { const n = ix[k].n; if (n.t !== 'game' || !/^(narabe|musubi)$/.test(n.g)) continue;
+      E.start(c, ix[k].act.id); G.UI.card(null); E._go(k); await wait();
+      if (n.g === 'musubi') { n.cfg.left.forEach((l) => { q('.gj-ms-item.L[data-id="' + l.id + '"]').click(); q('.gj-ms-item.R[data-id="' + n.cfg.pairs[l.id] + '"]').click(); }); q('[data-g=check]').click(); }
+      else for (let i = 0; i < 2; i++) if (q('[data-g=check]')) q('[data-g=check]').click();
+      await wait();
+      const r = { k, n: 0, left: 0 }, b = q('.gj-panel-body');
+      while (q('[data-g=done]') && r.n < 9) { r.left = b.scrollHeight - b.clientHeight - b.scrollTop; r.n++; q('[data-g=done]').click(); await wait(); }
+      out.push(r);
+    } } return out;
+  });
+  games.forEach((r) => { assert.ok(r.n > 0 && r.left <= 24, name + ': 解説を終わりまで見せてから次へ ' + JSON.stringify(r)); assert.ok(r.n <= (flat ? 4 : viewport.width < 720 ? 2 : 1), name + ': 解説が一目で読める ' + JSON.stringify(r)); });
+  // 原文帳：選ぶ欄・次の原文・品詞の札・印刷
+  await p.evaluate(() => { const E = window.GENJI.Engine, ix = E._index('kiritsubo').map; E.start('kiritsubo', 'k1'); window.GENJI.UI.card(null); E._go(Object.keys(ix).find((k) => ix[k].act.id === 'k1' && ix[k].n.t === 'gen')); });
+  await p.click('.gj-top [data-gj="book"]'); await p.waitForSelector('.gj-book-pick select');
+  const book = () => p.evaluate(() => ({ i: document.querySelector('.gj-book-pick select').selectedIndex, t: document.querySelector('.gj-book .gj-gen-h b').textContent, hinshi: !!document.querySelector('.gj-book [data-l="hinshi"]'), top: document.querySelector('.gj-book-pick select').getBoundingClientRect().top, focus: document.activeElement.tagName }));
+  const b0 = await book(); assert.ok(b0.hinshi, name + ': 品詞分解のある原文には品詞の札');
+  await p.click('.gj-book-pick [aria-label="次の原文"]'); const b1 = await book(); assert.ok(b1.i === b0.i + 1 && b1.t !== b0.t, name + ': 次の原文へ');
+  await p.selectOption('.gj-book-pick select', { index: 9 }); const b2 = await book();
+  assert.ok(b2.i === 9 && b2.focus === 'SELECT' && b2.top > 0 && b2.top < viewport.height, name + ': 選んだ欄が見えたまま ' + JSON.stringify(b2)); assert.ok(!b2.hinshi, name + ': 品詞分解の無い原文では品詞の札を出さない');
+  await p.emulateMedia({ media: 'print' });
+  assert.ok(await p.isVisible('.gj-book .gj-gen-text') && !await p.isVisible('.gj-panel') && !await p.isVisible('.gj-book-pick'), name + ': 原文帳を印刷するとその原文が出る');
+  await p.emulateMedia({ media: 'screen' }); await p.click('[data-gj="closemodal"]');
+  // 初登場の札は、窓（話し手の名札）に重ならない
+  await p.evaluate(() => { const E = window.GENJI.Engine, c = window.GENJI.chapters.wakamurasaki, ix = E._index('wakamurasaki').map, U = window.GENJI.UI; E.start('wakamurasaki', 'w1'); U.card(null); E._go(Object.keys(ix).find((k) => ix[k].act.id === 'w1' && ix[k].n.x)); U.cutin(null); U.caption(null); const id = Object.keys(c.cutin)[0]; U.cutin(id, c.cutin[id]); });
+  await p.waitForSelector('.gj-cutin.on'); await p.waitForTimeout(600);
+  const cut = await rect(p, '.gj-cutin'), win = await rect(p, '.gj-panel'), tag = await rect(p, '.gj-wbar');
+  assert.ok(cut.h > 30 && (cut.bottom <= tag.top + 1 || cut.right <= win.left + 1), name + ': 初登場の札が話し手の名札に重ならない ' + JSON.stringify([cut, tag]));
+  if (viewport.width < 720) assert.ok(tag.top - cut.bottom < 40, name + ': スマホ縦では札が窓のすぐ上（顔を覆わない）');
+  assert.deepEqual(errors, [], name + ': エラーなし'); await p.close();
+  console.log('✔ ' + name + '（問い ' + asks.length + '・原文 ' + gens.length + '・送る回数 ' + gens.reduce((s, r) => s + r.n, 0) + '）');
+}
+
 /** 和歌の窓（歌が全部見えているのに「続き」を出さない）と、端末の「戻る」・学習記録の開き直し。 */
 async function records(browser, viewport, url) {
   const name = '和歌の窓・戻る・学習記録 ' + viewport.width + '×' + viewport.height, { p, errors } = await open(browser, viewport, '2d', url);
@@ -534,6 +600,7 @@ function serve() {
     await layout(browser, 'タブレット横 1024×768・絵巻・窓と人物', { width: 1024, height: 768 }, '2d');
     for (const [w, h] of [[390, 844], [844, 390], [1180, 820], [1920, 999]]) for (const big of [false, true]) await games(browser, '遊びの窓 ' + w + '×' + h + (big ? '・文字を大きく' : ''), { width: w, height: h }, big);
     for (const [w, h] of [[390, 844], [844, 390], [1180, 820], [1920, 999]]) for (const big of [false, true]) await reading(browser, '問い・解説・原文・段の終わり ' + w + '×' + h + (big ? '・文字を大きく' : ''), { width: w, height: h }, big);
+    for (const [w, h] of [[1180, 820], [390, 844], [844, 390]]) await keep(browser, { width: w, height: h });
     const srv = await serve(), url = 'http://127.0.0.1:' + srv.address().port + '/' + (process.argv[2] || 'index.html');
     try {
       for (const [w, h] of [[1180, 820], [1366, 768], [390, 844]]) await records(browser, { width: w, height: h }, url);

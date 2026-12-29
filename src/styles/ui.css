@@ -401,7 +401,7 @@
   /* 問い：上に問いと原文、下に選択肢。どちらも窓の中で送り、選択肢には「下にあと○件」を出す */
   .gj-float { position: static; order: 2; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0 10px 8px; }
   .gj-float > .gj-float-opts { flex: 0 1 auto; min-height: 0; align-self: stretch; }
-  .gj-p-ask .gj-wmain { flex: none; max-height: 40vh; }
+  .gj-p-ask:not(.gj-p-fb) .gj-wmain { flex: none; max-height: 40vh; }
   .gj-float .gj-opts { gap: 5px; }
   .gj-float .gj-opt, .gj-float .gj-opts.subject .gj-opt { min-height: 44px; padding-top: 3px; padding-bottom: 3px; font-size: .95em; line-height: 1.4; }
   .gj-wact, .gj-p-gen .gj-wact { order: 3; justify-content: flex-end; padding: 2px 10px 6px; }
