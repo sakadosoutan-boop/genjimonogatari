@@ -249,7 +249,7 @@ test('結末：学習記録（コピー用の文）に読解率・読み・ふ�
   assert.ok(w.document.querySelector('.gj-end [data-gj="copy"]') && w.document.querySelector('.gj-end [data-gj="print"]'));
 });
 
-test('自動歩行：本文が出ても止まらずに歩き、全行程が 1 分を大きく下回る。距離の数字は一つ', async () => {
+test('自動歩行：原文の行だけは「次へ」まで待ち、ほかの文では止まらない。全行程が 1 分を大きく下回る。止まって 4 秒で説明が戻る', async () => {
   const w = boot();
   const G = w.GENJI, d = w.document, stage = d.createElement('div'), canvas = d.createElement('canvas');
   const surface = { clearRect() {}, drawImage() {}, fillRect() {}, strokeRect() {}, setLineDash() {},
@@ -267,32 +267,64 @@ test('自動歩行：本文が出ても止まらずに歩き、全行程が 1 �
     say(cb, line) { return line ? cb.say(line) : Promise.resolve(); } };
   const act = {};
   const seen = [];
-  let ended = false, blocking = 0;
+  let ended = false, blocking = 0, next = null;
   const events = [{ at: .1, x: '淑景舎を出る。' }, { at: .3, kind: 'whisper', x: '「また、桐壺の方よ。」御簾の内から、声がもれる。' },
-    { at: .5, kind: 'door', x: '行く手の戸が、内から閉ざされた。' }, { at: .7, kind: 'block', x: '振り返ると、来た側の戸も閉ざされている。' }, { at: .9, x: '戸が開いた。' }];
+    { at: .5, kind: 'door', x: '行く手の戸が、内から閉ざされた。' }, { at: .7, kind: 'block', x: '振り返ると、来た側の戸も閉ざされている。' },
+    { at: .8, kind: 'dirt', w: 'kataribe', x: '「あやしきわざをしつつ、」——足もとに、何かがまかれている。' }, { at: .9, x: '戸が開いた。' }];
   G.S3A.wataru(ctx, act, { intro: 'はじめ', outro: 'おわり', events }, {
-    say(line) { seen.push(line.x); if (!line.flow) blocking++; return Promise.resolve(); }
+    say(line) { seen.push(line.x); if (!line.flow) blocking++;
+      return /^「あやしき/.test(line.x) ? new Promise((res) => { next = res; }) : Promise.resolve(); }
   }, () => { ended = true; });
   await Promise.resolve(); await Promise.resolve();
   const cap = () => stage.querySelector('.gj3-map-cap').textContent;
   assert.match(cap(), /あと 47 間/);
+  /* 「進む」を短く押すと説明が消え、立ち止まって 4 秒たつと戻る */
+  const hint = stage.querySelector('.gj3-hint'), go = stage.querySelector('.gj3-go');
+  go.dispatchEvent(new w.Event('pointerdown')); act.frame(.05, 0, .1); go.dispatchEvent(new w.Event('pointerup'));
+  assert.equal(hint.style.opacity, '0', '歩きだすと説明は消える');
+  for (let i = 0; i < 6; i++) act.frame(.05, 0, .5);
+  assert.equal(hint.style.opacity, '0', '3 秒では戻らない');
+  for (let i = 0; i < 3; i++) act.frame(.05, 0, .5);
+  assert.equal(hint.style.opacity, '1', '4 秒たつと操作の説明が戻る');
   stage.querySelector('[data-a3="auto"]').click();
   // 描画が 1 秒に 2 コマしか出ない重い端末を想定（elapsed = 0.5 秒）
   let t = 0, lastX = S.camera.position.x, stalled = 0;
   while (!ended && t < 120) {
     act.frame(.05, 0, .5); t += .5;
     await Promise.resolve();
-    if (seen.length > 1 && seen.length < 6) { if (S.camera.position.x === lastX) stalled += .5; }
+    if (next) {   // 原文：押すまで何秒でも待ち、先へ進まない
+      const x0 = S.camera.position.x, n0 = seen.length;
+      for (let i = 0; i < 40; i++) act.frame(.05, 0, .5);
+      assert.equal(S.camera.position.x, x0, '原文を読む間は立ち止まる'); assert.equal(seen.length, n0, '読み終えるまで次の文は出ない');
+      next(); next = null; await Promise.resolve(); await Promise.resolve();
+    }
+    if (seen.length > 1 && seen.length < 7) { if (S.camera.position.x === lastX) stalled += .5; }
     lastX = S.camera.position.x;
   }
   assert.equal(ended, true, '最後まで歩ける');
   assert.ok(t < 45, '全行程（本文を読む時間こみ）は 45 秒未満：' + t + ' 秒');
-  assert.deepEqual(seen.slice(1, 6), events.map((e) => e.x), 'すべての出来事の文が出る');
-  assert.equal(blocking, 2, '「次へ」が要るのは、はじめとおわりの文だけ');
+  assert.deepEqual(seen.slice(1, 7), events.map((e) => e.x), 'すべての出来事の文が出る');
+  assert.equal(blocking, 3, '「次へ」が要るのは、はじめ・おわりの文と、原文の行だけ');
   assert.ok(stalled < 12, '本文が出ても、ほとんど立ち止まらない（' + stalled + ' 秒）');
   assert.equal(cap(), '着いた');
   act.cleanup();
   w.close();
+});
+
+test('絵巻：臥す姿は横になった絵、枕もとの人は離れて並ぶ。簾は人々の手前・垣の源氏の奥に下りる', () => {
+  const w = boot(), S2 = w.GENJI.Stage2D, el = w.document.createElement('div');
+  S2.mount(el);
+  S2.setScene({ stage: 'sato', light: 'night', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'haha', at: 'naka', pose: 'weep' }] });
+  assert.ok(el.querySelector('.gj-s2-doll[data-id="koui"] .gj-s2-lie'), '臥す姿の絵');
+  const at = (id) => el.querySelector('.gj-s2-doll[data-id="' + id + '"]').getAttribute('style').match(/translate\((-?[\d.]+)px,(-?[\d.]+)px/).slice(1).map(Number);
+  assert.ok(at('haha')[1] < at('koui')[1] && at('haha')[0] > at('koui')[0], '母は枕もと（奥・頭の側）');
+  ['koui+haha', 'koui@yoko', 'akari', 'tsuki', 'wide'].forEach((a) => S2.focus(a));
+  S2.setScene({ stage: 'soubou', light: 'dusk', cast: [{ id: 'amagimi', at: 'kami' }, { id: 'genji', at: 'kaki', pose: 'peek' }] });
+  S2.fx('misu');
+  const kids = [...el.querySelector('.gj-s2-cast').children], i = kids.findIndex((e) => e.classList.contains('gj-s2-misu'));
+  const ix = (id) => kids.findIndex((e) => e.getAttribute('data-id') === id);
+  assert.ok(i > ix('amagimi') && i < ix('genji'), '簾は尼君の手前、源氏の奥');
+  S2.unmount(); w.close();
 });
 
 test('結び：左と右を一度ずつ押して組を作り、番号を保ったまま組み替えられる', async () => {
