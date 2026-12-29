@@ -44,6 +44,8 @@
 .gj3-arrow-teinei .gj3-arrow-line { stroke-dasharray: none; animation: none; }
 .gj3-arrow-head { fill: var(--c); stroke: rgba(255,252,240,.9); stroke-width: 1.5; stroke-linejoin: round; }
 .gj3-arrow-text { fill: var(--c); font-size: 14px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: rgba(255,252,240,.95); stroke-width: 4px; }
+.gj3-away { position: absolute; left: 84px; padding: 3px 10px; border: 1.5px dashed rgba(92,63,42,.65); border-radius: 8px; background: rgba(252,247,232,.94); color: #3a2c20; font-size: 15px; line-height: 1.5; white-space: nowrap; pointer-events: none; }
+.gj3-away small { font-size: 12px; color: #5c4a3a; }
 @keyframes gj3-flow { to { stroke-dashoffset: -16; } }
 .gj3-legend { position: absolute; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 40px); /* 場所の札の下に置く */ transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
   max-width: 92%; padding: 5px 12px; border-radius: 999px; background: rgba(252,247,232,.9); border: 1px solid rgba(92,63,42,.35); font-size: 13px; color: #3a2c20; pointer-events: none; }
@@ -88,6 +90,7 @@
 .gj3-vig { position: absolute; top: 0; right: 0; bottom: 0; left: 0; bottom: calc(-1 * var(--gj3-panel) / .6); pointer-events: none !important; background: radial-gradient(90% 70% at 50% 30%, rgba(0,0,0,0) 55%, rgba(30,18,8,.55) 100%); }
 .gj3-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; bottom: -100%; pointer-events: none !important; background: rgba(8,6,14,0); transition: background .5s; }
 .gj3-shade.gj3-on { background: rgba(8,6,14,.55); }
+.gj3-shade.gj3-kage { background: rgba(8,6,14,.24); }
 @media (prefers-reduced-motion: reduce) { .gj3-arrow-line { animation: none; } }
 /* 遊びの補助ボタン（自動で歩く・手がかり） */
 .gj3-auto { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: 8px; min-height: 44px; min-width: 44px; padding: 6px 14px; font: inherit; font-size: 14px; color: #3a2c20; cursor: pointer; }

@@ -372,6 +372,7 @@
     S.cam = g('gj-s2-cam');
     S.svg.appendChild(S.cam);
     ['back', 'cast', 'front', 'tint', 'arrows'].forEach(function (n) { S.layer[n] = g('gj-s2-' + n); S.cam.appendChild(S.layer[n]); });
+    S.layer.away = g('gj-s2-away'); S.svg.appendChild(S.layer.away);   // 寄っても動かない層：その場にいない人の札と、そこへの矢印
     S.cast = {}; S.order = [];
     S.quality = (opts && opts.quality) || 'low';
     return true;
@@ -443,7 +444,7 @@
       (light === 'moon' ? '<circle cx="138" cy="14" r="6" fill="#f6efc8" opacity=".95"/>' : '') +
       (light === 'night' || light === 'moon' ? '<circle cx="24" cy="30" r="13" fill="#f2c56a" opacity=".2"/><circle cx="24" cy="30" r="6" fill="#f8d98a" opacity=".34"/><path d="M24 32 V52 M19 52 H29" stroke="#201713" stroke-width="1"/><ellipse cx="24" cy="32" rx="3.4" ry="1" fill="#201713"/><path d="M24 26 Q26 29.4 24 31.4 Q22 29.4 24 26 Z" fill="#fff0b8"/>' : '') +
       (S.fire ? kagari(S.fire[0], S.fire[1]) : '');
-    S.layer.arrows.innerHTML = '';
+    S.layer.arrows.innerHTML = ''; S.layer.away.innerHTML = '';
     S.layer.cast.innerHTML = '';
     S.cast = {}; S.order = []; S.age = {};
     (n.cast || []).forEach(function (c) { if (c && c.age) S.age[c.id] = c.age; });
@@ -545,19 +546,37 @@
   }
   function arrows(list) {
     if (!S.layer.arrows) return;
-    var k = '';
+    var k = '', m = '', cam = S.view || [0, 0, 1], away = {}, ay = VB.y + 13;
+    /* その場にいない人は、絵の左の端に札を立てる（3D と同じ） */
+    (list || []).forEach(function (a) { [a.from, a.to].forEach(function (id) {
+      if (!id || id === 'kataribe' || S.cast[id] || away[id]) return;
+      var name = charOf(id).name, w = name.length * 3.8 + 26, q = away[id] = { x: VB.x + 21, y: ay, w: w }; ay += 13;
+      m += '<g class="gj-s2-tag" data-id="' + esc(id) + '"><rect x="' + q.x + '" y="' + (q.y - 4) + '" width="' + w + '" height="8" rx="1.8" fill="#fbf5e6" stroke="#5c3f2a" stroke-width=".4" stroke-dasharray="1.4 .8"/><text x="' + (q.x + 2) + '" y="' + (q.y + 1.3) + '" font-size="3.8" fill="#3a2a22">' + esc(name) + '<tspan font-size="3">（ここにいない）</tspan></text></g>';
+    }); });
+    function onScreen(c) { return [c.x * cam[2] + cam[0], (c.y - 14) * cam[2] + cam[1]]; }
     (list || []).forEach(function (a, i) {
       var kd = KEIGO[a.kind]; if (!kd) return;
       var f = S.cast[a.from], t = S.cast[a.to];
       var p1 = f ? [f.x, f.y - 9] : [W / 2 - 24 + i * 16, H - 2];        // 語り手などは画面の手前から
       var p2 = t ? [t.x, t.y - 16] : [W / 2 + 30, 10];
       if (f && t && f === t) return;
+      if (away[a.to] || away[a.from]) {
+        var P0, P1, q0 = away[a.from], q1 = away[a.to];
+        if (q1) { P1 = f ? [q1.x + q1.w + 1.5, q1.y] : [q1.x - 1.5, q1.y]; P0 = f ? onScreen(f) : q0 ? [q0.x - 1, q0.y] : [VB.x + 3, q1.y - 8]; }
+        else { P0 = [q0.x + q0.w, q0.y]; P1 = t ? onScreen(t) : [W / 2, H / 2]; }
+        var cx = q1 ? P0[0] : P1[0], cy = q1 ? P1[1] : P0[1], hx = (P0[0] + 2 * cx + P1[0]) / 4, hy = (P0[1] + 2 * cy + P1[1]) / 4;
+        m += '<path class="gj-s2-arrow" d="M' + P0[0] + ' ' + P0[1] + ' Q' + cx + ' ' + cy + ' ' + P1[0] + ' ' + P1[1] + '" fill="none" stroke="' + kd[1] + '" stroke-width="1.3" stroke-linecap="round" marker-end="url(#gj-s2-ah-' + a.kind + ')"/>' + kindTag(hx, hy, kd);
+        return;
+      }
       var mx = (p1[0] + p2[0]) / 2, my = Math.min(p1[1], p2[1]) - 12 - i * 3;
       k += '<path class="gj-s2-arrow" d="M' + p1[0] + ' ' + p1[1] + ' Q' + mx + ' ' + my + ' ' + p2[0] + ' ' + p2[1] + '" fill="none" stroke="' + kd[1] + '" stroke-width="1.3" stroke-linecap="round" marker-end="url(#gj-s2-ah-' + a.kind + ')"/>';
       var lx = (p1[0] + 2 * mx + p2[0]) / 4, ly = (p1[1] + 2 * my + p2[1]) / 4;
-      k += '<rect x="' + (lx - 7) + '" y="' + (ly - 3.6) + '" width="14" height="6" rx="1.4" fill="#fbf5e6" stroke="' + kd[1] + '" stroke-width=".4"/><text x="' + lx + '" y="' + (ly + 1) + '" text-anchor="middle" font-size="3.6" fill="' + kd[1] + '">' + kd[0] + '</text>';
+      k += kindTag(lx, ly, kd);
     });
-    S.layer.arrows.innerHTML = k;
+    S.layer.arrows.innerHTML = k; S.layer.away.innerHTML = m;
+  }
+  function kindTag(lx, ly, kd) {
+    return '<rect x="' + (lx - 7) + '" y="' + (ly - 3.6) + '" width="14" height="6" rx="1.4" fill="#fbf5e6" stroke="' + kd[1] + '" stroke-width=".4"/><text x="' + lx + '" y="' + (ly + 1) + '" text-anchor="middle" font-size="3.6" fill="' + kd[1] + '">' + kd[0] + '</text>';
   }
 
   /* ---------- 遊び（簡易版）：必ず完走できる ---------- */

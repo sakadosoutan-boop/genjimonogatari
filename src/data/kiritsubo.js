@@ -1101,7 +1101,8 @@
         hint: '「かしづく」は大切にお世話する。お世話「される」のは誰か。地の文の敬語は、誰から出ているか。',
         exp: '「きこゆ」は謙譲の補助動詞「お〜申し上げる」。動作の受け手、つまり「かしづかれる」一の皇子を高める。「かしづく」の主語は世の人々だが、敬語を使っているのは語り手。「世の人々 → 一の皇子」としないこと。「誰から」は、地の文ならいつも語り手。',
         arrows: [{ from: 'kataribe', to: 'ichinomiya', kind: 'kenjo' }], bunpo: 'b-kikoyu' },
-      { w: 'kataribe', src: 'gen', x: 'この{御|おほん}にほひには並びたまふべくもあらざりければ、おほかたのやむごとなき{御思|おほんおも}ひにて、この君をば、{私物|わたくしもの}に{思|おも}ほしかしづきたまふこと限りなし。' },
+      { t: 'scene', stage: 'seiryoden', light: 'day', season: 'spring', cast: [{ id: 'mikado', at: 'kami', pose: 'hold' }, { id: 'wakamiya', at: 'kami' }], caption: '清涼殿', fade: 'cross' },
+      { w: 'kataribe', src: 'gen', x: 'この{御|おほん}にほひには並びたまふべくもあらざりければ、おほかたのやむごとなき{御思|おほんおも}ひにて、この君をば、{私物|わたくしもの}に{思|おも}ほしかしづきたまふこと限りなし。', at: 'wakamiya' },
       { t: 'ask', k: 'read', w: 'kataribe', q: '帝は、二人の皇子をどうお思いか。', stem: '【おほかたのやむごとなき御思ひ】にて、【この君】をば、【私物】に思ほしかしづきたまふ',
         o: [
           { x: '一の皇子はひととおり大切にするだけで、若宮を、ご自分だけの宝としてこの上なくかわいがる', ok: true },
@@ -1112,6 +1113,7 @@
         hint: '「この御にほひ」「この君」の「この」は、いま目の前で話題になっている人。「おほかた（ひととおり・公）」と「私」は対になっている。',
         exp: '「この君」は若宮。「この御にほひには並びたまふべくもあらざりければ」＝（一の皇子は）若宮の輝く美しさにはお並びになれそうもなかったので。そこで帝は、一の皇子には「おほかたのやむごとなき御思ひ」（公の跡継ぎとして、ひととおり重んじるお気持ち）、若宮は「私物」（公を離れた、ご自分だけの大切なもの）。主語は「思ほし…たまふ」から帝。', bunpo: 'b-watakushimono' },
       { t: 'gen', g: 'k05' },
+      { t: 'scene', stage: 'kokiden', light: 'day', season: 'spring', cast: [{ id: 'kokiden', at: 'kami', pose: 'sit' }, { id: 'ichinomiya', at: 'naka', pose: 'sit' }, { id: 'kata', at: 'shimoL', pose: 'sit' }], caption: '弘徽殿', fade: 'cross' },
       { w: 'kokiden', x: '……わたくしの宮を「おほかた」に、あの更衣の子を「私物」に。', at: 'kokiden', pose: { kokiden: 'turn' }, b: 'anger' },
 
       { t: 'scene', stage: 'seiryoden', light: 'dusk', season: 'spring', cast: [{ id: 'mikado', at: 'kami', pose: 'hold' }, { id: 'wakamiya', at: 'kami' }, { id: 'koui', at: 'naka', pose: 'sit' }], caption: '清涼殿', fade: 'cross' },
@@ -1157,7 +1159,7 @@
       { t: 'gen', g: 'k06' },
       { t: 'set', fx: { soshiri: 1 } },
 
-      { t: 'scene', stage: 'kokyu', light: 'day', season: 'summer', cast: [{ id: 'mikado', at: 'seiryoden' }, { id: 'kokiden', at: 'kokiden' }, { id: 'kata', at: 'michi2' }, { id: 'koui', at: 'kiritsubo' }], caption: '内裏・後宮', fade: 'cross' },
+      { t: 'scene', stage: 'kokyu', light: 'day', season: 'summer', cast: [{ id: 'mikado', at: 'seiryoden' }, { id: 'koui', at: 'kiritsubo' }], caption: '内裏・後宮', fade: 'cross' },
       { w: 'kataribe', src: 'gen', x: 'かしこき{御蔭|みかげ}をば頼みきこえながら、おとしめ{疵|きず}を求めたまふ人は多く、わが身はか弱くものはかなきありさまにて、なかなかなるもの思ひをぞしたまふ。', at: 'kiritsubo' },
       { t: 'ask', k: 'kokoro', w: 'kataribe', q: '「なかなかなるもの思ひ」とは、どんな思いか。本文に合うものを選ぼう（一つとは限らない）。', stem: 'かしこき御蔭をば頼みきこえながら、…【なかなかなるもの思ひ】をぞしたまふ',
         o: [
@@ -1243,7 +1245,7 @@
         arrows: [{ from: 'kataribe', to: 'kata', kind: 'sonkei' }], bunpo: 'b-su-sasu' },
       { t: 'gen', g: 'k08' },
 
-      { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'koui', at: 'naka', pose: 'weep' }], caption: '清涼殿', fade: 'cross' },
+      { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'koui', at: 'naka', pose: 'sit' }], caption: '清涼殿', fade: 'cross' },
       { x: 'あなたは何も申し上げなかった。けれども、供の女房の裾を、帝はご覧になった。', at: 'mikado' },
       { w: 'mikado', x: '……あの道を、そなたに歩かせていたのか。もうよい。これからは、ここに居よ。', at: 'mikado' },
       { w: 'kataribe', src: 'gen', x: 'いとどあはれと御覧じて、{後涼殿|こうらうでん}にもとよりさぶらひたまふ更衣の{曹司|ざうし}を他に移させたまひて、{上局|うへつぼね}に{賜|たま}はす。' },
@@ -1322,9 +1324,9 @@
       { x: '若宮は、内裏に残していく。こんな時にも、道で「あるまじき恥」にあうかもしれない——その恥を、この子にまで見せたくはない。', at: 'koui' },
       { t: 'gen', g: 'k11' },
 
-      { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'mikado', at: 'naka', pose: 'sit' }, { id: 'nyobo', at: 'shimoR', pose: 'weep' }], caption: '上局・夜', fade: 'cross' },
-      { x: '宮中で人が亡くなることは、あってはならない。それは帝にも破れないきまり。お見送りさえ、帝にはおできにならない。', at: 'mikado@mae', music: 'low' },
-      { w: 'kataribe', src: 'gen', x: '{来|き}し{方|かた}行く末思し召されず、よろづのことを泣く泣く契りのたまはすれど、{御|おほん}いらへもえ聞こえたまはず、' },
+      { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'mikado', at: 'naka', pose: 'utsumuku' }, { id: 'nyobo', at: 'shimoR', pose: 'weep' }], caption: '上局・夜', fade: 'cross' },
+      { x: '宮中で人が亡くなることは、あってはならない。それは帝にも破れないきまり。お見送りさえ、帝にはおできにならない。', at: 'mikado@yoko', music: 'low' },
+      { w: 'kataribe', src: 'gen', x: '{来|き}し{方|かた}行く末思し召されず、よろづのことを泣く泣く契りのたまはすれど、{御|おほん}いらへもえ聞こえたまはず、', at: 'mikado+koui', pose: { mikado: 'weep' } },
       { t: 'ask', k: 'subject', w: 'kataribe', q: '「御いらへもえ聞こえたまはず」——お返事を申し上げられないのは誰か。', stem: 'よろづのことを泣く泣く契りのたまはすれど、【御いらへもえ聞こえたまはず】',
         o: [
           { c: 'koui', ok: true },
@@ -1335,10 +1337,10 @@
         hint: '「のたまはすれど」の「ど」で主語が替わる。「聞こゆ」は「申し上げる」。申し上げる側は、どちらか。',
         exp: '「契りのたまはす」は帝（「のたまはす」は高い尊敬語）。逆接の「ど」をはさんで主語が替わり、「聞こえ（謙譲＝帝に申し上げる）たまは（尊敬）ず」の主語は更衣。帝は泣く泣くあらゆることをお約束なさるが、更衣はお返事も申し上げることができない。「え〜ず」は不可能。',
         arrows: [{ from: 'kataribe', to: 'mikado', kind: 'kenjo' }, { from: 'kataribe', to: 'koui', kind: 'sonkei' }], bunpo: 'b-kikoyu' },
-      { x: '帝は、{輦車|てぐるま}の宣旨をお出しになった。車に乗ったまま宮中の門を出てよいというお許し。親王や大臣、女御など、ごく限られた人にしか許されないこと。', at: 'mikado' },
-      { x: 'それなのに、帝はまた部屋にお入りになって、どうしてもあなたをお放しにならない。', at: 'mikado+koui' },
+      { x: '帝は、{輦車|てぐるま}の宣旨をお出しになった。車に乗ったまま宮中の門を出てよいというお許し。親王や大臣、女御など、ごく限られた人にしか許されないこと。', at: 'mikado@hiki', pose: { mikado: 'sit' } },
+      { x: 'それなのに、帝はまた部屋にお入りになって、どうしてもあなたをお放しにならない。', at: 'mikado+koui', pose: { mikado: 'utsumuku' } },
       { t: 'gen', g: 'k12' },
-      { w: 'mikado', src: 'gen', x: '「限りあらむ道にも、後れ先立たじと、契らせたまひけるを。さりとも、うち捨てては、え行きやらじ」', at: 'mikado' },
+      { w: 'mikado', src: 'gen', x: '「限りあらむ道にも、後れ先立たじと、契らせたまひけるを。さりとも、うち捨てては、え行きやらじ」', at: 'mikado@yoko' },
       { t: 'ask', k: 'read', w: 'mikado', q: '帝は、何とおっしゃったのか。', stem: '限りあらむ道にも、【後れ先立たじ】と、契らせたまひけるを。さりとも、うち捨てては、【え行きやらじ】',
         o: [
           { x: '死出の道にも、後れたり先立ったりはすまいと約束なさったのに。まさか私を捨てては、行ってしまえないだろう', ok: true },
@@ -1363,10 +1365,10 @@
       { x: 'もう、あなたには、何も聞こえない。', at: 'tsuki' },
       { x: 'あなたの目で見る物語は、ここで終わる。——このあとは、残された人々の物語。', at: 'akari', fx: 'dim' },
 
-      { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }], caption: '清涼殿・夜明け前', fade: 'black' },
-      { w: 'kataribe', src: 'gen', x: '聞こし召す御心まどひ、何ごとも思し召しわかれず、{籠|こ}もりおはします。', at: 'mikado' },
+      { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'mikado', at: 'kami', pose: 'weep' }], caption: '清涼殿・夜明け前', fade: 'black' },
+      { w: 'kataribe', src: 'gen', x: '聞こし召す御心まどひ、何ごとも思し召しわかれず、{籠|こ}もりおはします。', at: 'mikado@ushiro', fx: 'dim' },
       { t: 'gen', g: 'k14' },
-      { x: '帝の耳に残っているのは、別れぎわの歌と、言いさした一言。——その言葉を、もう一度、読み返そう。', at: 'mikado', music: 'low' },
+      { x: '帝の耳に残っているのは、別れぎわの歌と、言いさした一言。——その言葉を、もう一度、読み返そう。', at: 'mikado@yoko', pose: { mikado: 'utsumuku' }, music: 'low' },
       { t: 'ask', k: 'waka', w: 'koui', q: 'この歌の掛詞はどれか。', stem: '限りとて別るる道の悲しきに【いか】まほしきは命なりけり',
         o: [
           { x: '「いか」に「行か」と「生か」を掛ける', ok: true },
@@ -1405,10 +1407,10 @@
     id: 'k6', title: '終　光る君', scope: null, minutes: 20, meters: false,
     before: '若宮が三つの年の夏、あなたの病は急に重くなった。帝に一首の歌を残し、里へ下がったその夜に世を去る。ここからは、残された人々の物語になる。',
     nodes: [
-      { t: 'scene', stage: 'seiryoden', light: 'dusk', season: 'autumn', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'myobu', at: 'shimo', pose: 'bow' }],
+      { t: 'scene', stage: 'seiryoden', light: 'dusk', season: 'autumn', cast: [{ id: 'mikado', at: 'kami', pose: 'utsumuku' }, { id: 'myobu', at: 'shimo', pose: 'bow' }],
         card: { title: '終　光る君', sub: '残された人々' }, caption: '清涼殿・野分の夕暮れ', fade: 'black' },
       { x: 'あなたは、もういない。——ここからは、あなたを失った人々を、語り手の声だけをたよりに見ていく。', fx: 'wind', sfx: 'kaze' },
-      { w: 'kataribe', src: 'gen', x: '{野分|のわき}立ちて、にはかに肌寒き夕暮のほど、常よりも思し出づること多くて、{靫負命婦|ゆげひのみやうぶ}といふを遣はす。', at: 'mikado' },
+      { w: 'kataribe', src: 'gen', x: '{野分|のわき}立ちて、にはかに肌寒き夕暮のほど、常よりも思し出づること多くて、{靫負命婦|ゆげひのみやうぶ}といふを遣はす。', at: 'mikado@yoko' },
       { x: '秋の嵐めいた風が吹いた夕暮れ。使いの女房が立って、更衣の里へ向かう。', at: 'myobu', pose: { myobu: 'stand' } },
       { w: 'kataribe', src: 'gen', x: '{夕月夜|ゆふづくよ}のをかしきほどに出だし立てさせたまひて、やがてながめおはします。', at: 'wide' },
       { t: 'ask', k: 'subject', q: '「やがてながめおはします」——もの思いにふけっていらっしゃるのは、誰か。', stem: '夕月夜のをかしきほどに出だし立てさせたまひて、やがて【ながめおはします】',

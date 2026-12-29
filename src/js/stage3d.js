@@ -831,11 +831,13 @@
   }
 
   /* ---------- 敬意の矢印（SVG。色と凡例は stage3d.css） ---------- */
+  function inView(id) { S.camera.updateMatrixWorld(); var p = anchorOf(id, new T.Vector3()); return !!p && p[2] <= 1 && p[0] > 10 && p[0] < S.w - 10 && p[1] > (S.topF || 0) * S.h && p[1] < S.h * (1 - (S.panel || 0)); }
   function arrows(list) {
     S.arrowList = list && list.length ? list.slice() : null;
     if (!S.svg) return;
     while (S.svg.firstChild) S.svg.removeChild(S.svg.firstChild);
     S.arrowEls = [];
+    Object.keys(S.away || {}).forEach(function (k) { S.wrap.removeChild(S.away[k]); }); S.away = {};
     S.legend.hidden = !S.arrowList; S.legend.innerHTML = '';
     if (!S.arrowList) return;
     var seen = {}, NS = 'http://www.w3.org/2000/svg';
@@ -850,9 +852,14 @@
       if (!seen[kind]) { seen[kind] = 1; var li = div('gj3-legend-item gj3-legend-' + kind, S.legend, 'span'); li.innerHTML = '<i></i>' + KEIGO[kind] + '語'; }
     });
     if (S.arrowList.some(function (a) { return a.from === 'kataribe'; })) { var n = div('gj3-legend-item gj3-legend-note', S.legend, 'span'); n.textContent = '左上から＝語り手（作者）'; }
-    /* 矢印の両端の人物が皆、画面に収まり、頭の上に弧を描く余白が残る構図へ */
+    /* 敬意の両端のうち、この場面にいない人：画面の左の端に札を立て、矢印をその札に結ぶ（凡例だけにしない） */
+    S.arrowList.forEach(function (a) { [a.from, a.to].forEach(function (k) {
+      if (!k || k === 'kataribe' || S.figs[k] || S.away[k] || S.w < 600) return;   /* スマホ縦では、札も凡例も人物の顔に重なるので出さない */
+      var c = G.chars && G.chars[k], e = S.away[k] = div('gj3-away', S.wrap); e.setAttribute('aria-hidden', 'true'); e.innerHTML = '<b></b><small>（ここにいない）</small>'; e.firstChild.textContent = c ? c.name : k;
+    }); });
+    /* 矢印の両端の人物が皆、画面に収まり、頭の上に弧を描く余白が残る構図へ。一人だけのときは、いまの画面の外にいる場合だけ動かす */
     var ids = []; S.arrowList.forEach(function (a) { [a.from, a.to].forEach(function (k) { if (k && S.figs[k] && ids.indexOf(k) < 0) ids.push(k); }); });
-    if (ids.length > 1 && S.set && !S.act) frameIds(ids);
+    if (S.set && !S.act && (ids.length > 1 || ids.length === 1 && !inView(ids[0]))) frameIds(ids);
   }
   function scr(v) { v.project(S.camera); return [(v.x + 1) / 2 * S.w, (1 - v.y) / 2 * S.h, v.z]; }
   /* 矢印は人物の頭の上を通す（顔・髪・装束を横切らない）。両端は冠・髪のいちばん上の少し上、
@@ -863,18 +870,47 @@
     var f = l[0], sc = f.root.scale.x || 1; h.y = (f.held ? h.y + 0.1 * sc : headTopOf(f.held || id, h)) + 0.05 * sc;
     var p = scr(h); p[1] -= 8; return p;
   }
+  /* 三次曲線 q=[x0,y0,c1x,c1y,c2x,c2y,x1,y1] に、矢印の線・先・種類の名を置く */
+  function curve(e, q, yTop) {
+    var x0 = q[0], y0 = q[1], c1x = q[2], c1y = q[3], c2x = q[4], c2y = q[5], x1 = q[6], y1 = q[7];
+    var d = 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
+    e.p.setAttribute('d', d); e.halo.setAttribute('d', d);
+    var hx = x1 - c2x, hy = y1 - c2y, hl = Math.sqrt(hx * hx + hy * hy) || 1; hx /= hl; hy /= hl;
+    var s = 10, px = -hy, py = hx, tx = x1 + hx * s, ty = y1 + hy * s;
+    e.hd.setAttribute('d', 'M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (x1 + px * s * 0.6).toFixed(1) + ' ' + (y1 + py * s * 0.6).toFixed(1) + ' L' + (x1 - px * s * 0.6).toFixed(1) + ' ' + (y1 - py * s * 0.6).toFixed(1) + 'Z');
+    var mx = 0.125 * x0 + 0.375 * c1x + 0.375 * c2x + 0.125 * x1, my = 0.125 * y0 + 0.375 * c1y + 0.375 * c2y + 0.125 * y1;
+    e.tx.setAttribute('x', mx.toFixed(1)); e.tx.setAttribute('y', Math.max(yTop + 4, my - 8).toFixed(1));
+  }
+  /* 凡例は、見えている矢印があるときだけ。スマホ縦では人物の顔に重なるので出さない（窓の中に同じ図がある） */
   function updateArrows() {
     if (!S.arrowEls || !S.arrowEls.length) return;
+    placeArrows();
+    S.legend.hidden = S.w < 600 || !S.arrowEls.some(function (e) { return e.g.style.display !== 'none'; });
+  }
+  function placeArrows() {
     var yTop = (S.topF || 0) * S.h + 16, nOut = 0, per = {}, cnt = {};
     if (S.legend && !S.legend.hidden && S.legend.offsetHeight) yTop = Math.max(yTop, S.legend.offsetTop + S.legend.offsetHeight + 10);
+    var ay = yTop + 34; Object.keys(S.away).forEach(function (k) { var el = S.away[k]; el.style.top = ay + 'px'; ay += el.offsetHeight + 26; });
     S.arrowEls.forEach(function (e) { cnt[e.a.to] = (cnt[e.a.to] || 0) + 1; });
     var tops = S.order.map(function (k) { return S.figs[k][0].held ? null : anchorOf(k, new T.Vector3()); }).filter(function (p) { return p && p[2] <= 1; });
     S.arrowEls.forEach(function (e) {
+      var to = S.away[e.a.to], fr = S.away[e.a.from], ty0;
+      if (to) {   /* 札へ：語り手からは左上から札の左の端へ、人からは頭の上から札の右の端へ */
+        ty0 = to.offsetTop + to.offsetHeight / 2;
+        var F0 = e.a.from !== 'kataribe' && anchorOf(e.a.from, _v), l0 = to.offsetLeft, r0 = l0 + to.offsetWidth;
+        e.g.style.display = '';
+        if (F0 && F0[2] <= 1) curve(e, [F0[0], F0[1], F0[0], ty0, (F0[0] + r0) / 2, ty0, r0 + 13, ty0], yTop);
+        else curve(e, [l0 * 0.24, yTop - 8, l0 * 0.24, ty0, l0 * 0.5, ty0, l0 - 13, ty0], yTop);
+        return;
+      }
       var B = anchorOf(e.a.to, _v), A, i;
-      if (!B || B[2] > 1) { e.g.style.display = 'none'; return; }
+      if (!B || B[2] > 1 || B[0] < 0 || B[0] > S.w || B[1] < 0 || B[1] > S.h) { e.g.style.display = 'none'; return; }
       var k = per[e.a.to] = (per[e.a.to] || 0) + 1; B[0] += (k - 1 - (cnt[e.a.to] - 1) / 2) * 16;
       var from = e.a.from !== 'kataribe' && anchorOf(e.a.from, _v2);
+      if (e.a.from !== 'kataribe' && !from && !fr) { e.g.style.display = 'none'; return; }
+      B[1] = Math.max(B[1], yTop + 30);   /* 纓（冠の尾）が高く立つ人でも、矢の先を凡例の下に隠さない */
       if (from && from[2] <= 1) A = from;
+      else if (fr) { ty0 = fr.offsetTop + fr.offsetHeight / 2; A = [fr.offsetLeft + fr.offsetWidth + 4, ty0]; curve(e, [A[0], A[1], (A[0] + B[0]) / 2, A[1], B[0], Math.min(A[1], B[1] - 40), B[0], B[1] - 12], yTop); e.g.style.display = ''; return; }
       else { A = [K.clamp(B[0] - 150 - nOut * 40, 24, S.w - 24), yTop + 6]; if (Math.abs(A[0] - B[0]) < 60) A[0] = K.clamp(B[0] + 150, 24, S.w - 24); nOut++; from = null; }
       var dx = B[0] - A[0], L = Math.sqrt(dx * dx + (B[1] - A[1]) * (B[1] - A[1]));
       if (L < 12) { e.g.style.display = 'none'; return; }
@@ -887,13 +923,7 @@
       if (from) { var ctl = Math.max(yTop - 24, Math.min(A[1], B[1]) - (Math.min(A[1], B[1]) - peak) / 0.75); c1x = A[0]; c1y = ctl; c2x = B[0]; c2y = ctl; }
       else { c1x = A[0] + dx * 0.6; c1y = A[1]; c2x = B[0]; c2y = Math.min(A[1], B[1] - 30); }
       var x0 = A[0], y0 = A[1] + (from ? -4 : 0), x1 = B[0], y1 = B[1] - 12;
-      var d = 'M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + x1.toFixed(1) + ' ' + y1.toFixed(1);
-      e.p.setAttribute('d', d); e.halo.setAttribute('d', d);
-      var hx = x1 - c2x, hy = y1 - c2y, hl = Math.sqrt(hx * hx + hy * hy) || 1; hx /= hl; hy /= hl;
-      var s = 10, px = -hy, py = hx, tx = x1 + hx * s, ty = y1 + hy * s;
-      e.hd.setAttribute('d', 'M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (x1 + px * s * 0.6).toFixed(1) + ' ' + (y1 + py * s * 0.6).toFixed(1) + ' L' + (x1 - px * s * 0.6).toFixed(1) + ' ' + (y1 - py * s * 0.6).toFixed(1) + 'Z');
-      var mx = 0.125 * x0 + 0.375 * c1x + 0.375 * c2x + 0.125 * x1, my = 0.125 * y0 + 0.375 * c1y + 0.375 * c2y + 0.125 * y1;
-      e.tx.setAttribute('x', mx.toFixed(1)); e.tx.setAttribute('y', Math.max(yTop + 4, my - 8).toFixed(1));
+      curve(e, [x0, y0, c1x, c1y, c2x, c2y, x1, y1], yTop);
     });
   }
 

@@ -108,7 +108,19 @@
       ArrowLeft: function (d) { if (d) yaw = clamp(yaw + 0.25, -1.9, 1.9); }, ArrowRight: function (d) { if (d) yaw = clamp(yaw - 0.25, -1.9, 1.9); } });
     act.cleanup = function () { offDrag(); offKeys(); };
 
-    /* 戸・汚れなど、その場で置くもの */
+    /* 供の女房：右の少し前を行く。「あやしきわざ」では足を止めて立ちすくむ。
+     * 本文は「何をしたか」を書かない。だから床には何も置かず、立ちすくむ人・裾・暗さ・衣ずれの音だけで見せる */
+    var guide = events.some(function (e) { return e.kind === 'dirt'; }) ? ctx.addFig({ id: 'nyobo', pos: [0, 0, 0, 0], pose: 'stand' }) : null, guideS = s0 + 3, frozen = false;
+    function walkGuide(dt) {
+      if (!guide) return;
+      if (frozen && s > guideS - 1.7) frozen = false;
+      var to = frozen ? guideS : Math.max(guideS, s + 3);
+      doors.forEach(function (door) { if (door.at > s) to = Math.min(to, door.at - 0.7); });
+      guideS += clamp(to - guideS, 0, dt * 3.2);
+      var q = P.at(guideS), side = S.w / S.h < 0.8 ? -0.42 : frozen ? 0.25 : 0.62;
+      guide.root.position.set(q.x - q.dz * side, 0, q.z + q.dx * side); guide.root.rotation.y = Math.atan2(q.dx, q.dz) + (frozen ? 0.9 : 0);
+    }
+    /* 戸など、その場で置くもの */
     function across(at, h, th, col, y) {
       var q = P.at(at), m = K.bx(set.dynRoot, set.wd + 0.2, h, th, K.mat(col), q.x, y, q.z);
       m.rotation.y = Math.atan2(q.dx, q.dz); return m;
@@ -116,10 +128,11 @@
     function clearDoors() { doors.forEach(function (door) { set.dynRoot.remove(door.mesh); }); doors = []; shade.classList.remove('gj3-on'); }
     function stage(ev) {
       var k = ev.kind, PH = SETS.PH || 2.6;
+      if (k !== 'dirt') { frozen = false; shade.classList.remove('gj3-kage'); }
       if (k !== 'door' && k !== 'block' && doors.length) { clearDoors(); yaw = 0; }   // 次の出来事で戸は開く
       if (k === 'door') doors.push({ at: s + 4.2, mesh: across(s + 4.2, PH, 0.14, '#4a2f1c', PH / 2) });
       else if (k === 'block') { doors.push({ at: s - 4.5, mesh: across(s - 4.5, PH, 0.14, '#4a2f1c', PH / 2) }); shade.classList.add('gj3-on'); yaw = PI * 0.92; }
-      else if (k === 'dirt') { for (var i = 0; i < 7; i++) { var q = P.at(s + 1.6 + i * 0.55), d = K.bx(set.dynRoot, 0.5 + (i % 3) * 0.3, 0.012, 0.4 + (i % 2) * 0.3, K.mat('#3b2a1c'), q.x + q.dz * ((i % 3) - 1) * 0.7, 0.012, q.z - q.dx * ((i % 3) - 1) * 0.7); d.rotation.y = i; } pitch = -0.42; }
+      else if (k === 'dirt') { frozen = true; pitch = -0.2; shade.classList.add('gj3-kage'); ctx.fx('dim'); }
       else if (k === 'whisper') { yaw = (ei % 2 ? 1 : -1) * 1.1; ctx.fx('dim'); }
       else if (doors.length) { clearDoors(); yaw = 0; }
     }
@@ -151,7 +164,7 @@
       if (lookBackT > 0 && !busy) { lookBackT -= real; if (lookBackT <= 0) { yaw = 0; pitch = 0; } }
       var nextEvent = events[ei], limit = nextEvent ? s0 + span * nextEvent.at : s1;
       var moving = !busy && !ended && (hold || auto) && standLeft <= 0, doorStop = s1;
-      doors.forEach(function (door) { if (door.at >= s) doorStop = Math.min(doorStop, door.at - 1.2); });
+      doors.forEach(function (door) { if (door.at >= s) doorStop = Math.min(doorStop, door.at - (guide ? 2.4 : 1.2)); });
       if (doorStop <= s && doorStop < limit && !busy) {
         // 戸の前：読み終えるまで待つと、戸は何事もなかったように開く（進めなくならない）
         blockT += real;
@@ -174,6 +187,7 @@
         cam.position.set(hall.x + 10, hall.height + 2, hall.eaves - 12);
         cam.lookAt(hall.x, 2.5, hall.eaves + 3);
       }
+      walkGuide(real);
       S.cam.t.set(q.x, 1, q.z); S.cam.dist = 8;
       drawMap();
       if (busy || ended) return;

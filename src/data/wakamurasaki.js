@@ -705,7 +705,7 @@
     { t: 'scene', stage: 'soubou', light: 'dusk', season: 'spring', music: 'low',
       cast: [{ id: 'genji', at: 'kaki', pose: 'peek' }, { id: 'koremitsu', at: 'kakiL', pose: 'peek' },
         { id: 'amagimi', at: 'kami', pose: 'sit' }, { id: 'murasaki', at: 'kamiR', pose: 'sit' }, { id: 'otona', at: 'nakaL', pose: 'sit' },
-        { id: 'sozu', at: 'to', pose: 'stand' }],
+        { id: 'sozu', at: 'nakaR', pose: 'stand' }],
       card: { title: '第五段　かの人の御代はりに', sub: '明け暮れの慰めにも見ばや' }, caption: '僧都の坊・小柴垣の外' },
     { x: '女房の歌が終わらないうちに、奥から足音がした。僧がひとり、こちらの部屋へ入って来る。', at: 'sozu', sfx: 'ashioto' },
     { w: 'sozu', x: '「こなたはあらはにやはべらむ。今日しも{端|はし}におはしましけるかな」', src: 'gen', at: 'sozu' },
