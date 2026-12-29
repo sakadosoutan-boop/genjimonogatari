@@ -55,7 +55,8 @@ GENJI.registerChapter({
   acts: [ { id: 'k1', title: '第一段　いづれの御時にか', scope: '教科書'|null, minutes: 10, nodes: [ …ノード… ] } ],
   genbun: [ …原文の段… ],
   endings: { 'k-true': { title: '…', kind: 'true'|'ibun', x: '結末の文章' } },
-  cutin: { koui: ['桐壺の更衣', 'きりつぼのこうい', '別の呼び名', 'どんな人か一行'] },   // 初登場の帯
+  cutin: { koui: ['桐壺の更衣', 'きりつぼのこうい', '別の呼び名', '見てわかることだけの一行', '素性（省ける）'] },   // 初登場の札。札に出すのは四つめまで。
+                                                           // あとの問いの答えや先の筋は書かず、五つめ（人物一覧で開いて読む）に回す
   furikaeri: [ '授業のまとめで問いたい「開いた問い」。結末画面に出す' ]
 });
 ```
@@ -70,10 +71,10 @@ GENJI.registerChapter({
 | `gen` | `g`（原文の段 id）。原文・現代語訳・語注を出し、原文帳に綴じる |
 | `ask` | `k`, `w?`, `at?`（カメラ）, `q`（問い）, `stem?`（問う原文。【】で語を強調）, `o: [選択肢]`, `hint?`, `exp?`（解説）, `bunpo?`（図鑑 id）, `arrows?` |
 | `if` | `f?`（フラグ名）または `m?: {meter: しきい値以上}` → `go`、そうでなければ `el`（省くと次へ） |
-| `set` | `fx?: {meter: 増減}`, `set?: {flag: 値}` |
+| `set` | `fx?: {meter: 増減}`, `set?: {flag: 値}`, `quiet?: true`（増減の札を出さない。病の床など、数を見せたくない場面で） |
 | `game` | `g`（遊びの種類）, `cfg`, `go?`, `el?` |
 | `go` | `to` |
-| `end` | `e`（endings の id）、`next?`（授業モードの異聞から戻る本文のノード id） |
+| `end` | `e`（endings の id）、`next?`（授業モードの異聞から戻る本文のノード id。つなぎの一文 `…-modori` を置いて、そこへ戻す） |
 
 姿勢（`pose`）の名前は `stage-spec.js` の `poses`。二人で触れ合う姿勢は、相手の立ち位置もそろえる：
 
@@ -123,7 +124,7 @@ GENJI.registerChapter({
 
 | g | 作る人 | cfg |
 |---|---|---|
-| `wataru` | 3D | 渡殿を歩いて渡る。`{ stage: 'kokyu'|'watadono', from, to, intro, outro, events: [{ at: 0〜1（道のり）, w?, x, fx?, kind?: 'whisper'|'block'|'dirt'|'door' }] }` |
+| `wataru` | 3D | 渡殿を歩いて渡る。`{ stage: 'kokyu'|'watadono', from, to, intro, outro, events: [{ at: 0〜1（道のり）, w?, x, src?: 'gen'（原文。創作の文と一つの出来事に混ぜない）, fx?, kind?: 'whisper'|'block'|'dirt'|'door' }] }` |
 | `kaimami` | 3D | 垣間見。`{ stage: 'soubou', intro, outro, targets: [{ id: 人物id, label, x: 見つけたときに出す原文の描写, yaku, gen? }] }` |
 | `narabe` | DOM | 並べ替え。`{ q, items: [{id, x, sub?}], order: [正しい順の id], top, bottom, exp }` |
 | `musubi` | DOM | 左右の札で組を作り、同じ番号を添える。`{ q, left: [{id, x}], right: [{id, x}], pairs: {左id: 右id}, exp }` |

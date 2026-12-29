@@ -82,7 +82,7 @@ function step() {
    console.log({profile,ch,clicks,games:games.size,result,errors});
    assert.equal(r.mode,'end');assert.equal(r.stage,view==='3d'?'3D':'絵巻（軽量）');
    assert.equal(acts.size,7);assert.equal(result.read.length,7);assert.equal(games.size,ch==='kiritsubo'?5:3);assert.ok(result.ending.includes(ch[0]+'-true'));
-   assert.equal(result.passages,ch==='kiritsubo'?22:21);assert.deepEqual(errors,[]);
+   assert.equal(result.passages,ch==='kiritsubo'?23:21);assert.deepEqual(errors,[]);
    await p.screenshot({path:path.join(out,ch+'-end.jpg')});
   } catch(e) {console.error(r,errors);await p.screenshot({path:path.join(out,ch+'-failed.jpg')});throw e;}
   await p.close();

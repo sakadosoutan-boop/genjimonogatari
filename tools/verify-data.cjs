@@ -164,7 +164,7 @@ function verify(G, only) {
       } else if (t === 'if') {
         if (!n.f && !n.m) E(`${where}: if には f か m`); fxOk(n.m, where); target(n.go, where); target(n.el, where);
         if (!n.go) E(`${where}: if に go がありません`);
-      } else if (t === 'set') { fxOk(n.fx, where);
+      } else if (t === 'set') { fxOk(n.fx, where); if (n.quiet !== undefined && n.quiet !== true) E(`${where}: quiet は true だけ`);
       } else if (t === 'game') {
         if (!S.games.includes(n.g)) E(`${where}: 遊び ${n.g} がありません`);
         if (!n.cfg) E(`${where}: cfg がありません`);
@@ -184,7 +184,7 @@ function verify(G, only) {
     });
     Object.keys(gens).forEach((g) => { if (!usedGen[g]) W(`原文の段 ${g} が物語のどこにも出てきません`); });
     if (!Object.keys(endings).some((e) => endings[e].kind === 'true')) E('kind: true の結末がありません');
-    Object.keys(ch.cutin || {}).forEach((c) => { if (!isChar(c)) E(`cutin の人物 ${c} がありません`); });
+    Object.keys(ch.cutin || {}).forEach((c) => { if (!isChar(c)) E(`cutin の人物 ${c} がありません`); const v = ch.cutin[c]; if (!Array.isArray(v) || v.length < 4 || v.length > 5 || !v[0] || !v[1] || !v[3]) E(`cutin ${c}: [名前, よみ, 別の呼び名, 一行, 素性（省ける）] で書く`); });
     stats[cid] = Object.assign({ acts: ch.acts.length, genbun: Object.keys(gens).length }, count, { askKinds });
   });
   return { errors, warns, stats };

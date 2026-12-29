@@ -146,7 +146,7 @@ test('保存が使えなくても起動して遊べる', async () => {
 });
 
 test('授業の異聞は未完の段にしおりを残し、再開しても読解率を二重計上しない', async () => {
-  for (const [id, act, target] of [['kiritsubo', 'k0', 'k0-kisaki'], ['kiritsubo', 'k2', 'k2-owari'], ['wakamurasaki', 'w3', 'w3-saruha']]) {
+  for (const [id, act, target] of [['kiritsubo', 'k0', 'k0-modori'], ['kiritsubo', 'k2', 'k2-modori'], ['wakamurasaki', 'w3', 'w3-modori']]) {
     const w = boot(), E = w.GENJI.Engine;
     E.start(id, act === 'w3' ? 'w2' : act);
     await playToEnd(w, { pick: n => n.k === 'judge' ? n.o.findIndex(o => /inamu|shibashi|ibun/.test(o.go || '') || o.fx?.kehai === 2) : -1 });
@@ -161,6 +161,11 @@ test('授業の異聞は未完の段にしおりを残し、再開しても読�
     assert.equal(E._state().node, target);
     assert.equal(E._state().q, q);
     assert.equal(Object.keys(cm.gen).length, bound);
+    if (id === 'wakamurasaki') {   // 気づかれなかった筋へ戻るので、気配も下げる（増減の札は出さない）
+      const full = E._state().meters.kehai;
+      for (let i = 0; i < 20 && E._state().node !== 'w3-saruha'; i++) { step(w); await tick(1); }
+      assert.equal(E._state().node, 'w3-saruha'); assert.equal(E._state().meters.kehai, full - 4);
+    }
     w.close();
   }
 });
@@ -583,6 +588,32 @@ test('立后前の藤壺を「后」と呼ばない（総称の「后妃」や�
   });
 });
 
+test('初登場の札は、あとの問いの答えや先の筋を明かさない。素性は人物一覧で開いて読む', () => {
+  const w = boot(), G = w.GENJI, d = w.document;
+  G.chapterOrder.forEach((id) => Object.keys(G.chapters[id].cutin).forEach((c) => {
+    const card = G.chapters[id].cutin[c].slice(0, 4).join('　');
+    assert.doesNotMatch(card, /祖母|紫の上|若紫|尼君の兄|かの人|慕う|のちの|まうけの君|一の皇子の女御|国の乱れ|おとしめ/, id + ' ' + c);
+  }));
+  G.Study.openChars('wakamurasaki');
+  assert.match([...d.querySelectorAll('.gj-char details')].map((e) => e.textContent).join(), /素性.*のちに「紫の上」/);
+});
+
+test('遊びの中の原文は、創作の文と混ぜずに独立した出来事にする', () => {
+  const G = boot().GENJI;
+  G.chapterOrder.forEach((id) => G.chapters[id].acts.forEach((a) => a.nodes.forEach((n) => ((n.cfg && n.cfg.events) || []).forEach((e) => {
+    if (e.w === 'kataribe') { assert.equal(e.src, 'gen', e.x); assert.doesNotMatch(e.x, /[「」—]/); }
+    if (e.w && e.src !== 'gen') assert.doesNotMatch(e.x, /[「」]/, '創作の台詞にかぎを付けない');
+  }))));
+});
+
+test('第五段の病の床では、心地の増減の札を出さない（目盛りは下がる）', async () => {
+  const w = boot(), E = w.GENJI.Engine, notes = [], was = w.GENJI.UI.meterNote;
+  w.GENJI.UI.meterNote = function (moved) { notes.push(moved.map((m) => m.name + m.delta).join()); return was.apply(this, arguments); };
+  E.start('kiritsubo', 'k5');
+  await until(w, () => E._state().node === 'k5-saigo');
+  assert.equal(notes.filter((x) => /心地-/.test(x)).join(), '');
+});
+
 test('meters: false の段では、メーターを出さない', () => {
   const w = boot(), E = w.GENJI.Engine, d = w.document;
   E.start('kiritsubo', 'k5');
@@ -617,13 +648,14 @@ test('桐壺の「心地」は、どの選び方でも第四段までは残り�
 test('若紫の序は出典を明示し、同じ問いの選択肢番号をモード間で保つ', () => {
   const w = boot(), E = w.GENJI.Engine, d = w.document;
   const ix = E._index('wakamurasaki');
-  const question = ix.keys.find((key) => ix.map[key].n.source && ix.map[key].n.k === 'kokoro');
+  const question = ix.keys.find((key) => ix.map[key].n.source), kokoro = ix.keys.find((key) => ix.map[key].n.k === 'kokoro');
   const ending = ix.keys.find((key) => ix.map[key].n.t === 'end' && ix.map[key].n.e !== 'w-ibun');
   const order = () => Array.from(d.querySelectorAll('.gj-opt[data-i]'), (b) => b.getAttribute('data-i'));
   E.start('wakamurasaki');
+  E._go(kokoro);
+  assert.match(d.querySelector('.gj-choose').textContent, /根拠のある読みを一つ選ぶ/);
   E._go(question);
   const classroomOrder = order();
-  assert.match(d.querySelector('.gj-choose').textContent, /根拠のある読みを一つ選ぶ/);
   E.pick(0);
   E._state().picks.push({key:'k1#12',q:'別帖の記録',a:'別帖の答え'});
   E._go(ending);

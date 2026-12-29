@@ -260,7 +260,8 @@
       var c = G.chars[id], cut = (ch.cutin || {})[id] || [];
       return '<div class="gj-char">' + (G.Stage2D && G.Stage2D.dollSVG ? G.Stage2D.dollSVG(id) : sealHTML(id)) +
         '<div><h4>' + esc(cut[0] || c.name) + (id === ch.pov ? '<span class="gj-scope">あなた</span>' : '') + '</h4>' +
-        '<small>' + esc(cut[1] || c.yomi || '') + (cut[2] ? '　／　' + esc(cut[2]) : '') + '</small><p>' + esc(cut[3] || c.full || '') + '</p></div></div>';
+        '<small>' + esc(cut[1] || c.yomi || '') + (cut[2] ? '　／　' + esc(cut[2]) : '') + '</small><p>' + esc(cut[3] || c.full || '') + '</p>' +
+        (cut[4] ? '<details class="gj-source"><summary>素性（先の話を含みます）</summary><p>' + esc(cut[4]) + '</p></details>' : '') + '</div></div>';
     }).join('') + '</div>';
     G.UI.modal({ id: 'chars', title: '人物　' + ch.title, html: k, wide: true, push: true });
   }

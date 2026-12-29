@@ -186,8 +186,8 @@
     });
     if (moved.length) {
       UI.meters(meterView(), classroom());
-      moved.forEach(function (x) { UI.bumpMeter(x.id, x.delta); });
-      if (UI.meterNote) UI.meterNote(moved, reason ? clip(reason, 22) : '');
+      if (!o.quiet) moved.forEach(function (x) { UI.bumpMeter(x.id, x.delta); });   // quiet：病の床などでは、増減の札を出さない
+      if (UI.meterNote && !o.quiet) UI.meterNote(moved, reason ? clip(reason, 22) : '');
     }
     if (o.set) Object.keys(o.set).forEach(function (k) { st.flags[k] = o.set[k]; });
   }
