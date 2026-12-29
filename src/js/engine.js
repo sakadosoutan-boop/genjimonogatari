@@ -8,7 +8,7 @@
   var KEY = 'genji:v1';
   var SCORED = { read: 1, subject: 1, keigo: 1, kokoro: 1, waka: 1 };   // 読解率に数える問い（judge は数えない）
   var UI, V = G.Saves, meta, st = null, cur = null, mode = 'boot', epoch = 0;
-  var review = null;
+  var review = null, record = null;   // record：開いている学習記録 { ch, key }（結末の直後と、目次から開いたとき）
   var IDX = {}, lastScene = null, cardNext = null, actNext = null, pendingSay = null, activity = null, gameMeters = null, screenNow = null, eraseArmed = false;
 
   /* ---------- 保存 ---------- */
@@ -63,7 +63,7 @@
     return c && c.missed && c.fp && c.save !== undefined ? c : (meta.ch[id] = V.fixCh(c));
   }
   /** 読み進めた所の目印（履歴などは含めない）。これが前に書いたときと同じなら、このタブでは進めていない。 */
-  function place(s) { return JSON.stringify([s.node, s.phase, s.q, s.ok, s.picks.length, s.hinted, s.meters, s.flags, s.memo]); }
+  function place(s) { return JSON.stringify([s.node, s.phase, s.q, s.ok, s.picks.length, s.hinted, s.meters, s.flags, s.memo, s.note]); }
   function persist() {
     if (!st) return;
     var now = place(st);
@@ -123,14 +123,14 @@
   function freshState(chId, key) {
     var ch = G.chapters[chId], ix = index(chId), m = {};
     (ch.meters || []).forEach(function (x) { m[x.id] = typeof x.init === 'number' ? x.init : (x.min || 0); });
-    return { ch: chId, node: key || ix.keys[0], act: null, meters: m, flags: {}, q: 0, ok: 0, picks: [], log: [], phase: null, met: {}, hinted: {}, astat: {}, entry: {}, memo: {}, seed: Math.floor(Math.random() * 1e9) };
+    return { ch: chId, node: key || ix.keys[0], act: null, meters: m, flags: {}, q: 0, ok: 0, picks: [], log: [], phase: null, met: {}, hinted: {}, astat: {}, entry: {}, memo: {}, note: {}, seed: Math.floor(Math.random() * 1e9) };
   }
   function hydrate(chId, saved) {
     var s = freshState(chId), ix = index(chId);
     if (!saved || typeof saved !== 'object' || !ix.map[saved.node]) return null;
     s.node = saved.node;
     ['q', 'ok', 'seed'].forEach(function (k) { if (typeof saved[k] === 'number' && isFinite(saved[k])) s[k] = saved[k]; });
-    ['flags', 'met', 'hinted', 'astat', 'entry', 'memo'].forEach(function (k) { if (saved[k] && typeof saved[k] === 'object' && !Array.isArray(saved[k])) s[k] = saved[k]; });
+    ['flags', 'met', 'hinted', 'astat', 'entry', 'memo', 'note'].forEach(function (k) { if (saved[k] && typeof saved[k] === 'object' && !Array.isArray(saved[k])) s[k] = saved[k]; });
     if (saved.meters && typeof saved.meters === 'object') Object.keys(s.meters).forEach(function (k) { if (typeof saved.meters[k] === 'number') s.meters[k] = saved.meters[k]; });
     if (Array.isArray(saved.picks)) s.picks = saved.picks.filter(function (p) { return p && typeof p === 'object'; });
     if (Array.isArray(saved.log)) s.log = saved.log.filter(Array.isArray);
@@ -140,8 +140,11 @@
       if (p.kind === 'retry' ? Array.isArray(p.wrong) && p.wrong.every(function (i) { return n.o[i] && !n.o[i].ok; }) && n.o[p.first]
         : p.kind === 'react' || (n.o[p.choice] && !!n.o[p.choice].ok === !!p.ok)) s.phase = p;
     }
+    if (atActEnd(ix, saved)) s.phase = p;
     return s;
   }
+  /** 段の終わりのまとめを見ている途中のしおりなら、その段の id。 */
+  function atActEnd(ix, s) { var p = s && s.phase, e = p && p.kind === 'actend' && p.node === s.node && ix.map[s.node]; return e && ix.first[p.act] && p.act !== e.act.id ? p.act : null; }
   function copyOf(o) { return JSON.parse(JSON.stringify(o)); }
   /** 答えの記録 p が、どの問いのものか（key の無い古い記録は、問いの文で探す）。見当たらなければ null。 */
   function pickItem(ix, p) {
@@ -350,6 +353,8 @@
     if (!st) return;
     var ch = chapterNow(), cm = chMeta(st.ch), act = st.act, cleared = [];
     var e, n, t;
+    var ended = resuming && atActEnd(index(st.ch), st);
+    if (ended) { st.act = ended; UI.top({ ch: ch.title, act: entry(index(st.ch).first[ended]).act.title }); return showActEnd(entry(key), key); }   // まとめの途中で読み込み直した：まとめに戻る
     // 制御ノードをたどり、表示先が確かめられてから段の読了を記録する。
     for (var count = 0; count < 400; count++) {
       e = key && entry(key);
@@ -391,8 +396,8 @@
   }
   /* ---------- 段の終わりのまとめ ---------- */
   /** その段で出会った文法・ことば（図鑑の項目）。読み違えた問いのものを先に、六つまで。 */
-  function actWords(act) {
-    var ch = chapterNow(), missed = chMeta(st.ch).missed, first = [], rest = [];
+  function actWords(chId, act) {
+    var ch = G.chapters[chId], missed = chMeta(chId).missed, first = [], rest = [];
     act.nodes.forEach(function (n, i) {
       if (n.t === 'ask' && n.bunpo) (missed[n.id || act.id + '#' + i] ? first : rest).push(n.bunpo);
       if (n.t === 'gen') { var g = G.Study.findGen(ch, n.g); (g && g.bunpo || []).forEach(function (b) { rest.push(b); }); }
@@ -411,14 +416,14 @@
   function actInfo(act) {
     var ch = chapterNow(), x = st.astat[act.id];
     return { ch: ch, act: { id: act.id, title: act.title }, q: x ? x[0] : 0, ok: x ? x[1] : 0, allQ: st.q, allOk: st.ok,
-      words: actWords(act), picks: picksOf().filter(function (p) { return p.actId === act.id; }), memo: st.memo[act.id] || '' };
+      words: actWords(st.ch, act), picks: picksOf().filter(function (p) { return p.actId === act.id; }), memo: st.memo[act.id] || '' };
   }
   function showActEnd(e, key) {
     var was = index(st.ch).ch.acts.filter(function (a) { return a.id === st.act; })[0], sc = e.act.nodes[0] || {};
     stg('arrows', null); stg('speak', null);
     UI.panel(false); UI.caption(null);
     dropCutin();
-    st.node = key; st.phase = null; cur = e.n;
+    st.node = key; st.phase = { node: key, kind: 'actend', act: st.act }; cur = e.n;
     mode = 'actend'; actNext = key;
     persist();
     var m = actInfo(was);
@@ -710,25 +715,69 @@
       cm.save = null;
       cm.q = (cm.q || 0) + st.q; cm.ok = (cm.ok || 0) + st.ok;
     }
+    var act = entry(st.node).act, order = G.chapterOrder || [], nextCh = e.kind !== 'ibun' && G.chapters[order[order.indexOf(st.ch) + 1]];
+    var rec = { e: eid, act: act.id, q: st.q, ok: st.ok, picks: picksOf(), astat: copyOf(st.astat), memo: copyOf(st.memo), note: copyOf(st.note), fq: (ch.furikaeri || []).slice(), m: copyOf(st.meters) };
+    record = resume ? null : { ch: st.ch, key: keepRecord(cm, rec) };
     saveMeta();
     screenNow = 'end';
-    var act = entry(st.node).act, order = G.chapterOrder || [], nextCh = e.kind !== 'ibun' && G.chapters[order[order.indexOf(st.ch) + 1]];
-    UI.ending({ ch: ch, ending: e, resume: !!resume, q: st.q, ok: st.ok, totalQ: cm.q || 0, totalOk: cm.ok || 0,
-      last: resume ? null : actInfo(act), memos: st.memo, nextCh: nextCh ? { id: nextCh.id, title: nextCh.title } : null,
-      picks: picksOf(), meters: meterList(), furikaeri: ch.furikaeri || [],
-      acts: (ch.acts || []).map(function (a) { var x = st.astat[a.id]; return { id: a.id, title: a.title, q: x ? x[0] : 0, ok: x ? x[1] : 0 }; }),
-      bound: (ch.genbun || []).filter(function (g) { return cm.gen[g.id]; }).length, genTotal: (ch.genbun || []).length });
+    UI.ending(Object.assign(recordView(st.ch, rec, record ? +record.key : Date.now()), { resume: !!resume, lost: !canSave, nextCh: nextCh ? { id: nextCh.id, title: nextCh.title } : null }));
+  }
+  /* 読み終えた回の学習記録。しおり（save）は結末で消えるので、答え・一言・ふり返りをここ（cm.done）に写して残す。新しく読み始めても消えず、新しいもの 3 回分を持つ。 */
+  var RECORDS = 3;
+  function recordKeys(cm) { return Object.keys(cm.done).sort(function (a, b) { return b - a; }); }
+  function keepRecord(cm, rec) {
+    var key = Date.now();
+    while (cm.done[key]) key++;
+    cm.done[key] = rec;
+    recordKeys(cm).slice(RECORDS).forEach(function (k) { delete cm.done[k]; });
+    return String(key);
+  }
+  /** 学習記録 rec を、結末の画面・コピー・印刷が使う形にする。 */
+  function recordView(chId, rec, at) {
+    var ch = G.chapters[chId], cm = chMeta(chId), last = (ch.acts || []).filter(function (a) { return a.id === rec.act; })[0];
+    return { ch: ch, at: at, ending: ch.endings && ch.endings[rec.e] || {}, q: rec.q, ok: rec.ok, totalQ: cm.q || 0, totalOk: cm.ok || 0,
+      words: last ? actWords(chId, last) : [], picks: rec.picks,
+      memos: (ch.acts || []).filter(function (a) { return a.id === rec.act || rec.memo[a.id]; }).map(function (a) { return { id: a.id, title: a.title, x: rec.memo[a.id] || '' }; }),
+      furikaeri: rec.fq.map(function (q) { var id = V.textMark(q); return { id: id, q: q, x: rec.note[id] || '' }; }),
+      meters: (ch.meters || []).map(function (m) { return { name: m.name, x: meterWord(m, rec.m[m.id]) }; }).filter(function (m) { return m.x; }),
+      acts: (ch.acts || []).map(function (a) { var x = rec.astat[a.id]; return { id: a.id, title: a.title, q: x ? x[0] : 0, ok: x ? x[1] : 0 }; }),
+      bound: (ch.genbun || []).filter(function (g) { return cm.gen[g.id]; }).length, genTotal: (ch.genbun || []).length };
+  }
+  /** 結末でメーターを数字でなく言葉で示す（帖データの meters[].end：[この値以上, 言葉] の並び）。 */
+  function meterWord(m, v) {
+    return typeof v === 'number' ? (m.end || []).reduce(function (w, x) { return v >= x[0] ? x[1] : w; }, '') : '';
+  }
+  /** 目次から、残しておいた学習記録を開く。 */
+  function openRecord(chId, key) {
+    leave(); pull(); stale = false;
+    var rec = G.chapters[chId] && chMeta(chId).done[key];
+    if (!rec) return showChapter(chId);
+    mode = 'record'; screenNow = 'record'; st = null; cur = null;
+    record = { ch: chId, key: key };
+    UI.reading(true);
+    UI.ending(Object.assign(recordView(chId, rec, +key), { kept: true }));
+  }
+  /** 一言（memo）・ふり返り（note）を書いた。読み終えた回の記録なら、その記録に。読んでいる途中なら、しおりに。 */
+  function write(map, id, x) {
+    x = String(x || '').slice(0, 400);
+    var rec = record && chMeta(record.ch).done[record.key];
+    if (rec) { rec[map][id] = x; saveMeta(); }
+    else if (st) { st[map][id] = x; persist(); }
   }
 
   /* ---------- 表紙・目次・開始 ---------- */
   function whereOf(chId) {
     var cm = chMeta(chId), ix = index(chId), e = cm.save && ix && ix.map[cm.save.node];
-    return e ? e.act.title : '';
+    var end = e && atActEnd(ix, cm.save);
+    return end ? ix.map[ix.first[end]].act.title + '（まとめ）' : e ? e.act.title : '';
   }
   function hasSave(chId) { var cm = chMeta(chId), ix = index(chId); return !!(cm.save && ix && ix.map[cm.save.node]); }
   function leave() {
     epoch++;
     stopActivity();
+    // 段の終わりで読むのをやめた：しおりは次の段のはじめ（ほかのタブが先へ進めていたら触らない）
+    if (st && mode === 'actend') { pull(); if (chMeta(st.ch).save === st) st.phase = null; }
+    record = null;
     if (st && mode !== 'end' && mode !== 'title' && mode !== 'error') persist();
     actNext = null;
     UI.closeModal(); UI.card(null); UI.actEnd(null); UI.cutin(null); UI.caption(null); UI.textHidden(false);
@@ -737,6 +786,7 @@
   function showTitle() {
     leave(); pull(); stale = false;
     mode = 'title'; screenNow = 'title'; st = null; cur = null;
+    UI.reading(false);
     var last = meta.last && G.chapters[meta.last] && hasSave(meta.last) ? { id: meta.last, title: G.chapters[meta.last].title, where: whereOf(meta.last) } : null;
     UI.title({ classroom: classroom(), last: last, canSave: canSave, sound: meta.settings.sound, bgm: meta.settings.bgm, chapters: (G.chapterOrder || []).map(function (id) {
       var c = G.chapters[id], cm = chMeta(id), pc = G.chars && G.chars[c.pov];
@@ -752,9 +802,11 @@
     if (!ch) return showTitle();
     leave(); pull(); stale = false;
     mode = 'title'; screenNow = 'chapter:' + chId; st = null; cur = null;
+    UI.reading(false);
     bgm('title');
     var cm = chMeta(chId), ix = index(chId), here = hasSave(chId) ? ix.map[cm.save.node].act.id : null;
     UI.chapter({ ch: ch, hasSave: hasSave(chId), where: whereOf(chId), classroom: classroom(),
+      records: recordKeys(cm).map(function (k) { var r = cm.done[k], e = ch.endings && ch.endings[r.e]; return { key: k, at: +k, q: r.q, ok: r.ok, title: e ? G.plain(e.title) : '読了' }; }),
       acts: (ch.acts || []).map(function (a, i) {
         var x = Array.isArray(cm.stat[a.id]) ? cm.stat[a.id] : null;
         return { id: a.id, title: a.title, scope: a.scope, minutes: a.minutes, cleared: !!cm.cleared[a.id], open: actOpen(ch, cm, i), here: a.id === here, q: x ? x[0] : 0, ok: x ? x[1] : 0 };
@@ -766,12 +818,13 @@
     mine = null; told = false;
     st = state; cur = null; lastScene = null; screenNow = null;
     meta.last = st.ch;
-    UI.hideScreen(); UI.closeModal();
+    UI.hideScreen(); UI.closeModal(); UI.reading(true);
     UI.meters(meterView(), classroom());
     bgm('read');
     if (!G.stage) mountStage();
     stg('warm');
     var ix = index(st.ch), at = ix.keys.indexOf(st.node), sc = null, my = epoch;
+    if (resuming && atActEnd(ix, st)) at--;   // まとめの後ろには、読み終えた段の舞台を置く
     // 途中から始めるときは、その前の場面をまず舞台に組む
     for (var i = at; i >= 0 && !sc; i--) if (ix.map[ix.keys[i]].n.t === 'scene') sc = ix.map[ix.keys[i]].n;
     if (sc && ix.map[st.node].n !== sc) { mode = 'scene'; return applyScene(sc).then(function () { if (my === epoch && st) go(st.node, resuming); }); }
@@ -792,11 +845,13 @@
   /** しおりがあるのに、はじめから・別の段から読もうとした：何が残り、何が消えるかを見せてから進む。 */
   function askStart(chId, actId, link) {
     var s = hasSave(chId) ? hydrate(chId, chMeta(chId).save) : null, ch = G.chapters[chId];
+    var act = actId && ch.acts.filter(function (a) { return a.id === actId; })[0], kept = recordKeys(chMeta(chId));
+    // 読み終えた帖の段リンクを読み込み直したとき：黙って始めからにせず、学習記録への道も見せる
+    if (link && act && !s && kept.length && chMeta(chId).cleared[actId]) return UI.modal({ id: 'restart', title: '読み終えた段', html: UI.rereadHTML({ ch: chId, act: { id: act.id, title: act.title }, key: kept[0], at: +kept[0] }) });
     if (!s || (!s.q && !s.picks.length && index(chId).map[s.node].ai === 0)) return start(chId, actId);
-    var act = actId && ch.acts.filter(function (a) { return a.id === actId; })[0];
     if (actId && !act) return;
     UI.modal({ id: 'restart', title: act ? '段を開く' : 'はじめから読む', html: UI.restartHTML({ ch: chId, act: act ? { id: act.id, title: act.title } : null, where: whereOf(chId),
-      link: !!link, same: !!act && index(chId).map[s.node].act.id === act.id, q: s.q, ok: s.ok, redo: !!(act && s.astat[act.id]) }) });
+      link: !!link, kept: !!kept.length, same: !!act && index(chId).map[s.node].act.id === act.id, q: s.q, ok: s.ok, redo: !!(act && s.astat[act.id]) }) });
   }
   function continueSave(chId) {
     pull();
@@ -851,7 +906,16 @@
     start: function (b) { askStart(b.getAttribute('data-ch')); },
     jump: function (b) { askStart(b.getAttribute('data-ch'), b.getAttribute('data-act')); },
     'start-go': function (b) { start(b.getAttribute('data-ch'), b.getAttribute('data-act') || undefined); },
-    memo: function (b) { if (st) { st.memo[b.getAttribute('data-act')] = String(b.value || '').slice(0, 400); persist(); } },
+    memo: function (b) { write('memo', b.getAttribute('data-act'), b.value); },
+    note: function (b) { write('note', b.getAttribute('data-note'), b.value); },
+    record: function (b) { openRecord(b.getAttribute('data-ch'), b.getAttribute('data-key')); },
+    /** 端末の「戻る」：読んでいる途中・結末・学習記録からは、ゲームを離れずに目次へ。 */
+    back: function () {
+      var id = st ? st.ch : record && record.ch, reading = st && mode !== 'end';
+      if (!id) return;
+      showChapter(id);
+      if (reading && canSave) UI.toast('目次に戻りました。しおりは残っています');
+    },
     'continue': function (b) { continueSave(b.getAttribute('data-ch')); },
     quit: showTitle,
     toc: function () { if (st) showChapter(st.ch); },
@@ -912,7 +976,8 @@
     if (!h[0] || !G.chapters[h[0]]) return false;
     if (h[1] && index(h[0]).first[h[1]]) {
       // 読み込み直したとき、しおりがその段の中にあれば続きから。ほかの段にあれば、確かめてから移る
-      if (hasSave(h[0]) && index(h[0]).map[chMeta(h[0]).save.node].act.id === h[1]) { continueSave(h[0]); return !!st; }
+      var sv = hasSave(h[0]) && chMeta(h[0]).save, ix = index(h[0]);
+      if (sv && (atActEnd(ix, sv) || ix.map[sv.node].act.id) === h[1]) { continueSave(h[0]); return !!st; }
       showChapter(h[0]); askStart(h[0], h[1], true); return true;
     }
     showChapter(h[0]);

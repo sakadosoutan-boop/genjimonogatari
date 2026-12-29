@@ -40,7 +40,9 @@ function verify(G, only) {
     if (!ch) { errors.push(`帖 ${cid} がありません`); return; }
     ['title', 'sub', 'pov', 'povNote', 'intro'].forEach((k) => { if (!ch[k]) E(`${k} がありません`); });
     if (ch.pov && !isChar(ch.pov)) E(`pov の人物 ${ch.pov} がありません`);
-    const meters = {}; (ch.meters || []).forEach((m) => { meters[m.id] = m; if (!m.name) E(`meter ${m.id}: name がありません`); });
+    const meters = {}; (ch.meters || []).forEach((m) => { meters[m.id] = m; if (!m.name) E(`meter ${m.id}: name がありません`);
+      // 結末で数字の代わりに出す言葉：[この値以上, 言葉]。いちばん下の値から小さい順に
+      if (!Array.isArray(m.end) || !m.end.length || m.end[0][0] !== (m.min || 0) || m.end.some((x, i) => typeof x[0] !== 'number' || !x[1] || (i && x[0] <= m.end[i - 1][0]))) E(`meter ${m.id}: end は [[最小値, 言葉], [しきい値, 言葉], …] を小さい順に`); });
     const gens = {}; (ch.genbun || []).forEach((g) => {
       if (gens[g.id]) E(`原文の段 ${g.id} が重複`);
       gens[g.id] = g;

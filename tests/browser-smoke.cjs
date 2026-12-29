@@ -481,6 +481,37 @@ async function reading(browser, name, viewport, big) {
   console.log('✔ ' + name);
 }
 
+/** 和歌の窓（歌が全部見えているのに「続き」を出さない）と、端末の「戻る」・学習記録の開き直し。 */
+async function records(browser, viewport, url) {
+  const name = '和歌の窓・戻る・学習記録 ' + viewport.width + '×' + viewport.height, { p, errors } = await open(browser, viewport, '2d', url);
+  const waka = await p.evaluate(() => {
+    const E = window.GENJI.Engine, out = [];
+    ['kiritsubo', 'wakamurasaki'].forEach((id) => { const ix = E._index(id); E.start(id); window.GENJI.UI.card(null);
+      ix.keys.filter((k) => ix.map[k].n.b === 'waka').forEach((k) => { const n = ix.map[k].n; window.GENJI.UI.say({ w: n.w, x: n.x, src: n.src, b: n.b, instant: true });
+        const text = document.querySelector('.gj-panel .gj-text').getBoundingClientRect().bottom, end = document.querySelector('.gj-panel-body').getBoundingClientRect().bottom;
+        out.push({ k: id + '/' + k, more: document.querySelector('.gj-panel').classList.contains('gj-has-more'), hidden: Math.round(text - end) }); }); });
+    E.title(); return out;
+  });
+  assert.ok(waka.length >= 6);
+  waka.forEach((x) => assert.ok(!x.more || x.hidden > 0, name + ': 空押しの「続き」 ' + JSON.stringify(x)));
+  await p.waitForTimeout(100);
+  await p.click('.gj-chap[data-ch="kiritsubo"]'); await p.click('.gj-acts [data-act="k1"]');
+  const go = '.gj-restart [data-gj="start-go"]'; if (await p.isVisible(go)) await p.click(go);
+  await p.waitForFunction(() => window.GENJI.Engine._mode() === 'card'); await p.click('.gj-card');
+  await p.click('.gj-burger'); await p.goBack(); await p.waitForFunction(() => !window.GENJI.UI.modalId());
+  assert.equal(await p.evaluate(() => window.GENJI.Engine._mode()), 'say', name + ': まず窓を閉じる');
+  await p.goBack(); await p.waitForSelector('.gj-acts');
+  assert.ok(await p.isVisible('.gj-chapter-go [data-gj="continue"]'), name + ': 戻ると目次。しおりは残る');
+  await p.click('.gj-chapter-go [data-gj="continue"]');
+  await p.evaluate(() => { const E = window.GENJI.Engine, ix = E._index('kiritsubo'); E._go(ix.keys.filter((k) => ix.map[k].n.t === 'end').pop()); if (E._mode() === 'actend') E.advance(); });
+  await p.waitForSelector('.gj-end'); await p.fill('.gj-furikaeri textarea >> nth=0', 'わたしの考え、一つめ');
+  await p.reload(); await p.waitForSelector('.gj-chap'); await p.click('.gj-chap[data-ch="kiritsubo"]'); await p.click('.gj-records [data-gj="record"]');
+  assert.equal(await p.inputValue('.gj-furikaeri textarea >> nth=0'), 'わたしの考え、一つめ', name + ': 読み込み直しても残る');
+  await p.emulateMedia({ media: 'print' });
+  assert.ok(await p.isVisible('.gj-sheet-h') && await p.isVisible('.gj-furikaeri .gj-ink') && !await p.isVisible('.gj-furikaeri textarea'), name + ': 印刷には氏名の欄と書いた文が出る');
+  assert.deepEqual(errors, [], name + ': エラーなし'); await p.close(); console.log('✔ ' + name);
+}
+
 /** 公開と同じく http で配る（音楽の素材は fetch で読むので、file:// では読めない） */
 function serve() {
   const http = require('node:http'), fs = require('node:fs'), base = path.resolve(__dirname, '..');
@@ -505,6 +536,7 @@ function serve() {
     for (const [w, h] of [[390, 844], [844, 390], [1180, 820], [1920, 999]]) for (const big of [false, true]) await reading(browser, '問い・解説・原文・段の終わり ' + w + '×' + h + (big ? '・文字を大きく' : ''), { width: w, height: h }, big);
     const srv = await serve(), url = 'http://127.0.0.1:' + srv.address().port + '/' + (process.argv[2] || 'index.html');
     try {
+      for (const [w, h] of [[1180, 820], [1366, 768], [390, 844]]) await records(browser, { width: w, height: h }, url);
       await reach(browser, 'PC 1920×999・文字を大きく・押せること', { width: 1920, height: 999 }, url);
       await reach(browser, 'PC 2560×1440・文字を大きく・押せること', { width: 2560, height: 1440 }, url);
       await reach(browser, 'スマホ縦 390×844・文字を大きく・押せること', { width: 390, height: 844 }, url);

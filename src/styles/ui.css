@@ -172,25 +172,26 @@
 .gj-say.b-cry .gj-text { color: #3f4f6c; }
 .gj-say.b-cry .gj-text::before { content: ""; position: absolute; left: -12px; top: .75em; width: 5px; height: 8px; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; background: #8ea0bf; opacity: .8; }
 .gj-say.gen.b-cry .gj-text::before { left: -20px; }
-/* 和歌：二行に組み、余白をとる */
-.gj-say.b-waka .gj-text { padding: 6px 0 4px; border: 0; background: none; text-indent: 0; text-align: center; }
-.gj-waka { display: inline-block; margin: 6px auto 4px; padding: 10px 26px; text-align: left; color: var(--gj-murasaki); font-size: 1.14em; letter-spacing: .16em; line-height: 2.1;
+/* 和歌：二行に組む。余白は、固定の窓に歌が収まる高さまで（はみ出すと、歌が見えているのに「続き」が出る） */
+.gj-p-say .gj-say.b-waka { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.gj-say.b-waka .gj-text { padding: 0; border: 0; background: none; text-indent: 0; text-align: center; }
+.gj-waka { display: inline-block; margin: 0 auto; padding: 3px 26px; text-align: left; color: var(--gj-murasaki); font-size: 1.14em; letter-spacing: .16em; line-height: 1.8;
   border-top: 1px solid rgba(184, 146, 58, .6); border-bottom: 1px solid rgba(184, 146, 58, .6); background: radial-gradient(ellipse at 50% 50%, rgba(243, 233, 241, .9), rgba(243, 233, 241, 0) 75%); }
 .gj-waka-l { display: block; white-space: nowrap; }
 .gj-waka-l.shimo { padding-left: 2.5em; }
-.gj-waka-lead, .gj-waka-after, .gj-waka-tail { display: block; text-align: left; font-size: .94em; color: #3a3038; }
+.gj-waka-lead, .gj-waka-after, .gj-waka-tail { display: block; text-align: left; font-size: .94em; line-height: 1.6; color: #3a3038; }
 .gj-waka-tail { text-align: center; color: var(--gj-murasaki); letter-spacing: .1em; }
 .gj-waka-in .gj-waka-l { animation: gj-ink .9s ease both; }
 .gj-waka-in .gj-waka-l.shimo { animation-delay: .5s; }
 .gj-waka-in .gj-waka-tail, .gj-waka-in .gj-waka-after { animation: gj-ink .6s ease 1s both; }
 @keyframes gj-ink { from { opacity: 0; filter: blur(2px); letter-spacing: .3em; } }
-@media (max-width: 420px) { .gj-waka { padding: 8px 10px; letter-spacing: .1em; font-size: 1.06em; } .gj-waka-l { white-space: normal; } .gj-waka-l.shimo { padding-left: 1.5em; } }
+@media (max-width: 420px) { .gj-waka { padding: 3px 10px; letter-spacing: .05em; font-size: 1.06em; } .gj-waka-l { white-space: normal; } .gj-waka-l.shimo { padding-left: 1.5em; } }
 /* 文字送りのしるし */
 .gj-caret { display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -.15em; background: var(--gj-fuji); animation: gj-blink .8s steps(2) infinite; }
 @keyframes gj-blink { 50% { opacity: 0; } }
 .gj-cue { display: inline-block; margin-left: 6px; font-style: normal; font-size: .62em; color: var(--gj-suou); vertical-align: .1em; animation: gj-cue 1.2s ease-in-out infinite; }
 @keyframes gj-cue { 50% { transform: translateY(3px); opacity: .45; } }
-.gj-waka .gj-cue, .gj-waka ~ .gj-cue { display: block; margin: 4px auto 0; width: max-content; }
+.gj-waka ~ .gj-cue { position: absolute; right: 0; bottom: 0; margin: 0; }
 
 /* ---------- 問い ---------- */
 .gj-ask-q:focus, .gj-actend h2:focus { outline: none; box-shadow: none; }
@@ -634,8 +635,10 @@
 .gj-end-stats b { display: block; font-size: 1.6em; color: var(--gj-murasaki); font-variant-numeric: tabular-nums; }
 .gj-end-stats .main b { font-size: 2.3em; }
 .gj-end-stats b s { text-decoration: none; font-size: .5em; color: var(--gj-usuzumi); margin-left: 2px; }
-.gj-end-stats .gj-bar { width: 80%; margin-top: 4px; }
-.gj-end-stats .t-bad .gj-bar i { background: linear-gradient(90deg, #c06070, #e0808c); }
+.gj-end-m { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 20px; margin: 12px 0 0; }
+.gj-end-m div { display: flex; align-items: baseline; gap: 10px; padding: 4px 2px; border-bottom: 1px dotted var(--gj-line2); line-height: 1.6; }
+.gj-end-m dt { flex: none; font-size: .8em; color: var(--gj-usuzumi); }
+.gj-end-m dd { margin: 0; color: var(--gj-murasaki); }
 .gj-end-acts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .gj-end-acts li { display: grid; grid-template-columns: 1fr 90px 4em; align-items: center; gap: 10px; padding: 4px 10px; border-bottom: 1px dotted var(--gj-line2); font-size: .88em; }
 .gj-end-acts .gj-bar { width: 100%; }
@@ -654,7 +657,13 @@
 .gj-furikaeri { margin: 0; padding-left: 1.6em; }
 .gj-furikaeri li { margin-bottom: 14px; }
 .gj-furikaeri p { margin: 0 0 4px; line-height: 1.9; }
-.gj-write { height: 3.6em; background: repeating-linear-gradient(180deg, transparent 0 calc(1.8em - 1px), rgba(93, 58, 122, .2) calc(1.8em - 1px) 1.8em); }
+.gj-furikaeri .gj-memo { margin-top: 0; }
+.gj-end-ch span { display: block; }
+.gj-end .gj-memo textarea { field-sizing: content; min-height: 4.4em; max-height: 14em; }
+.gj-sheet-h, .gj-ink { display: none; }
+.gj-records { display: flex; flex-wrap: wrap; gap: 8px; }
+.gj-records .gj-btn { flex: 1 1 220px; min-height: 52px; }
+.gj-ink:empty { min-height: 3.6em; background: repeating-linear-gradient(180deg, transparent 0 calc(1.8em - 1px), rgba(93, 58, 122, .2) calc(1.8em - 1px) 1.8em); }
 .gj-end-out { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; padding: 12px; border: 1px dashed var(--gj-line2); border-radius: 8px; }
 .gj-end-out .gj-title-note { margin: 0; flex: 1 1 12em; }
 
@@ -736,6 +745,11 @@ html.gj-big .gj-tool { font-size: 15px; }
   .gj-screen { padding: 0; }
   .gj-end-x, .gj-end-stats > div, .gj-picks li { background: #fff !important; }
   .gj-h { break-after: avoid; }
+  .gj-sheet-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid #333; font-size: .86em; }
+  .gj-sheet-h span { white-space: pre; }
+  .gj-memo { break-inside: avoid; }
+  .gj-memo textarea, .gj-words, .gj-noprint { display: none !important; }
+  .gj-ink { display: block; margin-top: 4px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
 
 /* 読書の帯。メーターと道具をまとめ、濃い地で明るい舞台でも読めるようにする。 */

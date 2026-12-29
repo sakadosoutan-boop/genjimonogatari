@@ -118,7 +118,7 @@
   function one(k) { var o = {}; o[k] = 1; return o; }
 
   /* ---------- 合流 ---------- */
-  var MAPS = ['gen', 'cleared', 'endings', 'missed', 'fp', 'stat'];
+  var MAPS = ['gen', 'cleared', 'endings', 'missed', 'fp', 'stat', 'done'];
   function same(a, b) { return a === b || J(a) === J(b); }
   /** ours を書き換える。手もとで変えた項目は手もと、変えていない項目は disk（消えていれば消す）。 */
   function mergeMap(ours, base, disk) {
@@ -137,6 +137,9 @@
     [ours, base, disk].forEach(function (m) { for (k in m.ch) ids[k] = 1; });
     Object.keys(ids).forEach(function (id) {
       var o = ours.ch[id] = fixCh(ours.ch[id]), b = fixCh(base.ch[id]), d = fixCh(disk.ch[id]), mv = moved && moved(id);
+      Object.keys(o.done).forEach(function (r) {   // 同じ学習記録を 2 枚のタブで書き足したとき：一言・ふり返りは欄ごとに合わせる
+        if (b.done[r] && d.done[r]) ['memo', 'note'].forEach(function (m) { mergeMap(o.done[r][m], b.done[r][m], d.done[r][m]); });
+      });
       MAPS.forEach(function (m) { mergeMap(o[m], b[m], d[m]); });
       ['q', 'ok'].forEach(function (m) { var v = (d[m] || 0) + (o[m] || 0) - (b[m] || 0); if (v || o[m]) o[m] = Math.max(0, v); });   // 読解率の分母・分子は足し合わせる
       if (mv === undefined) mv = !same(o.save, b.save);
@@ -148,8 +151,19 @@
     if (!c || typeof c !== 'object' || Array.isArray(c)) c = {};
     MAPS.forEach(function (k) { if (!c[k] || typeof c[k] !== 'object' || Array.isArray(c[k])) c[k] = {}; });
     if (!c.save || typeof c.save !== 'object') c.save = null;
+    Object.keys(c.done).forEach(function (k) { if (!fixDone(c.done[k]) || !(+k > 0)) delete c.done[k]; });
     return c;
   }
+  function isMap(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  /** 読み終えた回の学習記録（c.done[読み終えた時刻]）。答えは段の題と問いの文ごと控えるので、版が変わっても番号の読み替えは要らない。 */
+  function fixDone(r) {
+    if (!isMap(r)) return null;
+    r.picks = Array.isArray(r.picks) ? r.picks.filter(isMap) : [];
+    r.fq = Array.isArray(r.fq) ? r.fq.filter(function (q) { return typeof q === 'string'; }) : [];
+    ['astat', 'memo', 'note', 'm'].forEach(function (k) { if (!isMap(r[k])) r[k] = {}; });
+    ['q', 'ok'].forEach(function (k) { if (typeof r[k] !== 'number' || !isFinite(r[k])) r[k] = 0; });
+    return r;
+  }
 
-  G.Saves = { mark: mark, marks: marks, where: where, find: find, findAsk: findAsk, refit: refit, merge: merge, fixCh: fixCh };
+  G.Saves = { textMark: textMark, mark: mark, marks: marks, where: where, find: find, findAsk: findAsk, refit: refit, merge: merge, fixCh: fixCh };
 })(typeof window !== 'undefined' ? window : globalThis);
