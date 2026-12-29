@@ -450,16 +450,17 @@ test('まとめを開いたまま置いた古いタブで表紙へ戻っても�
 test('端末の「戻る」：読んでいる途中・結末からは目次へ。目次では履歴を余分に残さず、もう一度で離れられる', async () => {
   const w = boot(saveOf()), E = w.GENJI.Engine, len = w.history.length, depth = () => (w.history.state || {}).gj || 0;
   const settle = async (n) => { for (let i = 0; i < 100 && depth() !== n; i++) await tick(10); return depth(); };   // 履歴の移動は遅れて届く
+  const back = async () => { const moved = new Promise((r) => w.addEventListener('popstate', r, { once: true })); w.history.back(); await moved; await tick(20); };   // 決まった時間だけ待つと、混んだ機械で落ちる
   E.start('kiritsubo', 'k1'); await tick(20); E._go(say(w, 'k1', 1)); const node = E._state().node;
   assert.equal(depth(), 1);
   w.GENJI.UI.modal({ id: 'a', title: 'a', html: 'a' }); assert.equal(depth(), 2);
-  w.history.back(); await tick(40); assert.equal(w.GENJI.UI.modalId(), null); assert.equal(E._state().node, node, 'まず窓だけを閉じる');
-  w.history.back(); await tick(40);
+  await back(); assert.equal(w.GENJI.UI.modalId(), null); assert.equal(E._state().node, node, 'まず窓だけを閉じる');
+  await back();
   assert.equal(E._mode(), 'title'); assert.ok(w.document.querySelector('.gj-acts'), '目次'); assert.equal(E._meta().ch.kiritsubo.save.node, node); assert.equal(await settle(0), 0, '次の「戻る」で離れる');
   // 窓からボタンで目次へ：積んだ二つが、まとめて取り除かれる
   E.continueSave('kiritsubo'); await tick(20); w.GENJI.UI.modal({ id: 'menu', title: 'a', html: 'a' }); assert.equal(depth(), 2);
   press(w, 'toc'); assert.equal(await settle(0), 0); await tick(40); assert.ok(w.document.querySelector('.gj-acts'));
-  await finishOnce(w, 'x'); w.history.back(); await tick(40);
+  await finishOnce(w, 'x'); await back();
   assert.ok(w.document.querySelector('.gj-records'), '結末からも目次へ'); assert.equal(await settle(0), 0); assert.ok(w.history.length <= len + 2);
 });
 test('結末：メーターは数字でなく言葉で示し、読解率と並べない', async () => {
