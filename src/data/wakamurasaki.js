@@ -123,9 +123,9 @@
   /* ---- 序　十八の春（教科書の前。桐壺からのつなぎ。操作と問いの種類のおさらい） ---- */
   ACTS.push({ id: 'w0', title: '序　十八の春', scope: null, minutes: 10, nodes: [
     { t: 'scene', stage: 'sato', light: 'night', season: 'spring', fade: 'black',
-      cast: [{ id: 'genji', at: 'naka', pose: 'lie' }, { id: 'koremitsu', at: 'shimo', pose: 'sit' }],
+      cast: [{ id: 'genji', at: 'naka', pose: 'lie' }, { id: 'koremitsu', at: 'naka', pose: 'sit' }],
       card: { title: '序　十八の春', sub: '桐壺から、十数年' }, caption: '京・二条院' },
-    { x: 'また、熱が来た。一日おきに、決まって同じ時分に体が震えだす。都の人はこの病を{瘧病|わらわやみ}と呼ぶ。', at: 'genji' },
+    { x: 'また、熱が来た。一日おきに、決まって同じ時分に体が震えだす。都の人はこの病を{瘧病|わらわやみ}と呼ぶ。', at: 'genji@yoko' },
     { x: 'あなたは光源氏。十八歳。帝の{御子|みこ}に生まれ、後ろだてとなる母方の家が無かったために臣下に下って、源の姓を賜った。世の人は「光る君」と呼ぶ。' },
     { x: 'いま寝ているこの二条院は、亡き母・桐壺の更衣の里の邸を、父帝が造り改めさせた住まいだ。母のことを、あなたは何も覚えていない。' },
     { w: 'koremitsu', x: 'まじないも{加持|かじ}も、いっこうに効き目がございません。……北山の寺に、すぐれた行者がいると申す者がおります。', at: 'koremitsu' },
@@ -182,7 +182,7 @@
     { x: 'けれど十二で元服してからは、御簾の内に入ることは許されない。琴や笛の音にまぎれて、かすかな声を聞くばかり。あの方は、父帝の后なのだ。', at: 'fujitsubo', pose: { fujitsubo: 'fan' } },
 
     { t: 'scene', stage: 'sato', light: 'night', season: 'spring', fade: 'cross',
-      cast: [{ id: 'genji', at: 'naka', pose: 'lie' }, { id: 'koremitsu', at: 'shimo', pose: 'sit' }], caption: '京・二条院' },
+      cast: [{ id: 'genji', at: 'naka', pose: 'lie' }, { id: 'koremitsu', at: 'naka', pose: 'sit' }], caption: '京・二条院' },
     { x: '口に出せば、すべてが壊れる。だから誰にも言わない。惟光にさえも。', b: 'think', at: 'genji' },
     { w: 'koremitsu', x: '北山の行者を召しましたところ、「年老いて腰もかがまり、岩屋の外へも出ませぬ」との返事でございました。', at: 'koremitsu' },
     { t: 'ask', k: 'judge', w: 'genji', q: '行者は山を下りられない。あなたは、どうする。',
@@ -246,8 +246,8 @@
       exp: '「所狭し」は窮屈だ。高い身分のために、どこへ行くにも供人や作法がついてまわる。だから山の春の景色に「ならひたまはず」（慣れていらっしゃらず）、珍しい。忍び歩きは、源氏にとって数少ない自由な時間でもある。' },
     { t: 'gen', g: 'w02' },
 
-    { t: 'scene', stage: 'kitayama', light: 'day', season: 'spring', fade: 'cross',
-      cast: [{ id: 'hijiri', at: 'iwaya', pose: 'pray' }, { id: 'genji', at: 'iwaya', pose: 'sit' }, { id: 'koremitsu', at: 'iwaya', pose: 'sit' }],
+    { t: 'scene', stage: 'iwaya', light: 'day', season: 'spring', fade: 'cross',
+      cast: [{ id: 'hijiri', at: 'kami', pose: 'pray' }, { id: 'genji', at: 'naka', pose: 'sit' }, { id: 'koremitsu', at: 'nakaL', pose: 'sit' }],
       caption: '峰の岩屋' },
     { x: '峰の高み、深い岩屋の中に、老いた聖は座っていた。あなたは名を告げない。粗末な{狩衣|かりぎぬ}に身をやつしている。', at: 'hijiri' },
     { w: 'hijiri', x: 'これは、おそれ多いこと。先日お召しのあった方でいらっしゃいましょうか。もう祈りの法も忘れておりますのに、どうしてこのような所へ。', at: 'hijiri', pose: { hijiri: 'bow' } },
@@ -515,7 +515,7 @@
       bunpo: 'b-kaimami' },
     { t: 'gen', g: 'w08' },
     { w: 'amagimi', x: '「いで、あな幼や。言ふかひなうものしたまふかな」', src: 'gen', at: 'amagimi' },
-    { w: 'amagimi', x: '「おのがかく今日明日におぼゆる命をば、何とも{思|おぼ}したらで、雀慕ひたまふほどよ。罪{得|う}ることぞと常に聞こゆるを、心{憂|う}く」', src: 'gen', at: 'amagimi' },
+    { w: 'amagimi', x: '「おのがかく今日明日におぼゆる命をば、何とも{思|おぼ}したらで、雀慕ひたまふほどよ。罪{得|う}ることぞと常に聞こゆるを、心{憂|う}く」', src: 'gen', at: 'amagimi@mae' },
     { t: 'ask', k: 'read', q: '尼君の言葉の意味として正しいものは。',
       stem: '【罪得ること】ぞと常に【聞こゆる】を、【心憂く】。',
       o: [
@@ -568,7 +568,7 @@
 
     { id: 'w3-ibun', x: '小柴が、がさりと鳴った。童女のひとりが、垣のほうを指さす。', fx: 'shake', at: 'warawabe' },
     { w: 'otona', x: 'あれ、垣の外に、人の気配が。——{御簾|みす}を。早く。', at: 'otona', pose: { otona: 'stand' } },
-    { x: '簾が下ろされる。女の子は、女房の{袖|そで}に包まれて奥へ連れて行かれた。あなたは、垣のそばを離れるしかない。', fx: 'dim', sfx: 'sudare' },
+    { x: '簾が下ろされる。女の子は、女房の{袖|そで}に包まれて奥へ連れて行かれた。あなたは、垣のそばを離れるしかない。', fx: 'misu', sfx: 'sudare', at: 'kaki' },
     { t: 'end', e: 'w-ibun', next: 'w3-saruha' },
 
     { id: 'w3-saruha', x: 'なぜ、こんなに目が離れないのか。——そのわけに、あなたは自分で気づく。', b: 'think', at: 'genji' },
@@ -637,7 +637,7 @@
       arrows: [{ from: 'kataribe', to: 'genji', kind: 'sonkei' }],
       bunpo: 'w-suzuro' },
     { t: 'gen', g: 'w12' },
-    { x: '女の子は、泣いている祖母の顔をじっと見つめ、それから目を伏せて、うつむいた。こぼれかかった髪が、夕暮れの光につやつやと見える。', at: 'murasaki', pose: { murasaki: 'bow' } },
+    { x: '女の子は、泣いている祖母の顔をじっと見つめ、それから目を伏せて、うつむいた。こぼれかかった髪が、夕暮れの光につやつやと見える。', at: 'murasaki', pose: { murasaki: 'utsumuku' } },
     { w: 'amagimi', x: '「{生|お}ひ立たむありかも知らぬ若草をおくらす露ぞ消えむそらなき」', src: 'gen', b: 'waka', at: 'amagimi' },
     { t: 'ask', k: 'waka', q: '尼君の歌の「若草」と「露」は、それぞれ誰をたとえているか。',
       stem: '生ひ立たむありかも知らぬ【若草】をおくらす【露】ぞ消えむそらなき',
@@ -733,7 +733,7 @@
       exp: '根拠のある読みは二つ（見苦しい姿を見られたかという動揺と、見られてはならないという思い）。「あな」は感動詞、「いみじ」はここでは「大変だ」。「あやしきさま」は見苦しい様子。「人や見つらむ」は「誰かが見てしまっただろうか」。尼君はすぐに簾を下ろす。見られる側にとって、のぞかれることは恥であり、恐れだった。源氏が実際に見ていたことを、尼君は知らない。',
       bunpo: 'b-ramu' },
     { t: 'gen', g: 'w15' },
-    { x: '簾が、するすると下りた。尼君も、女の子も、もう見えない。', at: 'amagimi', fx: 'dim', sfx: 'sudare' },
+    { x: '簾が、するすると下りた。尼君も、女の子も、もう見えない。', at: 'kaki', fx: 'misu', sfx: 'sudare' },
     { t: 'gen', g: 'w16' },
     { t: 'ask', k: 'judge', w: 'genji', q: '簾の内で、僧都が立ち上がる音がする。こちらへ挨拶に来るらしい。',
       o: [
@@ -742,10 +742,10 @@
       ] },
     { w: 'kataribe', x: '立つ音すれば、帰りたまひぬ。', src: 'gen' },
 
-    { t: 'scene', stage: 'kitayama', light: 'night', season: 'spring', fade: 'cross',
-      cast: [{ id: 'genji', at: 'iwaya', pose: 'lie' }, { id: 'koremitsu', at: 'iwaya', pose: 'sit' }],
+    { t: 'scene', stage: 'iwaya', light: 'night', season: 'spring', fade: 'cross',
+      cast: [{ id: 'genji', at: 'naka', pose: 'lie' }, { id: 'koremitsu', at: 'naka', pose: 'sit' }],
       caption: '聖の岩屋・夜' },
-    { x: '岩屋に戻って、横になる。目を閉じても、夕暮れの部屋が浮かぶ。泣いていた尼君。若草と露の歌。そして、あの方に似た、幼い顔。', at: 'genji', b: 'think' },
+    { x: '岩屋に戻って、横になる。目を閉じても、夕暮れの部屋が浮かぶ。泣いていた尼君。若草と露の歌。そして、あの方に似た、幼い顔。', at: 'genji@yoko', b: 'think' },
     { w: 'kataribe', x: '「…かかれば、このすき者どもは、かかる{歩|あり}きをのみして、よくさるまじき人をも見つくるなりけり。たまさかに立ち出づるだに、かく思ひのほかなることを見るよ」と、をかしう{思|おぼ}す。', src: 'gen' },
     { t: 'ask', k: 'read', q: '源氏は何を「をかしう思す」（おもしろくお思いになる）のか。',
       stem: 'たまさかに立ち出づる【だに】、かく思ひのほかなることを見るよ。',
@@ -781,8 +781,11 @@
       exp: '「ばや」は自分の願望。「見る」は、目で見るだけでなく、そばに置いて世話をする、いっしょに暮らす意も持つ。幼い源氏が藤壺を慕った「見たてまつらばや」と、いま少女を思う「見ばや」。同じ「ばや」が、同じ人をめぐって、二度使われている。',
       bunpo: 'b-baya' },
     { t: 'gen', g: 'w17' },
-    { x: 'ここで、垣の外で涙がこぼれた、あの一文に戻ろう。', w: 'kataribe' },
-    { w: 'kataribe', x: 'さるは、限りなう心を尽くしきこゆる人に、いとよう似たてまつれるが、まもらるるなりけりと思ふにも、涙ぞ落つる。', src: 'gen' },
+    { t: 'scene', stage: 'soubou', light: 'dusk', season: 'spring', fade: 'cross',
+      cast: [{ id: 'genji', at: 'kaki', pose: 'peek' }, { id: 'amagimi', at: 'kami', pose: 'sit' }, { id: 'murasaki', at: 'kamiR', pose: 'sit' }],
+      caption: '夕暮れの垣間見を、思い返す' },
+    { x: 'ここで、垣の外で涙がこぼれた、あの一文に戻ろう。', w: 'kataribe', at: 'kaki' },
+    { w: 'kataribe', x: 'さるは、限りなう心を尽くしきこゆる人に、いとよう似たてまつれるが、まもらるるなりけりと思ふにも、涙ぞ落つる。', src: 'gen', at: 'murasaki' },
     { t: 'ask', k: 'read', q: '「まもらるるなりけり」の文法と意味として正しいものは。',
       stem: 'いとよう似たてまつれるが、【まもらるるなりけり】',
       o: [
@@ -816,6 +819,9 @@
       hint: '「…と思ふにも」の「…」の中身が、涙のきっかけです。「限りなう心を尽くしきこゆる人」とは誰で、その人への思いは、かなうものだったでしょうか。',
       exp: '「…なりけりと思ふにも、涙ぞ落つる」。涙は、気づいたことに「つけても」落ちる。根拠のある読みは二つ。一つは、目の前の少女の向こうに藤壺を見ていたと気づいたこと。もう一つは、「限りなう心を尽くしきこゆる」と言うほどの、かなえられない思いの深さ。この時点の源氏は、少女の身の上をまだ知らない（知るのは尼君の言葉を聞いてから）。少女へのあわれみは、このあとの「すずろに悲し」のほうにある。' },
     { t: 'gen', g: 'w11' },
+    { t: 'scene', stage: 'iwaya', light: 'night', season: 'spring', fade: 'cross',
+      cast: [{ id: 'genji', at: 'naka', pose: 'lie' }, { id: 'koremitsu', at: 'naka', pose: 'sit' }],
+      caption: '聖の岩屋・夜' },
     { x: 'あなたが見ていたのは、あの子なのか。あの子の向こうの、あの方なのか。——答えは出ないまま、「見たい」という思いだけが、深く根を下ろす。', b: 'think', at: 'genji' },
     { w: 'kataribe', x: '…と思ふ心、深うつきぬ。', src: 'gen' }
   ] });
