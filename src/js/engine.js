@@ -459,8 +459,8 @@
   }
   /** 節の寄り先と話し手を札の候補にする。抱かれた幼子（寄り先の人と同じ立ち位置）もいっしょに見る。一つの節で出す札は一枚。 */
   function meetNode(n) {
-    var list = [n.at, n.w], cast = (lastScene && lastScene.cast || []).filter(function (c) { return c && c.id; });
-    var on = cast.filter(function (c) { return c.id === n.at; })[0];
+    var at = String(n.at || '').split(/[+@]/)[0], list = [at, n.w], cast = (lastScene && lastScene.cast || []).filter(function (c) { return c && c.id; });
+    var on = cast.filter(function (c) { return c.id === at; })[0];
     if (on && on.pose === 'hold') cast.forEach(function (c) { if (c.at === on.at) list.push(c.id); });
     var before = Object.keys(st.met).length;
     for (var i = 0; i < list.length && Object.keys(st.met).length === before; i++) if (list[i]) meet(list[i]);

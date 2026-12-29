@@ -661,6 +661,7 @@
         var sa = Math.sin(ry), ca = Math.cos(ry), s1 = near(ry + PI / 2, c.az), s2 = near(ry - PI / 2, c.az);
         pref = Math.abs(s1 - c.az) < Math.abs(s2 - c.az) ? s1 : s2;
         t.set(h.x + sa * 0.16 * sc, h.y + 0.03 * sc, h.z + ca * 0.16 * sc); rv = (shot === 'hiki' ? 0.7 : 0.27) * sc; rh = (shot === 'hiki' ? 1 : 0.44) * sc;
+        if (narrow > 1 && shot !== 'hiki' && mateOf(at)) t.y += 0.3 * sc;   /* 縦長の画面では上が余る。枕もとの人の頭まで入れる（首から下だけにしない） */
         if (shot === 'hiki') { t.x += sa * 0.35 * sc; t.z += ca * 0.35 * sc; t.y += 0.25 * sc; }
       } else {
         /* 冠・烏帽子・髪のいちばん上まで、少し余白を残して収める（下の端はそのまま） */
