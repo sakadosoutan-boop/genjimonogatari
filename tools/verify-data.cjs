@@ -99,7 +99,8 @@ function verify(G, only) {
       if (m[2] && !isChar(m[2])) E(`${where}: at の相手 ${m[2]} がありません`);
       if ((m[2] || m[3]) && !isChar(m[1])) E(`${where}: 「+」「@」は人物にだけ付けられる（${at}）`);
       if (!(S.views || []).includes(m[1])) slotOk(stage, m[1], where);
-      [m[1], m[2]].forEach((p) => { if (p && isChar(p) && !cast.includes(p)) W(`${where}: at の人物 ${p} はこの場面の cast にいません`); });
+      const own = (S.stages[stage] || { slots: [] }).slots;   // 弘徽殿（kokiden）のように、人物と同じ名の立ち位置は、人がいなくても殿舎そのものを示す
+      [m[1], m[2]].forEach((p) => { if (p && isChar(p) && !cast.includes(p) && !own.includes(p)) W(`${where}: at の人物 ${p} はこの場面の cast にいません`); });
     };
     const slotOk = (stage, at, where) => {
       if (!at || at === 'wide' || isChar(at)) return;

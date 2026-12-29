@@ -58,6 +58,9 @@
       plan.fillStyle = me ? '#c9a9d6' : target ? '#e9c46a' : ko ? '#d9534f' : '#d8cdb0'; plan.strokeStyle = '#5c3f2a'; plan.lineWidth = 1;
       plan.fillRect(mx(h.x - h.w / 2), mz(h.z - h.d / 2), h.w * sc, h.d * sc); plan.strokeRect(mx(h.x - h.w / 2), mz(h.z - h.d / 2), h.w * sc, h.d * sc);
     });
+    /* 名：桐壺・弘徽殿・清涼殿の三つだけ（いちばん遠いこと、弘徽殿の脇を通ることが読めるように） */
+    plan.textAlign = 'center'; plan.textBaseline = 'middle'; plan.font = 'bold 25px serif'; plan.fillStyle = '#2a1a10';
+    PL.halls.forEach(function (h) { var c = { kiritsubo: '桐', kokiden: '弘', seiryoden: '清' }[h.id]; if (c) plan.fillText(c, mx(h.x), mz(h.z)); });
     plan.strokeStyle = 'rgba(181,67,46,.45)'; plan.lineWidth = 3; plan.setLineDash([5, 4]); plan.beginPath();
     PL.route.forEach(function (q, i) { if (i) plan.lineTo(mx(q[0]), mz(q[1])); else plan.moveTo(mx(q[0]), mz(q[1])); });
     plan.stroke();
@@ -73,6 +76,8 @@
         g2.stroke();
         var q = P.at(s); g2.fillStyle = '#b5432e'; g2.beginPath(); g2.arc(mx(q.x / set.SC), mz(q.z / set.SC), 6, 0, PI * 2); g2.fill();
         g2.strokeStyle = '#fff'; g2.lineWidth = 2; g2.stroke();
+        var lx = clamp(mx(q.x / set.SC), 42, mc.width - 42), my = mz(q.z / set.SC), ly = my > 36 ? my - 21 : my + 22;
+        g2.font = 'bold 19px sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.lineWidth = 5; g2.strokeStyle = 'rgba(255,250,236,.95)'; g2.strokeText('いまここ', lx, ly); g2.fillStyle = '#b5432e'; g2.fillText('いまここ', lx, ly);
       }
       var distance = ended ? 0 : Math.max(1, Math.round((s1 - s) / SETS.KEN));
       if (lastDistance !== distance) {
@@ -128,7 +133,7 @@
     function clearDoors() { doors.forEach(function (door) { set.dynRoot.remove(door.mesh); }); doors = []; shade.classList.remove('gj3-on'); }
     function stage(ev) {
       var k = ev.kind, PH = SETS.PH || 2.6;
-      if (k !== 'dirt') { frozen = false; shade.classList.remove('gj3-kage'); }
+      if (ev.w === 'nyobo' || k && k !== 'dirt') { frozen = false; shade.classList.remove('gj3-kage'); }   // 女房が「先に参ります」と言うまで、立ちすくんだまま
       if (k !== 'door' && k !== 'block' && doors.length) { clearDoors(); yaw = 0; }   // 次の出来事で戸は開く
       if (k === 'door') doors.push({ at: s + 4.2, mesh: across(s + 4.2, PH, 0.14, '#4a2f1c', PH / 2) });
       else if (k === 'block') { doors.push({ at: s - 4.5, mesh: across(s - 4.5, PH, 0.14, '#4a2f1c', PH / 2) }); shade.classList.add('gj3-on'); yaw = PI * 0.92; }
@@ -262,6 +267,7 @@
     var HINT = {
       start: 'まず画面をなぞるか〈 〉で見回して。人の顔を輪の中に入れ、輪が金色に満ちるまで、そのまま待ちます',
       kasa: '柴が、かさりと鳴った。——身を縮めて、息をひそめる（ゆっくり動かせば、音は立ちません）',
+      next: 'ほかにも人がいます。画面をなぞるか〈 〉で見回して、次の人の顔を輪の中へ',
       look: '人の顔を輪の中に入れ、輪が金色に満ちるまでそのまま。見回すには画面をなぞるか〈 〉、人を押すとその人へ向きます',
       hold: 'とらえました。輪が満ちるまで、そのまま……（輪を押してもよい）',
       lost: '光っている〈 〉の方に、まだ人がいます。「手がかり」を押すと、その人へ向きます',
@@ -323,10 +329,21 @@
     var v = new T.Vector3();
     x = tx = emptyLook();
 
+    /* 見つけた人：読むあいだ、手前の垣・柱・簾をよけて、顔の見える所まで寄る */
+    var shown = null, shownK = 0, look3 = new T.Vector3();
+    /* 見つけた人の印：頭の上に小さな札。見回すと一緒に動く */
+    var pins = [];
+    function pinUp() {
+      pins.forEach(function (p) {
+        var h = ctx.headOf(p.id, v), q = h && ctx.scr(h.setY(h.y + 0.34)), on = !busy && !done && q && q[2] <= 1 && q[0] > 0 && q[0] < S.w;
+        p.el.hidden = !on; if (on) p.el.style.transform = 'translate(-50%,-100%) translate(' + q[0].toFixed(0) + 'px,' + Math.max(96, q[1]).toFixed(0) + 'px)';
+      });
+    }
     function discover(t) {
-      busy = true;
+      busy = true; shown = ctx.lookAt3(t.id);
       controls.hidden = true;
       found[t.id] = 1; nFound++; upNote();
+      var pin = ctx.div('gj3-pin', ui); pin.hidden = true; pin.textContent = '✓ ' + String(t.label || '見つけた').replace(/（.*/, ''); pins.push({ id: t.id, el: pin });
       cur = autoT = null;
       ret.disabled = true;
       ring.setAttribute('stroke-dashoffset', 289);
@@ -336,9 +353,12 @@
         .then(function () { return t.yaku ? ctx.say(cb, { x: '（' + (t.label || '') + '）' + t.yaku }) : null; })
         .then(function () {
           if (act.dead) return;
+          if (nFound < targets.length) { ctx.lookAt3(null); shown = null; }
           if (nFound >= targets.length) { done = true; return ctx.say(cb, cfg.outro).then(function () { finish({ ok: true, kind: 'kaimami', found: nFound }); }); }
           if (runner && runT < 0 && targets.every(function (q) { return q.id === 'murasaki' || found[q.id]; })) { runT = 0; runner.root.visible = true; runner.setPose('run'); }
-          busy = false; controls.hidden = false; idle = 0; setHint('look');
+          /* 再開のあとも、一度見回すか人を押すまでは判定しない（たまたま輪の中にいる次の人が、勝手に見つからないように） */
+          touched = false; moved = 0; cur = null;
+          busy = false; controls.hidden = false; idle = 0; setHint('next');
         });
     }
     act.frame = function (dt) {
@@ -361,9 +381,15 @@
       x += (tx - x) * (1 - Math.exp(-dt * 4));
       eye -= duck;
       cam.position.set(x, eye, cz);
-      cam.lookAt(x, eye - 0.12 + pitch * 6, cz - 8);
+      look3.set(x, eye - 0.12 + pitch * 6, cz - 8);
+      shownK += ((shown ? 1 : 0) - shownK) * (1 - Math.exp(-dt * 3.4)); if (shownK < 0.004) shownK = 0;
+      if (shown) act.shown = shown;
+      if (shownK && act.shown) { cam.position.lerp(act.shown.p, shownK); look3.lerp(act.shown.t, shownK); }
+      bok.style.opacity = vig.style.opacity = (1 - shownK * 0.92).toFixed(2);
+      cam.lookAt(look3);
       cam.updateMatrixWorld();
       S.cam.t.set(x, 1, 0); S.cam.dist = 7;
+      pinUp();
       if (busy || done) return;
       if (missT > 0) missT -= dt;
       /* 輪の中にとらえているか */
@@ -391,7 +417,7 @@
       /* しばらく誰も輪に入らなければ、人のいる側の〈 〉を光らせる */
       var nb = idle > 4 ? nearest() : null, px = nb ? S.figs[nb.id][0].root.position.x : x;
       cl.classList.toggle('gj3-show', !!nb && px < x - 0.3); cr.classList.toggle('gj3-show', !!nb && px > x + 0.3);
-      if (!hit && missT <= 0) setHint(!touched ? 'start' : nb ? 'lost' : 'look');
+      if (!hit && missT <= 0) setHint(!touched ? (!nFound ? 'start' : nb ? 'lost' : 'next') : nb ? 'lost' : 'look');
     };
     ctx.say(cb, cfg.intro).then(function () {
       if (act.dead) return;

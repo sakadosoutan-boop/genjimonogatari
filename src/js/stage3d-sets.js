@@ -749,7 +749,18 @@
       }
       if (bx !== undefined) { sl[0] = bx; sl[1] = bz; sl[3] = 0.5; }
     });
-    var d = { g: g, slots: slots, cam: { t: [1.5, 0, -8.5], az: -0.5, el: 0.9, rh: 31, rv: 21 }, figScale: 1.9, focusDist: 22, shadowR: 44, standing: 1, queue: 1, amb: { x: 0, z: -8, r: 30, y: 16 }, outdoor: 1 };
+    /* 殿舎を金の縁で示す（at の名前で点ける）。道の途中（michi1〜3）は、前を通る方々の殿舎をまとめて示す */
+    var marks = {}, views = {}, PASS = ['senyo', 'reikei', 'jogan', 'jonei', 'toka', 'kokiden'], gold = K.mat('#f6c84a', { basic: true, fog: false });
+    PLAN.halls.forEach(function (h) {
+      var c = marks[h.id] = K.grp(g, 0, 0, 0), w = h.w + 1.3, dd = h.d + 1.3, y = 2.12; c.userData.dyn = true; c.visible = false;
+      [[0, 1], [0, -1]].forEach(function (q) { K.bx(c, w + 0.24, 0.2, 0.24, gold, h.x, y, h.z + q[1] * dd / 2, 0, false); });
+      [1, -1].forEach(function (q) { K.bx(c, 0.24, 0.2, dd, gold, h.x + q * w / 2, y, h.z, 0, false); });
+      K.pl(c, w + 2.2, dd + 2.2, K.mat('#ffe08a', { basic: true, fog: false }), h.x, 0.07, h.z);
+      if (h.key) views[h.id] = { t: [h.x, 1.2, h.z], az: -0.5, el: 0.74, rh: 8.5, rv: 8 };
+    });
+    views.michi2 = { t: [-0.5, 1, -14.5], az: -0.5, el: 0.86, rh: 17, rv: 12 };
+    function mark(at) { for (var k in marks) marks[k].visible = k === at || /^michi/.test(at || '') && PASS.indexOf(k) >= 0; }
+    var d = { g: g, slots: slots, views: views, mark: mark, cam: { t: [1.5, 0, -8.5], az: -0.5, el: 0.9, rh: 31, rv: 21 }, figScale: 1.9, focusDist: 22, shadowR: 44, standing: 1, queue: 1, amb: { x: 0, z: -8, r: 30, y: 16 }, outdoor: 1 };
     return finish(d, env);
   }
 

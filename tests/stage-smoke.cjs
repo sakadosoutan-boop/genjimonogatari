@@ -90,6 +90,16 @@ async function framing(browser, viewport, label) {
   inView(r, 'genji', '起き直った人');
   const gap = Math.hypot(r.pos.genji[0][0] - r.pos.koremitsu[0][0], r.pos.genji[0][2] - r.pos.koremitsu[0][2]);
   assert.ok(gap > 1.1 && gap < 2, label + ': 起き直った人と枕もとの人の間（' + gap + '）');
+  /* 話している臥す人へ寄っても、枕もとの人の首が切れない（二人の顔が入る） */
+  r = await shot({ stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'mikado', at: 'naka', pose: 'utsumuku' }] }, [['focus', 'koui'], ['speak', 'koui']]);
+  inView(r, 'koui', '別れの歌'); inView(r, 'mikado', '別れの歌');
+  /* 敬意の相手が舞台にいないとき：広い画面では「ここにいない」の札、スマホ縦では札も凡例も出さない */
+  const away = await p.evaluate(async () => {
+    const St = window.GENJI.Stage3D; St.setScene({ stage: 'kiritsubo', light: 'day', cast: [{ id: 'koui', at: 'naka' }] });
+    St.arrows([{ from: 'kataribe', to: 'mikado', kind: 'sonkei' }]); await null; St._settle(); St._probe();
+    const n = document.querySelectorAll('.gj3-away').length; St.arrows(null); return { n, left: document.querySelectorAll('.gj3-away').length };
+  });
+  assert.equal(away.n, viewport.width < 600 ? 0 : 1, label + ': いない相手の札'); assert.equal(away.left, 0, label + ': 札は残らない');
   /* 後宮：三人組が殿舎に埋まらず、三人とも廊の上にいる */
   r = await shot({ stage: 'kokyu', light: 'day', season: 'summer', cast: [{ id: 'kata', at: 'michi2' }] }, [['focus', 'michi2']]);
   inView(r, 'kata', '後宮の三人組'); assert.equal(r.pos.kata.length, 3);

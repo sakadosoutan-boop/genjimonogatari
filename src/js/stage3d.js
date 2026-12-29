@@ -10,7 +10,7 @@
 
   /* 光：空（上・下）の色、日／月の色と向き、地の色（絵巻の紙色）、灯 */
   var LIGHTS = {
-    dawn:  { bg: '#ead9cf', hemi: ['#ffeee6', '#9a8a8e', 0.7], sun: ['#ffd6c0', 0.42, [-6, 7, 6]], amb: 0.1, exp: 0.8 },
+    dawn:  { bg: '#ecd2c8', hemi: ['#ffdcd2', '#7f7a98', 0.66], sun: ['#ffb48c', 0.58, [-9, 3.4, 5]], amb: 0.08, exp: 0.84 },
     day:   { bg: '#eadfc2', hemi: ['#fffaf0', '#b3a586', 0.74], sun: ['#fff3dc', 0.42, [5, 10, 6]], amb: 0.1, exp: 0.76 },
     dusk:  { bg: '#e2b98e', hemi: ['#ffdcb8', '#86697a', 0.68], sun: ['#ffae6c', 0.5, [-8, 4.5, 4]], amb: 0.08, dark: 1, exp: 0.95, env: 'l' },
     night: { bg: '#20263c', hemi: ['#6f7ba6', '#262637', 0.62], sun: ['#93a4d6', 0.22, [3, 9, 5]], amb: 0.06, dark: 1, lamp: 1.1, exp: 0.95 },
@@ -263,7 +263,7 @@
     if (S.camera && S.h) viewOffset();
     if (S.set) K.dispose(S.set.g);
     if (S.scene) { S.scene.traverse(function (o) { if (o.geometry && !o.geometry._gjShared) o.geometry.dispose(); if (o.material && !o.material._gjShared && o.material.dispose) o.material.dispose(); if (o.shadow && o.shadow.map) o.shadow.map.dispose(); }); }
-    S.set = null; S.scene = null; S.parts = null; S.rain = null; S.mistOn = 0; S.dimOn = 0;
+    S.set = null; S.povHide = null; S.scene = null; S.parts = null; S.rain = null; S.mistOn = 0; S.dimOn = 0;
     if (S.veil) S.veil.className = 'gj3-veil';
     arrows(null);
   }
@@ -550,7 +550,7 @@
     var solids = (S.set.solids || []).concat(S.fence || []), occs = (S.set.occ || []).filter(function (c) { return !(c.fade); }), rest = [], k, best = null, bc = 1e9;
     for (k in S.figs) if (o.ids.indexOf(k) < 0 && !S.figs[k][0].held) S.figs[k].forEach(function (f) {
       var sc = f.root.scale.x, h = f.headWorld(new T.Vector3()), lie = f.pose === 'lie';
-      rest.push({ h: h, c: lie ? h : new T.Vector3((h.x + f.root.position.x) / 2, h.y - 0.4 * sc, (h.z + f.root.position.z) / 2), lie: lie, post: { x: f.root.position.x, z: f.root.position.z, r: 0.3 * sc, top: h.y + 0.14 * sc }, head: { x: h.x, z: h.z, r: 0.16 * sc, top: h.y + 0.3 * sc, bot: h.y - 0.5 * sc } });
+      rest.push({ h: h, f: new T.Vector3(f.root.position.x, f.root.position.y + 0.25 * sc, f.root.position.z), c: lie ? h : new T.Vector3((h.x + f.root.position.x) / 2, h.y - 0.4 * sc, (h.z + f.root.position.z) / 2), lie: lie, post: { x: f.root.position.x, z: f.root.position.z, r: 0.3 * sc, top: h.y + 0.14 * sc }, head: { x: h.x, z: h.z, r: 0.16 * sc, top: h.y + 0.3 * sc, bot: h.y - 0.5 * sc } });
     });
     var behind = rest.map(function (r) { return { p: r.h, r: 0.13 }; }).concat((S.set.lamps || []).map(function (l) { return { p: l.s.position, r: 0.19 }; }));
     o.kds.forEach(function (kd) { o.els.forEach(function (el, ei) { o.offs.forEach(function (off) {
@@ -568,7 +568,8 @@
       rest.forEach(function (r) {
         var h = cam.at(r.h), c = cam.at(r.c); if (h[2] < 0.25 && c[2] < 0.25) return;
         var headIn = h[2] > 0.25 && Math.abs(h[0]) < 0.94 && h[1] < 0.86 && h[1] > -1, bodyIn = c[2] > 0.25 && Math.abs(c[0]) < 1.02 && c[1] > -0.95 && c[1] < 1.05;
-        if (bodyIn && !headIn && !r.lie) cost += 1;                                    /* 胴だけ・首から下だけが写る */
+        if (o.lie && !bodyIn) { var ft = cam.at(r.f); bodyIn = ft[2] > 0.25 && Math.abs(ft[0]) < 1.02 && Math.abs(ft[1]) < 1; }   /* 臥す人の寄りでは、膝だけの写り込みも避ける */
+        if (bodyIn && !headIn && !r.lie) cost += o.lie ? 2 : 1;                                    /* 胴だけ・首から下だけが写る */
         if (h[2] < sub * 0.72 && Math.abs(h[0]) < 1.15 && Math.abs(h[1]) < 1.15) cost += 0.55;   /* 手前の大きな後頭部 */
       });
       if (cost < bc) { bc = cost; best = [az, el, dd]; }
@@ -614,12 +615,21 @@
   }
   function setGoal(t, az, el, dist) { S.goal.t.copy(t); S.goal.az = az; S.goal.el = el; S.goal.dist = dist; }
   function near(a, to) { while (a - to > PI) a -= PI * 2; while (a - to < -PI) a += PI * 2; return a; }
-  function focus(req, face) {
-    if (!S.set || S.act) return;
+  function unhide() { if (S.povHide) { S.povHide.visible = true; S.povHide = null; } }
+  /* force：遊びの最中でも構図を決める（垣間見で見つけた人の顔。lookAt3 が使う） */
+  function focus(req, face, force) {
+    if (!S.set || S.act && !force) return;
+    unhide();
     var c = S.set.cam, fs = S.set.figScale || 1, fd = S.set.focusDist || 5.2, q = parseAt(req), at = q.at, shot = q.shot;
     S.focusFig = S.focusOff = null; S.focusReq = [req, face]; S.faded = null; S.faceFocus = !!(face || shot || q.mate);
     S.frameZoom = 1; viewOffset();
-    if (!at || at === 'wide') { S.focusAt = null; S.focusReq = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); snapCam(); return; }
+    if (S.set.mark) S.set.mark(at);   /* 後宮の俯瞰：話している殿舎を金の縁で示す（人は屋外に立たせない） */
+    if (!at || at === 'wide') { S.focusAt = null; S.focusReq = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); snapCam();
+      if (fs < 1.6) {   /* 引きの絵でも、人の顔をふさぐ手前の柱・几帳・巻き上げた簾は透かす */
+        var hs = []; S.order.forEach(function (k) { var o = S.figs[k][0]; if (!o.held && !/^kaki|misu/.test(o.at)) S.figs[k].forEach(function (g) { hs.push(g.headWorld(new T.Vector3())); }); });
+        fadeFront(candCam(S.goal.t, S.goal.az, S.goal.el, S.goal.dist), 0, hs);
+      }
+      return; }
     var narrow = S.camera.aspect < 0.8 ? 1.25 : 1, view = S.set.views && S.set.views[at];
     if (view) {   /* 見どころ（灯・月・垣など）：舞台が決めた構図 */
       S.focusAt = at; setGoal(_v.set(view.t[0], view.t[1], view.t[2]), view.az, view.el, fitDist(view.rh, view.rv));
@@ -656,7 +666,7 @@
       var solo = close && (f.pose === 'stand' || f.pose === 'run') && !(S.contact && (S.contact.a === at || S.contact.b === at));
       // 元服前の回想では、若宮に寄るときも父帝の顔を画面に残す。
       var courtPair = !shot && at === 'wakamiya' && S.node.stage === 'seiryoden' && S.figs.mikado && S.figs.fujitsubo;
-      var mate = q.mate && S.figs[q.mate] ? q.mate : courtPair ? 'mikado' : (close && !shot && !solo && (!lie || !face) ? mateOf(at) : null), mh = mate && headOf(mate, new T.Vector3());
+      var mate = q.mate && S.figs[q.mate] ? q.mate : courtPair ? 'mikado' : (close && !shot && !solo ? mateOf(at) : null), mh = mate && headOf(mate, new T.Vector3());
       if (mate) ids.push(mate);
       if (f.held) ids.push(f.held);
       if (mh) {
@@ -671,11 +681,13 @@
         var top2 = Math.max(lie ? -9 : headTopOf(at, h), ml ? -9 : headTopOf(mate, mh)) + 0.08 * sc, low = Math.min(h.y, mh.y) - (lie || ml ? 0.16 : 0.36) * sc;
         rh = Math.max(0.36 * sc, (lie || ml ? Math.abs(Math.cos(pref) * (mh.x - h.x) - Math.sin(pref) * (mh.z - h.z)) : sep) / 2 + 0.34 * sc); rv = Math.max(0.36 * sc, (top2 - low) / 2);
         t.set((h.x + mh.x) / 2, (top2 + low) / 2, (h.z + mh.z) / 2); see = [h, mh];
+      } else if (lie && shot === 'yoko' && mateOf(at)) {   /* 枕もとの人の目から見た、臥す人の顔（枕もとの人は画面に入れない） */
+        var near1 = S.figs[mateOf(at)][0]; pref = Math.atan2(near1.root.position.x - h.x, near1.root.position.z - h.z); S.povHide = near1.root; near1.root.visible = false;
+        t.set(h.x + Math.sin(ry) * 0.12 * sc, h.y, h.z + Math.cos(ry) * 0.12 * sc); rv = 0.3 * sc; rh = 0.44 * sc; ids.push(mateOf(at));
       } else if (lie) {   /* 臥す人ひとり：低い横顔。胸もとまで */
         var sa = Math.sin(ry), ca = Math.cos(ry), s1 = near(ry + PI / 2, c.az), s2 = near(ry - PI / 2, c.az);
         pref = Math.abs(s1 - c.az) < Math.abs(s2 - c.az) ? s1 : s2;
         t.set(h.x + sa * 0.16 * sc, h.y + 0.03 * sc, h.z + ca * 0.16 * sc); rv = (shot === 'hiki' ? 0.7 : 0.27) * sc; rh = (shot === 'hiki' ? 1 : 0.44) * sc;
-        if (narrow > 1 && shot !== 'hiki' && mateOf(at)) t.y += 0.3 * sc;   /* 縦長の画面では上が余る。枕もとの人の頭まで入れる（首から下だけにしない） */
         if (shot === 'hiki') { t.x += sa * 0.35 * sc; t.z += ca * 0.35 * sc; t.y += 0.25 * sc; }
       } else {
         /* 冠・烏帽子・髪のいちばん上まで、少し余白を残して収める（下の端はそのまま） */
@@ -689,10 +701,10 @@
         dist = Math.min(dist, 1.44 * sc); pref = ry - 1.14; room = function (p) { return p.x < S.set.x0 - 0.06; };
       }
       var one = close && !mh && !lie && !f.held;
-      var best = pickCam({ room: room, back: one ? 0.13 * sc : 0, faces: lie || shot === 'yoko' || shot === 'ushiro' || mh && S.figs[mate][0].pose === 'lie' ? null : mh ? [ry, faceDir(S.figs[mate][0])] : [ry], t: t, see: see, pref: pref, ids: ids, dist: dist, kds: [1, 0.82, 0.66], floor: f.root.position.y, elCost: lie ? 0.3 : 0.22,
+      var best = pickCam({ room: room, lie: lie && !mh, back: one ? 0.13 * sc : 0, faces: lie || shot === 'yoko' || shot === 'ushiro' || mh && S.figs[mate][0].pose === 'lie' ? null : mh ? [ry, faceDir(S.figs[mate][0])] : [ry], t: t, see: see, pref: pref, ids: ids, dist: dist, kds: [1, 0.82, 0.66], floor: f.root.position.y, elCost: lie ? 0.3 : 0.22,
         /* 座って話す一人の顔は目の高さに近づけ、眉の影で伏し目になるのを避ける */
-        els: lie || mate && S.figs[mate][0].pose === 'lie' ? [0.42, 0.6, 0.8] : one && f.pose === 'sit' ? [0.13, 0.26, 0.4, 0.58] : close ? [0.24, 0.36, 0.5, 0.66] : shot === 'ushiro' ? [0.3, 0.42] : fs < 1.6 ? [0.3, 0.44, 0.6] : [0.42, 0.6, 0.8],
-        offs: lie ? [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55] : mh ? [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.75, -0.75] : [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.8, -0.8, 1.05, -1.05] });
+        els: lie && !mh ? [0.42, 0.6, 0.8, 1] : lie || mate && S.figs[mate][0].pose === 'lie' ? [0.42, 0.6, 0.8] : one && f.pose === 'sit' ? [0.13, 0.26, 0.4, 0.58] : close ? [0.24, 0.36, 0.5, 0.66] : shot === 'ushiro' ? [0.3, 0.42] : fs < 1.6 ? [0.3, 0.44, 0.6] : [0.42, 0.6, 0.8],
+        offs: lie ? [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55].concat(mh ? [] : [0.85, -0.85]) : mh ? [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.75, -0.75] : [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.8, -0.8, 1.05, -1.05] });
       setGoal(t, near(best[0], S.cam.az), best[1], best[2]);
       var cc = candCam(t, best[0], best[1], best[2]), keep = 1e9; see.forEach(function (p) { keep = Math.min(keep, cc.at(p)[2]); });
       fadeFront(cc, keep + 0.12 * sc, see);
@@ -719,6 +731,7 @@
     return h.y + 0.16 * sc;
   }
   function frameIds(ids) {
+    unhide();
     var c = S.set.cam, cx = 0, cy = 0, cz = 0, r = 0, sc = 1, n = ids.length;
     ids.forEach(function (k) { var p = headOf(k, _v2); cx += p.x / n; cy += p.y / n; cz += p.z / n; sc = S.figs[k][0].root.scale.x || 1; });
     ids.forEach(function (k) { var p = headOf(k, _v2); r = Math.max(r, Math.sqrt((p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz))); });
@@ -946,7 +959,7 @@
     if (S.windT > 0) S.windT -= dt;
     S.wind += ((S.windT > 0 ? 1 : 0) - S.wind) * (1 - Math.exp(-dt * 2));
     for (k in S.figs) S.figs[k].forEach(function (f) { f.update(dt, t); if (f.lod) f.lod(S.camera.position); });
-    if (!S.act) { updateFades(dt); updateMisu(dt); }
+    updateFades(dt); if (!S.act) updateMisu(dt);
     var wa = 1 + S.wind * 9;
     (set.sway || []).forEach(function (s) {
       var wave = Math.sin(t * (0.8 + S.wind * 2.2) + s.ph);
@@ -999,8 +1012,15 @@
     catch (e) { root.console && console.error('[Stage3D] activity', e); finish({ ok: true, skipped: true, kind: kind, error: String(e) }); }
     return { stop: function () { if (S.act === act) { stopActivity(); if (back && S.el) load(back); resize(); } else act.dead = true; } };
   }
+  /* 垣間見：見つけた人の顔がよく見える所を求める（カメラは遊びの側が動かす）。手前の柱・簾は消す。id なしで元へ戻す */
+  function lookAt3(id) {
+    if (!id || !S.figs[id]) { S.faded = null; return null; }
+    focus(id, true, true);
+    var g = S.goal, ce = Math.cos(g.el), d = g.dist * 1.35 / Math.min(1, S.frameZoom || 1); S.frameZoom = 1; viewOffset(); S.focusFig = S.focusAt = null;
+    return { t: g.t.clone(), p: new T.Vector3(g.t.x + d * Math.sin(g.az) * ce, g.t.y + d * Math.sin(g.el), g.t.z + d * Math.cos(g.az) * ce) };
+  }
   /* 遊びの部品に渡す手がかり */
-  var ctx = { S: S, load: load, addFig: addFig, resize: resize, div: div, scr: scr, headOf: headOf, LIGHTS: LIGHTS, fx: fx,
+  var ctx = { S: S, load: load, addFig: addFig, resize: resize, div: div, scr: scr, headOf: headOf, lookAt3: lookAt3, LIGHTS: LIGHTS, fx: fx,
     say: function (cb, m) { if (!m) return Promise.resolve(); try { return Promise.resolve(cb && cb.say ? cb.say(typeof m === 'string' ? { x: m } : m) : null); } catch (e) { return Promise.resolve(); } } };
 
   /* 確認用：1 コマ描いて、明るさのばらつきと描画時間を返す（tests/stage-smoke.cjs が使う） */

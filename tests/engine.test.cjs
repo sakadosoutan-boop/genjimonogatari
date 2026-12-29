@@ -258,16 +258,17 @@ test('自動歩行：原文の行だけは「次へ」まで待ち、ほかの�
   const w = boot();
   const G = w.GENJI, d = w.document, stage = d.createElement('div'), canvas = d.createElement('canvas');
   const surface = { clearRect() {}, drawImage() {}, fillRect() {}, strokeRect() {}, setLineDash() {},
-    beginPath() {}, lineTo() {}, moveTo() {}, stroke() {}, arc() {}, fill() {} };
+    beginPath() {}, lineTo() {}, moveTo() {}, stroke() {}, arc() {}, fill() {}, strokeText() {}, fillText(x) { this.names = (this.names || []).concat(x); } };
   w.HTMLCanvasElement.prototype.getContext = () => surface;
   const S = { ui: stage, cv: canvas, w: 390, h: 844, cam: { t: { set() {} } },
     camera: { position: { set(x) { this.x = x; } }, lookAt() {} } };
   const route = { len: 103.4, at: (x) => ({ x, z: 0, dx: 1, dz: 0 }), dir: () => [1, 0] };
-  G.S3K = { bx: () => ({ rotation: {} }), mat() {} };
-  G.S3S = { KEN: 2.2, PLAN: { halls: [], route: [[0, 0], [10, 0]] } };
+  const boxes = [], guide = { root: { position: { set(x) { this.x = x; } }, rotation: {} } };
+  G.S3K = { bx: (...a) => { boxes.push(a); return { rotation: {} }; }, mat() {} };
+  G.S3S = { KEN: 2.2, PLAN: { halls: [['kiritsubo', '淑景舎（桐壺）'], ['kokiden', '弘徽殿'], ['seiryoden', '清涼殿']].map(([id, name], i) => ({ id, name, x: i, z: 0, w: 1, d: 1 })), route: [[0, 0], [10, 0]] } };
   w.THREE = {};
   w.eval(fs.readFileSync(path.join(root, 'src/js/stage3d-activities.js'), 'utf8'));
-  const ctx = { S, load: () => ({ path: route, SC: 2, wd: 3, dynRoot: { remove() {} } }), resize() {}, fx() {},
+  const ctx = { S, load: () => ({ path: route, SC: 2, wd: 3, dynRoot: { remove() {} } }), resize() {}, fx() {}, addFig: () => guide,
     div(cls, parent, tag = 'div') { const el = d.createElement(tag); el.className = cls; parent.appendChild(el); return el; },
     say(cb, line) { return line ? cb.say(line) : Promise.resolve(); } };
   const act = {};
@@ -312,6 +313,9 @@ test('自動歩行：原文の行だけは「次へ」まで待ち、ほかの�
   assert.deepEqual(tagged, ['あやしきわざをしつつ、'], '原文の行だけ、原文の札が付くように src を渡す');
   assert.equal(blocking, 3, '「次へ」が要るのは、はじめ・おわりの文と、原文の行だけ');
   assert.ok(stalled < 12, '本文が出ても、ほとんど立ち止まらない（' + stalled + ' 秒）');
+  assert.equal(boxes.length, 2, '廊に置くのは二枚の戸だけ。「あやしきわざ」では床に何も置かない（本文は何をしたかを書かない）');
+  ['桐', '弘', '清'].forEach((c) => assert.ok(surface.names.includes(c), '地図に ' + c + ' の名')); assert.ok(surface.names.includes('いまここ'));
+  assert.ok(guide.root.position.x > 0, '供の女房が前を行く');
   assert.equal(cap(), '着いた');
   act.cleanup();
   w.close();

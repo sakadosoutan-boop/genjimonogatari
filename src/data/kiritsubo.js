@@ -692,7 +692,7 @@
         exp: '皇后（中宮）― 女御 ― 更衣。女御と更衣のあいだには、はっきりした段差がある。女御は皇后になれるが、更衣はなれない。そして位を決めるのは父の官職。あなたの父は大納言で、しかもすでに亡い。物語の最初の一文「いとやむごとなき際にはあらぬ」（それほど高貴な身分ではない）は、このことを言っている。'
       } },
 
-      { t: 'scene', stage: 'kokyu', light: 'day', season: 'spring', cast: [{ id: 'mikado', at: 'seiryoden' }, { id: 'kokiden', at: 'kokiden' }, { id: 'koui', at: 'kiritsubo' }], caption: '内裏・後宮', fade: 'cross' },
+      { t: 'scene', stage: 'kokyu', light: 'day', season: 'spring', cast: [], caption: '内裏・後宮', fade: 'cross' },
       { x: '内裏の北半分が{後宮|こうきゅう}。帝のおいでになる{清涼殿|せいりょうでん}のまわりに、后妃の殿舎が並ぶ。清涼殿に近いほど、重んじられている。', at: 'wide' },
       { x: 'すぐ北の{弘徽殿|こきでん}には、右大臣の娘の女御。だれよりも早く入内し、一の皇子を産んだ方。', at: 'kokiden' },
       { x: 'あなたに与えられたのは{淑景舎|しげいしゃ}。東北の隅で、清涼殿からいちばん遠い。{壺|つぼ}（中庭）に桐の木があるので、{桐壺|きりつぼ}という。', at: 'kiritsubo' },
@@ -1159,7 +1159,7 @@
       { t: 'gen', g: 'k06' },
       { t: 'set', fx: { soshiri: 1 } },
 
-      { t: 'scene', stage: 'kokyu', light: 'day', season: 'summer', cast: [{ id: 'mikado', at: 'seiryoden' }, { id: 'koui', at: 'kiritsubo' }], caption: '内裏・後宮', fade: 'cross' },
+      { t: 'scene', stage: 'kokyu', light: 'day', season: 'summer', cast: [], caption: '内裏・後宮', fade: 'cross' },
       { w: 'kataribe', src: 'gen', x: 'かしこき{御蔭|みかげ}をば頼みきこえながら、おとしめ{疵|きず}を求めたまふ人は多く、わが身はか弱くものはかなきありさまにて、なかなかなるもの思ひをぞしたまふ。', at: 'kiritsubo' },
       { t: 'ask', k: 'kokoro', w: 'kataribe', q: '「なかなかなるもの思ひ」とは、どんな思いか。本文に合うものを選ぼう（一つとは限らない）。', stem: 'かしこき御蔭をば頼みきこえながら、…【なかなかなるもの思ひ】をぞしたまふ',
         o: [
@@ -1284,7 +1284,7 @@
       { t: 'set', quiet: true, fx: { kokochi: 1 } },
 
       { t: 'scene', stage: 'seiryoden', light: 'dusk', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'nyobo', at: 'shimoL', pose: 'sit' }, { id: 'mikado', at: 'kami', pose: 'sit' }], caption: '上局', fade: 'cross' },
-      { x: 'その夏。体が、起こせなくなった。いつもの病とはちがう。里へ下がらせていただきたいと、女房を通して申し上げる。', at: 'koui' },
+      { x: 'その夏。体が、起こせなくなった。いつもの病とはちがう。里へ下がらせていただきたいと、女房を通して申し上げる。', at: 'koui@yoko' },
       { w: 'kataribe', src: 'gen', x: 'その年の夏、{御息所|みやすどころ}、はかなき心地にわづらひて、まかでなむとしたまふを、{暇|いとま}さらに許させたまはず。' },
       { t: 'ask', k: 'read', w: 'kataribe', q: '「まかでなむとしたまふを」の「なむ」に気をつけて、正しい訳を選ぼう。', stem: '【まかでなむ】としたまふを、暇【さらに】許させたまは【ず】',
         o: [
@@ -1298,7 +1298,7 @@
       { w: 'mikado', src: 'gen', x: '「なほしばしこころみよ」', at: 'mikado' },
       { x: '——やはり、もうしばらく様子を見よ。この数年、あなたが病みがちなのを、帝は見慣れておしまいになった。おそばを離れることのほうを、お恐れになる。', at: 'mikado' },
       { t: 'set', quiet: true, fx: { kokochi: -3 } },
-      { x: '日ごとに重くなる。五日、六日。母が内裏へ上がり、泣きながら帝に申し上げた。', at: 'koui' },
+      { x: '日ごとに重くなる。五日、六日。母が内裏へ上がり、泣きながら帝に申し上げた。', at: 'mikado@yoko' },
       { t: 'set', quiet: true, fx: { kokochi: -3 } },
       { w: 'kataribe', src: 'gen', x: '日々に{重|おも}りたまひて、ただ五六日のほどにいと弱うなれば、母君泣く泣く{奏|そう}して、まかでさせたてまつりたまふ。' },
       { t: 'ask', k: 'keigo', w: 'kataribe', q: '「奏し」は、誰から誰への、どんな敬意か。', stem: '母君泣く泣く【奏し】て',
@@ -1321,7 +1321,7 @@
         hint: '「まかでさせ」＝退出「させる」。させるのは母君、させられるのは？　謙譲語は動作の受け手を高める。',
         exp: '「させ」は使役。母君が、更衣を、退出させる。「たてまつり」は謙譲の補助動詞で、動作の受け手＝退出させられる更衣を高める。「たまふ」は尊敬で、主語＝退出させる母君を高める。母と娘のどちらが上かを言うのではない。語り手が、退出する更衣と、退出させる母君とを、それぞれ高めている。',
         arrows: [{ from: 'kataribe', to: 'koui', kind: 'kenjo' }, { from: 'kataribe', to: 'haha', kind: 'sonkei' }], bunpo: 'b-nihomen' },
-      { x: '若宮は、内裏に残していく。こんな時にも、道で「あるまじき恥」にあうかもしれない——その恥を、この子にまで見せたくはない。', at: 'koui' },
+      { x: '若宮は、内裏に残していく。こんな時にも、道で「あるまじき恥」にあうかもしれない——その恥を、この子にまで見せたくはない。', at: 'koui@hiki' },
       { t: 'gen', g: 'k11' },
 
       { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'mikado', at: 'naka', pose: 'utsumuku' }, { id: 'nyobo', at: 'shimoR', pose: 'weep' }], caption: '上局・夜', fade: 'cross' },
@@ -1356,8 +1356,8 @@
           { x: '若宮のことを、お頼み申し上げる', r: '言葉は、声にならなかった。語り手は、ただこう伝える——「聞こえまほしげなることはありげなれど」。' },
           { x: '何も申し上げない。お顔を、見ている', r: '語り手は、こう伝える——「聞こえまほしげなることはありげなれど、いと苦しげにたゆげなれば」。それでも、一首だけが残った。' }
         ] },
-      { w: 'koui', src: 'gen', x: '「限りとて別るる道の悲しきにいかまほしきは命なりけり」', b: 'waka', music: 'off', at: 'koui@yoko' },
-      { w: 'koui', src: 'gen', x: '「いとかく思ひたまへましかば」', at: 'koui' },
+      { w: 'koui', src: 'gen', x: '「限りとて別るる道の悲しきにいかまほしきは命なりけり」', b: 'waka', music: 'off', at: 'koui' },
+      { w: 'koui', src: 'gen', x: '「いとかく思ひたまへましかば」', at: 'koui@yoko' },
 
       { t: 'scene', stage: 'sato', light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'haha', at: 'naka', pose: 'weep' }], caption: '里の邸・夜半', fade: 'black' },
       { x: '車は、夜の都を里へ向かった。母の声がする。祈りの声がする。それが、だんだん遠くなる。', at: 'haha@mae', sfx: 'kane' },
@@ -1398,7 +1398,7 @@
         exp: '「ましか」は未然形接続。未然形が「たまへ」になるのは下二段活用の「たまふ」＝謙譲語。会話文の中で、「思ふ・見る・聞く」など自分の動作につけて「〜ております」とへりくだる。会話文なので敬意は話し手の更衣から、聞き手の帝へ。「ましかば」は反実仮想「もし〜だったら」。「こうなると存じておりましたならば（…）」——あとは、言われない。',
         arrows: [{ from: 'koui', to: 'mikado', kind: 'kenjo' }], bunpo: 'b-tamafu2' },
       { t: 'gen', g: 'k13' },
-      { x: '「いとかく思ひたまへましかば」。こうなると知っていたなら——。そのあとに何を言おうとしたのか、語り手は語らない。千年のあいだ、読む人がそれぞれに補ってきた。', at: 'mikado' }
+      { x: '「いとかく思ひたまへましかば」。こうなると知っていたなら——。そのあとに何を言おうとしたのか、語り手は語らない。千年のあいだ、読む人がそれぞれに補ってきた。', at: 'akari' }
     ]
   });
 

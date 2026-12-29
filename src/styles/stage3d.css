@@ -73,6 +73,8 @@
 .gj3-go:disabled { filter: grayscale(.7); opacity: .55; }
 .gj3-go:focus-visible { outline: 3px solid #f0c36a; outline-offset: 3px; }
 .gj3-note { position: absolute; right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); padding: 5px 12px; font-size: 14px; pointer-events: none; }
+.gj3-pin { position: absolute; left: 0; top: 0; padding: 1px 9px; border-radius: 10px; background: rgba(125,79,158,.88); color: #fff; font-size: 13px; line-height: 1.6; white-space: nowrap; pointer-events: none; }
+.gj3-pin[hidden] { display: none; }
 .gj3-note b { font-size: 1.25em; color: #7d4f9e; }
 /* 垣間見：視線の輪 */
 .gj3-kaimami-controls { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
