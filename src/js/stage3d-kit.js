@@ -319,20 +319,20 @@
     ita: function () {
       return tex('ita', 512, 512, function (g, w, h) {
         var im = g.createImageData(w, h), d = im.data, r = K.rng(11), x, y, P = 4, ph = [], tone = [];
-        for (var p = 0; p < P; p++) { ph.push(r() * 100); tone.push(0.9 + r() * 0.2); }
+        for (var p = 0; p < P; p++) { ph.push(r() * 100); tone.push(0.94 + r() * 0.12); }
         for (y = 0; y < h; y++) {
           var p2 = Math.floor(y / (h / P)), ly = y - p2 * h / P, seam = ly < 2 || ly > h / P - 2;
           for (x = 0; x < w; x++) {
-            var q = ph[p2], u = 2 * PI * x / w, n = Math.sin(u + q) * 5 + Math.sin(2 * u + q * 2) * 2 + Math.sin(5 * u + ly * .035) * .6;
+            var q = ph[p2], u = 2 * PI * x / w, n = Math.sin(u + q) * 2.8 + Math.sin(2 * u + q * 2) * 0.9 + Math.sin(4 * u + ly * .035) * .35;
             /* 板の左右を周期的につなぎ、節の周囲だけ木目を押し広げる。 */
             var dx = Math.sin((u - q) * .5) * w / PI, dy = ly - (44 + 36 * Math.sin(q));
             var d2 = dx * dx / 680 + dy * dy / 100;
             var grain = ly + n + dy * 1.55 / (1 + d2);
             var gr = Math.sin(grain * .49 + Math.sin(grain * .18 + q) * 1.6), gr2 = Math.sin(grain * 1.63 + n * .2);
-            var k = 0.5 + 0.5 * gr; k = k * k * k * 0.55 + (0.5 + 0.5 * gr2) * 0.1;
+            var k = 0.5 + 0.5 * gr; k = k * k * k * 0.30 + (0.5 + 0.5 * gr2) * 0.14;
             var kn = Math.exp(-d2 * 3) * .65 + (r() - .5) * .11;
-            var t = tone[p2], R = (182 - 46 * k - 60 * kn) * t, G = (139 - 39 * k - 50 * kn) * t, B = (97 - 30 * k - 36 * kn) * t;
-            if (seam) { R *= .63; G *= .59; B *= .56; }
+            var t = tone[p2], R = (172 - 34 * k - 49 * kn) * t, G = (135 - 30 * k - 41 * kn) * t, B = (100 - 25 * k - 32 * kn) * t;
+            if (seam) { R *= .79; G *= .75; B *= .72; }
             var i = (y * w + x) * 4; d[i] = R; d[i + 1] = G; d[i + 2] = B; d[i + 3] = 255;
           }
         }
@@ -499,6 +499,21 @@
       return tex('hira', 32, 32, function (g) {
         g.clearRect(0, 0, 32, 32); g.fillStyle = '#fff';
         g.beginPath(); g.moveTo(16, 3); g.bezierCurveTo(28, 8, 26, 24, 16, 29); g.bezierCurveTo(6, 24, 4, 8, 16, 3); g.fill();
+      }, false);
+    },
+    /* 塗り壁の色むらと周囲の陰影 */
+    nurikabe: function () {
+      return tex('nurikabe', 128, 128, function (g, w, h) {
+        var im = g.createImageData(w, h), d = im.data, r = K.rng(43);
+        for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+          var mottling = 3 * Math.sin(x * .09 + Math.sin(y * .07)) * Math.cos(y * .11 - x * .04);
+          var side = Math.min(x, w - 1 - x);
+          var edge = 15 * Math.exp(-side / 8) + 13 * Math.exp(-y / 12) + 20 * Math.exp(-(h - 1 - y) / 13);
+          var tone = 249 + mottling + (r() - .5) * 10 - edge;
+          var i = (y * w + x) * 4;
+          d[i] = tone + 2; d[i + 1] = tone; d[i + 2] = tone - 3; d[i + 3] = 255;
+        }
+        g.putImageData(im, 0, 0);
       }, false);
     },
     /* 渡殿の壁（1 間ぶん）：妻戸 / 御簾と出だし衣 / 蔀 */

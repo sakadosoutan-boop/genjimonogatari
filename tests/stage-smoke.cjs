@@ -99,6 +99,22 @@ async function figures(browser, viewport, label) {
     assert.ok(r.x > 0 && r.x < r.w, label + ' ' + id + ': 寄りの顔は画面の内側');
     assert.ok(r.sd > 6, label + ' ' + id + ': 寄りの絵が単色でない');
   }
+  const visible = await p.evaluate(() => {
+    const st = window.GENJI.Stage3D, s = st._state;
+    st.setScene({stage:'seiryoden',light:'day',season:'spring',cast:[
+      {id:'mikado',at:'kami',pose:'sit'}, {id:'fujitsubo',at:'misu',pose:'fan'},
+      {id:'wakamiya',at:'naka',pose:'sit',age:'warawa'}
+    ]});
+    return ['fan','sit'].every(pose => {
+      st.pose('fujitsubo', pose, true);
+      st.focus('fujitsubo', true);
+      const g = s.goal;
+      const cameraX = g.t.x + g.dist*Math.sin(g.az)*Math.cos(g.el);
+      return cameraX < s.set.x0 - .05 && g.t.x < s.set.x0;
+    });
+  });
+  await require('./portrait-scenes.cjs')(p);
+  assert.ok(visible, label + ': 藤壺と寄りのカメラが共に御簾の内側');
   assert.deepEqual(errors, [], label + ': エラーなし');
   await p.close();
   console.log('✔ ' + label + '：全人物 × 全姿勢・寄り（' + ids.length + ' 人）');
@@ -282,6 +298,12 @@ async function dist(browser) {
   try {
     await stages(browser);
     await heian(browser);
+    const wide = await open(browser, {width:1920,height:999}, 'stage=seiryoden&bare=1&q=low');
+    await hdReady(wide.p);
+    await require('./portrait-scenes.cjs')(wide.p);
+    assert.deepEqual(wide.errors, []);
+    await wide.p.close();
+    console.log('✔ 1920×999：場面切り替えと顔の遮蔽');
     await figures(browser, { width: 1280, height: 800 }, 'PC 1280×800');
     await figures(browser, { width: 390, height: 844 }, 'スマホ縦 390×844');
     await lite(browser);

@@ -64,6 +64,80 @@ async function play(p, until, guard = 700) {
 }
 const rect = (p, s) => p.$eval(s, (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, h: r.height, w: r.width }; });
 
+// 本物の全問を小さな縦画面で読み切れ、各選択肢を直接押せること。
+async function smallQuestions(browser) {
+  const { p, real, errors } = await open(browser, {width:320,height:568}, '2d');
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await p.locator('[data-gj=howto]:visible').first().click();
+  for (const key of ['Shift+Tab','Tab','Tab']) {
+    await p.keyboard.press(key);
+    assert.ok(await p.evaluate(() => document.activeElement.closest('.gj-modal') !== null));
+  }
+  await p.keyboard.press('Escape');
+  assert.ok(await p.evaluate(() => !document.querySelector('.gj-screen').inert));
+  await p.click('.gj-chap[data-ch="'+real[0]+'"]');
+  await p.click('[data-gj="start"]');
+  await play(p, () => GENJI.Engine._mode() === 'ask');
+  const snap = () => p.evaluate(() => {
+    const E = GENJI.Engine, s = E._state();
+    return [E._mode(), s.node, s.phase, s.q];
+  });
+  const before = await snap();
+  for (const k of ['h','1','Enter','Space']) await p.keyboard.press(k);
+  assert.deepEqual(await snap(), before, '非表示中に採点しない');
+  await p.keyboard.press('Escape');
+  const guide = p.locator('.gj-choice-page');
+  assert.match(await guide.innerText(), /下にあと[1-4]件/);
+  for (let i = 0; i < 5 && !(await guide.innerText()).includes('先頭'); i++) {
+    await guide.tap();
+    await p.waitForFunction(() => {
+      const s = document.querySelector('.gj-choice-list');
+      return s.scrollTop > 0;
+    });
+  }
+  await p.waitForFunction(() => document.querySelector('.gj-choice-page').textContent.includes('先頭'));
+  await guide.tap();
+  await p.waitForFunction(() => document.querySelector('.gj-choice-list').scrollTop === 0);
+  assert.deepEqual(await snap(), before, '選択肢の頁送りでは採点しない');
+  for (const [width,height] of [[320,568],[360,800],[375,667],[390,844],[768,1024],[1024,768],[1180,820]]) {
+    await p.setViewportSize({width,height});
+    for (const big of [false,true]) {
+      const result = await p.evaluate(({big,real}) => {
+        document.documentElement.classList.toggle('gj-big',big);
+        const failed = [];
+        let count = 0;
+        for (const id of real) {
+          const c = GENJI.chapters[id];
+          for (const act of c.acts) for (const n of act.nodes) if (n.t === 'ask') {
+            GENJI.UI.ask(n,{pov:c.pov,order:n.o.map((_,i)=>i)});
+            const f = document.querySelector('.gj-float-opts');
+            const q = document.querySelector('.gj-panel');
+            const list = f.querySelector('.gj-choice-list');
+            if (f.querySelector('.gj-choice-page').hidden !== (list.scrollHeight <= list.clientHeight + 1))
+              failed.push([act.id,'選択肢の残り件数',n.q]);
+            if (f.getBoundingClientRect().top < q.getBoundingClientRect().bottom - 1 ||
+                f.getBoundingClientRect().bottom > innerHeight + 1) failed.push([act.id,'問いと選択肢の位置',n.q]);
+            for (const o of f.querySelectorAll('.gj-opt')) {
+              count++;
+              o.scrollIntoView({block:'nearest',behavior:'instant'});
+              const r = o.getBoundingClientRect();
+              const target = document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+              if (!o.contains(target) || r.top < document.querySelector('.gj-top').getBoundingClientRect().bottom-1 ||
+                  r.bottom > f.getBoundingClientRect().bottom+1) failed.push([act.id,n.q]);
+            }
+          }
+        }
+        return {count,failed};
+      },{big,real});
+      assert.ok(result.count > 0);
+      assert.deepEqual(result.failed, [], width+'px big='+big);
+      console.log('✔',width,'big='+big,result.count,'選択肢');
+    }
+  }
+  assert.deepEqual(errors,[]);
+  await p.close();
+}
+
 async function story(browser, name, viewport, view) {
   const { p, errors, real } = await open(browser, viewport, view);
   const phone = viewport.width < 600;
@@ -78,7 +152,8 @@ async function story(browser, name, viewport, view) {
     if (!(await p.isVisible('.gj-panel'))) return;
     const r = await rect(p, '.gj-panel');
     assert.ok(r.bottom <= viewport.height + 1 && r.left >= -1 && r.right <= viewport.width + 1, name + ': ' + label + ' 窓が画面内');
-    if (phone) assert.ok(r.h <= viewport.height * 0.4 + 2, name + ': ' + label + ' 窓は画面の 4 割以内（' + Math.round(r.h) + 'px）');
+    const feedback = await p.$('.gj-panel.gj-p-fb');
+    if (phone) assert.ok(r.h <= viewport.height * (feedback ? 0.7 : 0.4) + 2, name + ': ' + label + ' 窓の高さ（' + Math.round(r.h) + 'px）');
     const small = await p.$$eval('.gj-panel button', (bs) => bs.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43.5).map((b) => b.className + ':' + Math.round(b.getBoundingClientRect().height)));
     assert.deepEqual(small, [], name + ': ' + label + ' タップ領域は 44px 以上');
   };
@@ -231,17 +306,19 @@ async function layout(browser, name, viewport, view) {
     const r = await rect(p, '.gj-panel'), mode = await p.evaluate(() => window.GENJI.Engine._mode());
     hs.push(Math.round(r.h));
     assert.ok(r.h <= viewport.height * 0.25 && r.h >= 100, name + ': ' + key + ' 窓は小さめ（' + Math.round(r.h) + 'px）');
-    if (mode === 'ask') assert.ok(await p.isVisible('.gj-float .gj-opt'), name + ': 選択肢は窓の上');
+    if (mode === 'ask') assert.ok(await p.isVisible('.gj-float .gj-opt'), name + ': 選択肢が見える');
     const head = await p.evaluate(HEAD), top = await p.evaluate(COVER_TOP);
     if (head) {
       seen++;
       assert.ok(head.y > 0 && head.y < top - 8 && head.x > 0 && head.x < viewport.width, name + ': ' + key + ' ' + head.id + ' の顔が窓・選択肢に隠れない（顔 ' + Math.round(head.y) + 'px／窓 ' + Math.round(top) + 'px）');
     }
     if (key === 'k1#12') {
-      // 答えると選択肢は消え、窓の大きさのまま解説が出る。窓に収まらない分は「続き」で窓の中を送る（次の節へは進まない）
+      // 答えると解説に合わせて窓が広がり、解説の末尾まで読める。
       await p.evaluate(() => { const n = window.GENJI.Engine._cur(); document.querySelector('.gj-opt[data-i="' + n.o.findIndex((o) => o.ok) + '"]').click(); });
       assert.equal(await p.isVisible('.gj-float .gj-opt'), false, name + ': 答えたら選択肢は消える');
-      assert.ok(Math.abs((await rect(p, '.gj-panel')).h - hs[0]) <= 1, name + ': 解説でも窓の高さは同じ');
+      const body = await rect(p, '.gj-panel-body');
+      const feedback = await rect(p, '.gj-fb');
+      assert.ok(feedback.top >= body.top && feedback.bottom <= body.bottom + 1, name + ': 解説が窓に収まる');
       if (await p.evaluate(() => { const b = document.querySelector('.gj-panel-body'); return b.scrollHeight - b.clientHeight - b.scrollTop > 6; })) {
         assert.equal((await p.textContent('.gj-panel .gj-next')).trim(), '続き', name + ': 続きがあるときは「続き」');
         await p.click('.gj-panel .gj-next'); await p.waitForTimeout(600);
@@ -317,7 +394,8 @@ async function games(browser, name, viewport, big) {
     await p.waitForSelector('.gj-panel .gj-game');
     const m = await p.evaluate(() => {
       const R = (e) => e.getBoundingClientRect(), pn = document.querySelector('.gj-panel'), P = R(pn), c = document.querySelector('.gj-game [data-g="check"]'), C = R(c);
-      return { w: R(document.querySelector('.gj-game')).width, sw: pn.scrollWidth - pn.clientWidth,
+      const body = pn.querySelector('.gj-panel-body');
+      return { w: R(document.querySelector('.gj-game')).width, sw: Math.max(pn.scrollWidth - pn.clientWidth, body.scrollWidth - body.clientWidth),
         nb: [...document.querySelectorAll('.gj-nb-item')].map((li) => { const k = [...li.children].map(R); return { w: k[1].width, h: k[1].height, row: Math.max(...k.map((r) => r.top)) - Math.min(...k.map((r) => r.top)) }; }),
         checkText: (() => { const r = document.createRange(); r.selectNodeContents(c); return new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size; })(), seen: [...document.querySelectorAll('.gj-nb-item')].every((li) => R(li).bottom <= C.top + 1 && R(li).top >= P.top),
         ms: [...document.querySelectorAll('.gj-ms-item')].map((e) => ({ w: R(e).width })),
@@ -364,6 +442,7 @@ function serve() {
 (async () => {
   const browser = await chromium.launch();
   try {
+    await smallQuestions(browser);
     await story(browser, 'PC 1280×800・絵巻', { width: 1280, height: 800 }, '2d');
     await story(browser, 'スマホ縦 390×844・絵巻', { width: 390, height: 844 }, '2d');
     await story(browser, 'タブレット横 1180×820・絵巻', { width: 1180, height: 820 }, '2d');

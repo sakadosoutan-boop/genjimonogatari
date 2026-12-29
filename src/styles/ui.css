@@ -202,7 +202,7 @@
 /* 浮かべる選択肢（窓の上・舞台の上）。答えたら消える */
 .gj-float { position: absolute; left: 0; right: 0; bottom: calc(100% + var(--gj-tab-h) + 6px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; pointer-events: none; }
 .gj-float > * { pointer-events: auto; }
-.gj-float-opts { grid-column: 1; grid-row: 1; align-self: end; display: grid; gap: 6px; justify-items: stretch; animation: gj-rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+.gj-float-opts { grid-column: 1; grid-row: 1; align-self: end; display: grid; gap: 6px; justify-items: stretch; animation: gj-panel-in .2s ease both; }
 .gj-float .gj-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .gj-float .gj-opt { min-height: 52px; background: rgba(251, 247, 238, .86); border-color: rgba(184, 146, 58, .62); color: var(--gj-sumi); font-weight: 600; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35) inset, 0 6px 18px rgba(24, 12, 34, .22); }
 .gj-float .gj-opt:hover:not(:disabled) { background: rgba(255, 253, 248, .97); }
@@ -217,7 +217,7 @@
 .gj-float .gj-opts.subject .gj-plate { flex-direction: row; gap: 8px; }
 .gj-float .gj-opts.subject .gj-seal { font-size: 1.1em; }
 .gj-stem-float { grid-column: 2; grid-row: 1; align-self: end; position: relative; margin: 0; max-width: 220px; max-height: calc(100vh - var(--gj-safe-t) - var(--gj-top-h) - var(--gj-win-h) - var(--gj-tab-h) - 48px); overflow: auto;
-  padding: 24px 10px 10px; border: 1px solid rgba(142, 53, 72, .45); border-radius: 6px; background: rgba(255, 253, 247, .86); box-shadow: inset 0 0 0 3px rgba(255, 253, 247, .5), inset 0 0 0 4px rgba(142, 53, 72, .14), 0 6px 18px rgba(24, 12, 34, .2); animation: gj-rise .35s cubic-bezier(.2, .8, .2, 1) both; }
+  padding: 24px 10px 10px; border: 1px solid rgba(142, 53, 72, .45); border-radius: 6px; background: rgba(255, 253, 247, .86); box-shadow: inset 0 0 0 3px rgba(255, 253, 247, .5), inset 0 0 0 4px rgba(142, 53, 72, .14), 0 6px 18px rgba(24, 12, 34, .2); animation: gj-panel-in .2s ease both; }
 .gj-stem-float .gj-stem-k { left: auto; right: 8px; }
 .gj-stem-float .gj-stem { writing-mode: vertical-rl; height: min(13em, calc(100vh - var(--gj-safe-t) - var(--gj-top-h) - var(--gj-win-h) - var(--gj-tab-h) - 100px)); min-height: 6em; line-height: 2; margin: 0 auto; }
 .gj-opts { display: grid; gap: 8px; }
@@ -261,6 +261,17 @@
 .gj-hint b { font-size: .78em; color: #7a5a14; letter-spacing: .2em; }
 .gj-hint p { margin: 2px 0 0; line-height: 1.8; }
 .gj-fb { margin-top: 8px; padding: 8px 14px 10px; border-radius: 8px; border: 1px solid var(--gj-line2); background: rgba(255, 255, 255, .62); animation: gj-slide .35s ease both; }
+.gj-panel.gj-p-fb { --gj-fb-limit: 60vh; height: auto; max-height: var(--gj-fb-limit); }
+@media (min-width: 1200px) and (min-height: 900px) { .gj-panel.gj-p-fb { --gj-fb-limit: 66vh; } }
+@media (min-width: 720px) and (min-height: 521px) {
+  .gj-p-fb .gj-stem-float {
+    --gj-stem-space: calc(100vh - var(--gj-feedback-height, var(--gj-fb-limit)) - var(--gj-safe-t) - var(--gj-safe-b) - var(--gj-top-h) - var(--gj-tab-h) - 24px);
+    max-height: var(--gj-stem-space);
+  }
+  .gj-p-fb .gj-stem-float .gj-stem { min-height: 0; height: min(13em, calc(var(--gj-stem-space) - 38px)); }
+}
+.gj-p-fb .gj-wmain { flex: 1 1 auto; }
+.gj-p-fb .gj-panel-body { min-height: 0; }
 .gj-p-fb .gj-fb { margin-top: 0; }
 .gj-p-fb .gj-ask-q { font-size: .9em; color: var(--gj-usuzumi); margin-bottom: 8px; }
 .gj-p-fb .gj-stem-in { display: none; }
@@ -312,6 +323,7 @@
 }
 @media (max-width: 719px) {
   .gj-panel { bottom: calc(var(--gj-safe-b) + 6px); width: calc(100% - 12px); flex-direction: column; }
+  .gj-panel.gj-p-fb { max-height: 70vh; max-height: 70dvh; }
   .gj-panel.gj-p-game { max-height: 40vh; }
   @supports (height: 1dvh) { .gj-panel.gj-p-game { max-height: 40dvh; } }
   .gj-panel-body { padding: 10px 14px 6px; }
@@ -344,10 +356,20 @@
   .gj-cutin p { font-size: .74em; }
   .gj-cutin .gj-seal { font-size: 1.15em; }
 }
+/* 縦長の小画面では、長い選択肢だけを上帯と本文の間でスクロールする。 */
+@media (orientation: portrait) and (max-width: 719px) {
+  .gj-float-opts {
+    --gj-used: calc(var(--gj-safe-t) + var(--gj-safe-b) + var(--gj-top-h) + var(--gj-win-h) + var(--gj-tab-h) + 24px);
+    max-height: calc(100vh - var(--gj-used));
+    max-height: calc(100dvh - var(--gj-used));
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  }
+  .gj-float-opts .gj-opt:focus-visible { outline-offset: -4px; }
+}
 /* 横向きのスマホ：文字の窓を右に寄せ、左に舞台を広く残す。高さが足りないので、名札・札・選択肢は窓の中に並べ、窓ごと送る */
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --gj-top-h: 44px; }
-  .gj-panel, .gj-panel.gj-p-gen, .gj-panel.gj-p-game { left: auto; right: max(8px, var(--gj-safe-r)); transform: none; width: min(56%, 600px); height: auto; max-height: calc(100% - var(--gj-top-h) - 16px); bottom: calc(var(--gj-safe-b) + 6px); animation: none;
+  .gj-panel, .gj-panel.gj-p-gen, .gj-panel.gj-p-game, .gj-panel.gj-p-fb { left: auto; right: max(8px, var(--gj-safe-r)); transform: none; width: min(56%, 600px); height: auto; max-height: calc(100% - var(--gj-top-h) - 16px); bottom: calc(var(--gj-safe-b) + 6px); animation: none;
     flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .gj-wbar { position: static; order: 0; padding: 0 6px; }
   .gj-wname { border: 0; background: transparent; padding: 4px 6px 0; }
@@ -355,6 +377,8 @@
   .gj-panel-body { overflow: visible; padding: 4px 12px 6px; -webkit-mask-image: none; mask-image: none; }
   .gj-float { position: static; order: 2; padding: 0 10px 8px; }
   .gj-wact { order: 3; }
+  .gj-p-fb .gj-panel-body { overflow-y: auto; }
+  .gj-p-fb .gj-wact { padding-bottom: 8px; }
   .gj-tools .wide { display: none; }
 }
 
@@ -881,3 +905,62 @@ html.gj-big .gj-tool { font-size: 15px; }
 .gj-mode4 .gj-seg small { padding-left: 0; }
 @media (max-width: 560px) { .gj-mode4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .gj-sh small { margin-left: 8px; font-size: .72em; font-weight: 400; color: var(--gj-usuzumi); letter-spacing: .04em; }
+
+/* 問いと原文の順を数字でつなぎ、選択中も人物の顔を残す。 */
+.gj-step { color: var(--gj-suou); margin-right: .65em; font-size: .84em; white-space: nowrap; }
+.gj-choose { justify-self: start; padding: 3px 12px; border-radius: 5px; background: #432c50; color: #fff9ed; font-weight: 600; font-size: 14px; line-height: 1.45; }
+/* 選択肢だけを送り、残り件数と移動ボタンを上端に残す。 */
+.gj-float .gj-float-opts { display: flex; flex-direction: column; min-width: 0; overflow: visible; }
+.gj-choose { align-self: flex-start; flex: none; }
+.gj-choice-page { margin: -3px -12px -3px 10px; padding: 6px 12px; border: 0; border-left: 1px solid #a590ac; border-radius: 0 5px 5px 0; background: #62406e; color: #ffe5a5; font: inherit; cursor: pointer; }
+.gj-choice-list { display: grid; gap: 6px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.gj-choice-list .gj-legend { justify-self: start; }
+.gj-choice-list .gj-opt:focus-visible { outline-offset: -4px; }
+.gj-opts.subject .gj-plate .gj-seal { display: none; }
+.gj-gauge { margin-bottom: 8px; padding: 10px 14px; border-left: 4px solid var(--gj-line); }
+.gj-gauge.current { border-color: var(--gj-murasaki); background: var(--gj-usuyo); }
+.gj-gauge p { margin: 3px 0; }
+@media (min-width: 720px) and (min-height: 521px) {
+  .gj-float-opts { max-height: min(38vh, calc(74vh - var(--gj-win-h) - var(--gj-top-h) - var(--gj-tab-h) - 26px)); overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (orientation: portrait) and (max-width: 719px) {
+  .gj-float-opts { max-height: min(36vh, calc(100vh - var(--gj-used) - 108px)); max-height: min(36dvh, calc(100dvh - var(--gj-used) - 108px)); }
+}
+
+/* 問い、原文、選択肢の順に読む。解説に移ると通常の本文窓に戻る。 */
+.gj-answering .gj-cutin, .gj-answering .gj-caption { visibility: hidden; }
+@media (orientation: portrait), (min-height: 521px) {
+  .gj-p-ask.gj-noact { bottom: calc(var(--gj-safe-b) + 10px + var(--gj-float-h)); background-color: rgba(255,250,235,.95); }
+  .gj-p-ask.gj-noact .gj-float { display: block; top: calc(100% + 6px); bottom: auto; }
+  .gj-p-ask.gj-noact .gj-opt { background-color: rgba(255,252,244,.96); }
+}
+@media (min-width: 720px) and (min-height: 521px) {
+  .gj-p-ask.gj-with-source { --excerpt: min(40%, 384px); }
+  html:not(.gj-big) .gj-p-ask.gj-noact .gj-ask-q { font-size: 1.08em; }
+  .gj-p-ask.gj-noact .gj-panel-body { display: flex; flex-direction: column; }
+  .gj-p-ask.gj-noact .gj-ask { flex: none; margin-block: auto; }
+  .gj-p-ask.gj-noact .gj-step { display: block; margin-bottom: 3px; line-height: 1.35; }
+  .gj-with-source .gj-wmain { margin-right: var(--excerpt); }
+  .gj-with-source .gj-stem-float {
+    position: absolute; right: 0; top: calc(-1 * var(--gj-win-h) - 4px);
+    width: var(--excerpt); max-width: none; direction: rtl; height: calc(var(--gj-win-h) - 4px); max-height: none;
+    border-width: 0 0 0 1px; border-radius: 0 8px 8px 0; padding: 22px 8px 4px;
+    background: rgba(239,226,208,.55); box-shadow: none;
+  }
+  .gj-with-source .gj-stem-float .gj-stem-k { direction: ltr; }
+  .gj-with-source .gj-stem-float .gj-stem { direction: ltr; height: 100%; min-height: 0; line-height: 1.75; }
+}
+@media (min-width: 720px) and (max-width: 940px) {
+  .gj-top .gj-tools .wide { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .gj-p-ask .gj-float .gj-opts:not(.short):not(.subject) { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 359px) and (orientation: portrait) {
+  html.gj-big .gj-p-ask.gj-noact { --gj-win-h: 156px; width: calc(100% - 12px); }
+  html.gj-big .gj-float-opts { max-height: min(37vh, calc(100vh - var(--gj-used) - 85px)); }
+  html.gj-big .gj-float .gj-opts:not(.subject) { grid-template-columns: 1fr; }
+  html.gj-big .gj-float .gj-opts:not(.subject) .gj-opt { padding: 5px 7px; gap: 6px; line-height: 1.35; }
+  html.gj-big .gj-float .gj-opts:not(.subject) .gj-opt.ng .gj-opt-m { left: 7px; right: auto; }
+}

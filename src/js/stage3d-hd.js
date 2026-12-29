@@ -805,7 +805,7 @@
     return g;
   };
   /* 曲線に沿う帯（髪の房・纓・紐）。pts を通り、幅 w(t)、厚み bulge、面の向き out */
-  function strip(M, pts, widths, bulge, out, nv, col, alphaFn, nu) {
+  function strip(M, pts, widths, bulge, out, nv, col, alphaFn, nu, drape) {
     var curve = new T.CatmullRomCurve3(pts.map(function (p) { return new T.Vector3(p[0], p[1], p[2]); }), false, 'centripetal');
     nv = nv || 16; nu = nu || 4;
     /* out が関数のときは、その点での外向き（頭の表面の法線）に帯を寝かせる（房が顔から突き出た板にならない） */
@@ -813,15 +813,32 @@
     for (j = 0; j <= nv; j++) {
       var t = j / nv, p = curve.getPoint(t), tg = curve.getTangent(t), sd;
       if (radial) { var o0 = out(p); ov.set(o0[0], o0[1], o0[2]).normalize(); sd = new T.Vector3().crossVectors(tg, ov); if (sd.length() < 1e-4) sd.copy(prev); else sd.normalize(); }
+      else if (drape) { sd = new T.Vector3(1, 0, 0).addScaledVector(tg, -tg.x).normalize(); }
       else { sd = new T.Vector3().crossVectors(up, tg); if (sd.length() < 0.3) sd.copy(prev); else sd.normalize(); }
       if (sd.dot(prev) < 0) sd.negate(); prev.copy(sd);
       var n = new T.Vector3().crossVectors(tg, sd).normalize(); if (n.dot(ov) < 0) n.negate();
       var f = t * (widths.length - 1), i0 = Math.min(widths.length - 2, Math.floor(f));
       P.push(p); S.push(sd); N.push(n); W.push(K.lerp(widths[i0], widths[i0 + 1], f - i0));
     }
+    // 裾の傾きが急に変わる腰では、接触点を保ったまま前後の房を背側に丸める。
+    if (drape) {
+      var depth = P.map(function (p) {
+        var q = [p.x, p.y, p.z]; drape(q); return q[2];
+      });
+      for (var pass = 0; pass < 12; pass++) {
+        var prevZ = depth[0];
+        for (j = 1; j < nv; j++) {
+          var z = depth[j];
+          depth[j] = Math.min(z, (prevZ + 2 * z + depth[j + 1]) / 4);
+          prevZ = z;
+        }
+      }
+      for (j = 1; j < nv; j++) P[j].z = depth[j];
+    }
     M.surf(nu, nv, function (u, v, o) {
       var k = Math.round(v * nv), p = P[k], sd = S[k], n = N[k], w = W[k], a = u - 0.5, b = (typeof bulge === 'function' ? bulge(v) : bulge) * (1 - 4 * a * a);
       o[0] = p.x + sd.x * a * w + n.x * b; o[1] = p.y + sd.y * a * w + n.y * b; o[2] = p.z + sd.z * a * w + n.z * b;
+      if (drape) drape(o);
     }, col, 1, 1, false, false, alphaFn);
     return M;
   }
@@ -993,9 +1010,11 @@
     M.surf(48, 4, function (u, v, o) {
       var th=u*2*PI, r=0.059-0.041*v;
       o[0]=Math.sin(th)*r;
-      o[1]=H+0.001+0.002*Math.sin(v*PI)-0.009*v*v-0.013*Math.max(0,Math.cos(th))*v;
+      var front = Math.cos(th);
+      var backRise = kd.kesa ? 0.025 * Math.max(0, -front) * Math.sin(v * PI / 2) : 0;
+      o[1]=H+0.001+0.002*Math.sin(v*PI)-0.009*v*v-0.013*Math.max(0,front)*v+backRise;
       o[2]=Math.cos(th)*r-0.009*(1-v);
-    }, lin(kd.kesa ? '#8d7963' : '#d9c8b5'), 3, 1, true, true);
+    }, lin(kd.kesa ? c[0] : '#eee6dc'), 3, 1, true, true);
     if (kd.kesa) this._kesa(M);
     if (kind === 'sokutai') {   /* 石帯 */
       M.surf(40, 2, function (u, v, o) { self._torsoPt(u * PI * 2, 0.08 + v * 0.06, 0.006, o); }, lin('#151316'), 8, 1, true);
@@ -1008,7 +1027,7 @@
   /* 女・僧・子：前で合わせる襟。外の衣ほど V が深く、内へ行くほど首に近い。襲の色が段に見える */
   HFig.prototype._vCollar = function (M) {
     var self = this, c = this.cols, n = this.fem ? this.nLay : 2, layers = [], i;
-    for (i = 0; i < n; i++) layers.push(c[i]);
+    for (i = 0; i < n; i++) layers.push(i === 3 && (this.id === 'otona' || this.id === 'nyobo') ? c[1] : c[i]);
     if (!this.fem || this.kind === 'ama') layers = [c[0], c[1] || c[0]];
     layers.push('#f6f2ea');                          /* いちばん内の白（単・小袖） */
     var L = layers.length, depth0 = this.child ? 0.7 : 0.66;
@@ -1107,7 +1126,7 @@
     var n = fem ? this.nLay : 2, i, reach = A.reach || 0, Lw = al.a + al.b, L;
     var layers = []; for (i = 0; i < n; i++) layers.push(fem ? c[i] : (i ? (this.kind === 'kariginu' ? c[1] : '#f4efe2') : c[0]));
     if (this.kind === 'sou' || this.kind === 'ama') layers = [c[0], '#f2eee6'];
-    var bag = (fem ? 0.2 : 0.15) * (this.child ? 0.8 : 1);
+    var bag = (this.kind === 'ama' ? 0.153 : fem ? 0.2 : 0.15) * (this.child ? 0.8 : 1);
     var hi = this.tier !== 'low' && !this.far, seed = this.seed, R0 = 0.07;
     /* 目標の姿勢での、肩の座標 → 上体 → pivot の行列と、肩の座標での重力の向き */
     var B = bendTable(al.a, R0, Lw + 0.12, A.fx, A.fz);
@@ -1151,6 +1170,13 @@
       M.surf(nu0, nv0, function (u, v, o) { pt(u * PI * 2, K.lerp(v0, 1, v), shrink, len, 0, o); }, col, 3, 2, true);
       LAY.push([k0, Sarr.length, li, nu0, nv0, v0]);
     });
+    /* 一番内側の袖を手首へ返し、口から筒の奥が見えないよう裏地を置く。 */
+    var last = layers.length - 1, fine = n > 4, liningLen = L + last * (fine ? 0.0085 : 0.014);
+    var liningShrink = last * (fine ? 0.0034 : 0.008), liningStart = Sarr.length;
+    var liningColor = lin(layers[0]).multiplyScalar(1.06), liningSides = hi ? 30 : 28;
+    M.surf(liningSides, 3, function (u, v, o) {
+      pt(u * 2 * PI, 1, liningShrink, liningLen, 0, o);
+    }, liningColor, 3, 1, true);
     /* 狩衣：袖口の袖括（そでぐくり）の紐を縁に通す */
     if (this.kind === 'kariginu') {
       var cord = lin(c[1] || '#d8cfb0'), k1 = Sarr.length;
@@ -1209,6 +1235,20 @@
         var di = (i - L0[0]) * 3; dQ[di] = pA.x - q0x; dQ[di + 1] = pA.y - q0y; dQ[di + 2] = pA.z - q0z;
       }
     });
+    // 衝突補正を済ませた袖口から裏地を張り、折り返しを布の内側に留める。
+    var opening = LAY[last][1] - liningSides, cx = 0, cy = 0, cz = 0;
+    for (i = opening; i < opening + liningSides; i++) {
+      cx += Qd[i * 3] / liningSides;
+      cy += Qd[i * 3 + 1] / liningSides;
+      cz += Qd[i * 3 + 2] / liningSides;
+    }
+    for (i = 0; i < 4 * liningSides; i++) {
+      var u = i % liningSides, v = Math.floor(i / liningSides) / 3;
+      var hem = (opening + u) * 3, dst = (liningStart + i) * 3;
+      Qd[dst] = K.lerp(Qd[hem], cx, v * 0.98);
+      Qd[dst + 1] = K.lerp(Qd[hem + 1], cy + 0.018, v);
+      Qd[dst + 2] = K.lerp(Qd[hem + 2], cz, v * 0.98);
+    }
     g.userData.bend = { S: S, Q: Qd, a: al.a, r: R0, L: Lw + 0.12, fx: null, fz: null };
     bendSleeve(g, A.fx, A.fz);
     return g;
@@ -1268,7 +1308,7 @@
     var key = stand ? 'st' : 'si'; if (this.lowers[key]) return this.lowers[key];
     var M = new Mesher(), self = this, c = this.cols, kd = this.kd, fem = this.fem, kind = this.kind, i;
     var foot = footFn(fem, stand, this.seed, this.trail, this.child ? 0.85 : 1), H = (stand ? this.wStand : this.wSit) + 0.03;
-    var topRx = stand ? 0.17 : 0.19, topRz = stand ? 0.14 : 0.16, p = stand ? 2.2 : (fem ? 1.6 : 1.3);
+    var topRx = stand ? 0.17 : 0.145, topRz = stand ? 0.14 : 0.115, p = stand ? 2.2 : (fem ? 1.6 : 1.3);
     var outer = lin(c[0]);
     var hak = fem ? (kind === 'ama' ? lin('#6d6863') : kind === 'shojo' || kind === 'warawa' || kind === 'chigo' ? null : lin(this.id === 'murasaki' ? '#5a2440' : '#a3202a')) : lin(kind === 'kariginu' ? (c[2] || c[1]) : (c[1] || c[0]));
     if (kind === 'sou') hak = null;
@@ -1279,6 +1319,7 @@
       var rr = K.lerp(Math.sqrt(1 / (Math.pow(Math.sin(th) / r0x, 2) + Math.pow(Math.cos(th) / r0z, 2))), R, t);
       /* ひだ：裾に近いほど深く */
       var fold = (0.016 * Math.sin(th * 11 + self.seed) + 0.009 * Math.sin(th * 23 + self.seed * 3)) * smooth(0.15, 1, v);
+      if (self.id === 'genji' && !stand) fold += 0.022 * Math.cos(th * 6 + v * 2) * Math.sin(PI * v);
       rr += fold + off;
       var y = H * Math.pow(1 - v, p) + 0.012 + Math.max(0, fold) * 0.4 * v;
       /* 座る男：膝のふくらみ（あぐら）を前に */
@@ -1358,12 +1399,12 @@
       });
       if (hs === 'mizura') [-1, 1].forEach(function (sd) {   /* 角髪：耳の横で輪に結う */
         // 耳の上から束を下ろし、耳たぶの下で小さく折り返した角髪。
-        var side = sd * (self.id === 'ichinomiya' ? 0.071 : 0.069);
+        var side = sd * (self.id === 'ichinomiya' ? 0.071 : 0.065);
         var curve = new T.CatmullRomCurve3([[sd*0.056,0.056,0.01],[side,0.029,0.01],
-          [side,0.005,0.009],[side,-0.019,0.014],[side,-0.034,-0.001],
-          [side,-0.023,-0.016],[side,0.006,-0.007],[sd*0.057,0.038,-0.021]]
+          [side,0.005,0.009],[side,-0.019,0.006],[side,-0.031,-0.001],
+          [side,-0.020,-0.009],[side,0.006,-0.007],[sd*0.057,0.038,-0.021]]
           .map(function (v) { return new T.Vector3(v[0],v[1],v[2]); }));
-        var loop = new T.TubeGeometry(curve, 42, 0.0078, 10, false);
+        var loop = new T.TubeGeometry(curve, 30, self.id === 'wakamiya' ? 0.0048 : 0.006, 8, false);
         addGeo(M, loop, black); loop.dispose();
       });
     }
@@ -1506,13 +1547,36 @@
     function fromHead(y, z) { var yy = ho.y + y * hs, zz = ho.z + z * hs, y2 = yy * ch - zz * sh, z2 = yy * sh + zz * ch; return fromUpper(Hn + y2, z2); }
     function fromUpper(y, z) { return [0, wy + y * ca - z * sa, y * sa + z * ca]; }
     var r = K.rng(this.seed * 31 | 0), N = this.tier === 'low' || this.far ? 6 : 10, white = lin('#ffffff'), j;
-    var spine = [];
+    var spine = [], drape, rows = P.lie ? 36 : 72;
     if (P.lie) {
       var h0 = fromHead(-0.05, -0.09);
       spine = [h0, [0.05, 0.05, h0[2] - 0.2], [0.18, 0.03, h0[2] - 0.45], [0.36, 0.025, h0[2] - 0.68], [0.6, 0.02, h0[2] - 0.8]];
     } else {
-      var sk = this._lower(!!P.st).userData.info, R = sk.foot(PI), o = [0, 0, 0], k2;
-      spine.push(fromHead(-0.038, -0.085), fromHead(-0.1, -0.104), fromUpper(Hn - 0.1, -0.142), fromUpper(Hn * 0.5, -0.16));
+      var sk = this._lower(!!P.st).userData.info, o = [0, 0, 0], k2;
+      var skirtBack = [];
+      for (k2 = 0; k2 <= 64; k2++) {
+        var edge = sk.S(PI, k2 / 64, 0.025, o).slice();
+        if (!skirtBack.length || edge[1] < skirtBack[skirtBack.length - 1][1]) skirtBack.push(edge);
+      }
+      // Catmull-Rom interpolation can cut through the robe between spine points.
+      // Keep the complete ribbon behind the skirt, including its backing.
+      drape = function (point) {
+        var y = point[1];
+        if (y > skirtBack[0][1] + 0.06) return;
+        for (var i = 1; i < skirtBack.length; i++) {
+          var upper = skirtBack[i - 1], lower = skirtBack[i];
+          if (y < lower[1]) continue;
+          var t = K.clamp((upper[1] - y) / (upper[1] - lower[1]), 0, 1);
+          var z = K.lerp(upper[2], lower[2], t);
+          var pull = 1 - smooth(skirtBack[0][1], skirtBack[0][1] + 0.06, y);
+          var gap = z - point[2], blend = 0.035;
+          // Round the transition into contact while retaining clearance.
+          var transition = Math.max(0, blend - Math.abs(gap)) / blend;
+          point[2] += (Math.min(0, gap) - blend * transition * transition * 0.25) * pull;
+          return;
+        }
+      };
+      spine.push(fromHead(-0.038, -0.085), fromHead(-0.1, -0.104), fromUpper(Hn - 0.1, -0.133), fromUpper(Hn * 0.5, -0.16));
       /* 腰から下は裾の面（背の側）をなぞる。裾の面は表の衣の S() と同じ式 */
       var last = spine[spine.length - 1], zs = [];
       for (k2 = 0; k2 <= 12; k2++) { var p = sk.S(PI, k2 / 12, 0.028, o).slice(); if (-p[2] > -last[2] + 0.02 && p[1] < last[1] - 0.02) zs.push(p); }
@@ -1523,13 +1587,17 @@
     var hzL = isHeian(this.headLook.role);
     /* 新しい頭：肩で広がり、背の上の方でゆるく束ねて（元結）、そこから床へ広がる */
     var widths = P.lie ? [0.14, 0.26, 0.32, 0.3, 0.12] : hzL ? [0.095, 0.17, 0.2, 0.115, 0.125, 0.17, 0.22, 0.26, 0.29, 0.31, 0.3] : [0.14, 0.18, 0.22, 0.25, 0.28, 0.3, 0.32, 0.34, 0.34, 0.3];
+    function widthAt(t) {
+      var index = t * (widths.length - 1), i = Math.min(widths.length - 2, Math.floor(index));
+      return K.lerp(widths[i], widths[i + 1], index - i);
+    }
     /* 下地の一枚（房のすき間から下の衣が透けないように） */
-    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4);
+    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], rows, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4, drape);
     for (j = 0; j < N; j++) {
       var f = (j + 0.5) / N - 0.5, len = 0.93 + r() * 0.07, wig = (r() - 0.5) * 0.02, lay = (j % 2) * 0.004 + r() * 0.002;
-      var pts = spine.map(function (q, k) { var t = k / (spine.length - 1), wd = widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))]; return [q[0] + f * wd + wig * Math.sin(t * 9 + j), q[1] + lay * (1 - t * 0.6), q[2] - lay]; });
+      var pts = spine.map(function (q, k) { var t = k / (spine.length - 1), wd = widthAt(t); return [q[0] + f * wd + wig * Math.sin(t * 9 + j), q[1] + lay * (1 - t * 0.6), q[2] - lay]; });
       var cut = Math.max(2, Math.round(pts.length * len)); pts = pts.slice(0, cut);
-      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widths[Math.min(widths.length - 1, Math.round(t * (widths.length - 1)))] / N) * 2.2; }), 0.004, [0, 1, -0.4], 36, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3);
+      strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widthAt(t * (cut - 1) / (spine.length - 1)) / N) * 2.2; }), 0.004, [0, 1, -0.4], rows, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3, drape);
     }
     this.longHair = this._mesh(this.pivot, M.build(), this.hmat); this.longHair.renderOrder = 2;
     if (this.motoyui) { this.motoyui.geometry.dispose(); this.pivot.remove(this.motoyui); this.motoyui = null; }
@@ -1634,14 +1702,17 @@
       parent = this.foreR;
       m = new T.Mesh(fanGeo(this.fem), new T.MeshStandardMaterial({ map: fanTex(this.fem), roughness: 0.5, metalness: this.fem ? 0.15 : 0, side: T.DoubleSide }));
       m.material.map.encoding = T.sRGBEncoding; grp.add(m);
-      if (this.fem) {   /* 飾り糸（色糸を長く垂らす） */
+      if (this.kind === 'ama') m.scale.setScalar(0.76);
+      if (this.fem && this.kind !== 'ama') {   /* 飾り糸（色糸を長く垂らす） */
         var cm = new Mesher();
         ['#b5432e', '#e9c46a', '#7f9bd0', '#5f8f78', '#f3eadb', '#9a7fc0'].forEach(function (hx, i) {
           strip(cm, [[-0.004 + i * 0.002, 0.03, 0.006], [-0.03 + i * 0.004, -0.06, 0.02], [-0.04 + i * 0.006, -0.2, 0.02]], [0.006, 0.006, 0.006], 0.001, [0, 0, 1], 8, lin(hx));
         });
         grp.add(new T.Mesh(cm.build(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T.DoubleSide })));
       }
-      grp.userData.hold = { side: -1, at: [0.081, -0.022, -0.021], rot: [-0.12, 0, 0], yawHead: 0.8 };
+      grp.userData.hold = this.kind === 'ama'
+        ? { side: -1, at: [0.052, -0.012, 0.005], rot: [-0.12, -0.43, 0.52] }
+        : { side: -1, at: [0.081, -0.022, -0.021], rot: [-0.12, 0, 0], yawHead: 0.8 };
     } else if (name === 'shaku') {
       /* 笏：右手で胸の前に立てて持つ */
       parent = this.foreR;
@@ -1667,12 +1738,18 @@
       M = new Mesher();
       c.slice(0, 3).forEach(function (hx, i) {
         var col = lin(hx);
-        M.surf(28, 10, function (u, v, o) {
-          var th = u * PI * 2, ph = v * PI * 0.5, rx = 0.44 + i * 0.05, rz = 0.86 + i * 0.05, ry = 0.22 - i * 0.03;
-          var fold = 0.012 * Math.sin(th * 9 + v * 4) * (1 - v);
-          o[0] = (rx + fold) * Math.sin(th) * Math.cos(ph); o[2] = 0.42 + (rz + fold) * Math.cos(th) * Math.cos(ph); /* 臥した腰は衾の内側に収め、足元へなだらかに下げる。 */
-          o[1] = 0.02 - i * 0.004 + (ry + 0.16 * (1 - smooth(0, 0.78, o[2]))) * Math.sin(ph);
-        }, col, 6, 2, true, true);
+        // 衾は肩で折り返し、体の左右と足元で床へ落とす。三枚の縁は少しずつずらす。
+        M.surf(36, 30, function (u, v, o) {
+          var x = u * 2 - 1, a = Math.abs(x), edge = smooth(.33, .99, a);
+          var z = -.315 + 1.55 * v + .035 * a * a - .012 * i * (1 - 2 * v);
+          var fold = .016 * Math.sin(21 * x + 3 * v) + .008 * Math.sin(35 * x - 7 * v);
+          var height = .405 - .18 * smooth(.15, .78, v) - .038 * i;
+          var turn = 1 - smooth(.035, .09, v);
+          o[0] = x * (.47 + .045 * i + .032 * Math.sin(v * 4) + .01 * Math.cos(13 * v));
+          o[1] = .025 - .007 * i + (height + fold + .025 * turn - .06 * (1 - smooth(0, .04, v))) *
+            (1 - edge) * (1 - smooth(.79, 1, v));
+          o[2] = z + .018 * Math.cos(x * 9) * turn;
+        }, function (u, v) { return v < .06 && i === 0 ? lin(c[2]) : col; }, 4, 6, false, false);
       });
       grp.add(new T.Mesh(M.build(), this.mat));
       var pil = new T.Mesh(new T.BoxGeometry(0.3, 0.1, 0.14), new T.MeshStandardMaterial({ color: lin('#3a2a44'), roughness: 0.5 })); pil.position.set(0, 0.05, -0.62); grp.add(pil);
@@ -1729,6 +1806,7 @@
       tgt[sd] = [t.x - back.x * 0.11, t.y + 0.035, t.z - back.z * 0.11, 'f']; tgt[sd === 'L' ? 'R' : 'L'] = 'sit';
       out.strokeSide = sd === 'L' ? 1 : -1;
     } else if (name === 'stroke') out.strokeSide = -1;
+    if (this.kind === 'ama' && name === 'fan') tgt.R = [-0.13, 0.18, 0.213, 'u'];
     if (this.kd.shaku && (name === 'sit' || name === 'stand')) tgt.R = [-0.004, 0.1, 0.2, 'u'];
     ['L', 'R'].forEach(function (k) {
       var side = k === 'L' ? 1 : -1, T0 = tgt[k];
@@ -1738,7 +1816,9 @@
       else if (fr === 'h') v.copy(self._headCenterU(P, [T0[0], T0[1], T0[2]]));
       var pl = hp['pole' + k] || hp.pole || [0.55, -0.6, -0.5], pole = new T.Vector3(pl[0] * side, pl[1], pl[2]).normalize();
       var S = self[side > 0 ? 'armL' : 'armR'].position, r = solveArm(S, v, self.armLen.a, self.armLen.b, pole);
-      r.reach = name === 'hold' && side < 0 ? (self.fem ? 0.017 : -0.011) : hp.reach || 0; out[k] = r;
+      r.reach = name === 'hold' && side < 0 ? (self.fem ? 0.017 : -0.011) : hp.reach || 0;
+      if (self.kind === 'ama' && name === 'fan' && side < 0) r.reach = 0.045;
+      out[k] = r;
     });
     var hands = man.hand || hp.hand || null;
     if (name === 'stroke') hands = out.strokeSide > 0 ? ['lap', null] : [null, 'lap'];
@@ -1763,6 +1843,10 @@
   HFig.prototype.setPose = function (name, instant, opt) {
     var TAB = F.POSE_TABLE, P = TAB[name] || TAB.sit, k, self = this;
     this.pose = TAB[name] ? name : 'sit'; name = this.pose;
+    // 御簾内の藤壺は扇を持つ上体ごと若宮側へ向け、目元を見せる。
+    if (this.id === 'fujitsubo' && name === 'fan') {
+      P = Object.assign({}, P, { yaw: -0.29, hp: 0.05 });
+    }
     // 平常時は肩の上に耳を置く。手の位置も同じ姿勢で解く。
     if (this.id === 'genji' && (name === 'sit' || name === 'stand')) {
       P = Object.assign({}, P, { lean: name === 'sit' ? 0.025 : 0.015, hp: 0.025 });
@@ -1863,6 +1947,18 @@
     var open = this.fem ? -0.04 : -0.48, shut = 0.62, b = this.blink > 0 ? Math.sin(this.blink * PI) : 0;
     var low = P.anim === 'weep' || this.pose === 'bow' ? 0.25 : 0;
     var h = this.head; if (h) {
+      if (h.sway) {
+        // 走りから立ち止まると、肩の毛先だけが少し遅れて揺れ戻る。
+        var run = P.anim === 'run', wave = Math.sin(t * (run ? 9 : 2.6) + ph - .7);
+        var flare = run ? .88 : this.pose === 'stand' ? .56 : .13;
+        var swing = (run ? .9 : this.pose === 'stand' ? .49 : .11) * wave - .7 * c.hy;
+        var follow = 1 - Math.exp(-dt * 7);
+        for (i = 0; i < h.sway.length; i++) {
+          var tip = h.sway[i];
+          tip[0] += (flare + .09 * wave - tip[0]) * follow;
+          tip[1] += (swing - tip[1]) * follow;
+        }
+      }
       if (h.open != null) { open = h.open; low = low ? 0.45 : 0; }
       for (i = 0; i < h.lids.length; i++) h.lids[i].rotation.x = open + low + (shut - open - low) * b;
       /* 口：話し手だけ、音節ほどの速さで小さく開け閉め */

@@ -11,12 +11,12 @@
 
   function M() {
     return M.c || (M.c = {
-      ita: K.mat('#ffffff', { map: K.tex.ita(), rough: 0.55, bump: K.tex.ita(), bumpScale: 0.006 }), itaD: K.mat('#d8cdbd', { map: K.tex.ita(), rough: 0.7, bump: K.tex.ita(), bumpScale: 0.008 }),
+      ita: K.mat('#ffffff', { map: K.tex.ita(), rough: 0.70, bump: K.tex.ita(), bumpScale: 0.003 }), itaD: K.mat('#d8cdbd', { map: K.tex.ita(), rough: 0.76, bump: K.tex.ita(), bumpScale: 0.004 }),
       wood: K.mat('#d6b48a', { map: K.tex.hashira(), rough: 0.6 }), slab: K.mat('#a07a52', { map: K.tex.hashira(), rough: 0.8 }),
       hashira: K.mat('#b08458', { map: K.tex.hashira(), rough: 0.55, bump: K.tex.hashira(), bumpScale: 0.004 }), nageshi: K.mat('#9a704a', { map: K.tex.hashira(), rough: 0.6 }), kuro: K.mat(WA.kuro, { rough: 0.28 }), shita: K.mat('#3b2d24'),
       tatami: K.mat('#ffffff', { map: K.tex.tatami(), rough: 0.88, bump: K.tex.tatami(), bumpScale: 0.003 }), ungen: K.mat('#ffffff', { map: K.tex.ungen() }), kourai: K.mat('#ffffff', { map: K.tex.kourai() }),
       misu: K.mat('#ffffff', { map: K.tex.misu(), transparent: true, side: T.DoubleSide, depthWrite: false }),
-      mokou: K.mat('#3d5a45'), shu: K.mat(WA.shu), kin: K.mat(WA.kin), kabe: K.mat(WA.kabe),
+      mokou: K.mat('#3d5a45'), shu: K.mat(WA.shu), kin: K.mat(WA.kin), kabe: K.mat(WA.kabe, { map: K.tex.nurikabe(), rough: 0.95, side: T.DoubleSide }),
       yamatoe: K.mat('#ffffff', { map: K.tex.yamatoe(), side: T.DoubleSide, rough: 0.5, metal: 0.12 }), koshi: K.mat('#ffffff', { map: K.tex.koshi(), side: T.DoubleSide }),
       hiwada: K.mat('#ffffff', { map: K.tex.hiwada(), rough: 0.9, bump: K.tex.hiwada(), bumpScale: 0.02 }), kinun: K.mat('#ffffff', { map: K.tex.kinun(), basic: true, transparent: true, depthWrite: false, fog: false }),
       kasumi: K.mat('#ffffff', { map: K.tex.kasumi(), basic: true, transparent: true, depthWrite: false, opacity: 0.8, fog: false }),
@@ -85,13 +85,13 @@
   }
   /* 几帳：土居・足・手（横木）に帷（かたびら）を垂らす */
   function kicho(g, env, x, z, ry, style, y) {
-    var st = { fuyu: ['#f6f1e6', '#b79ad0', '#b5432e'], beni: ['#f8ece2', '#c8483c', '#c9a44a'], ao: ['#f1f3ea', '#7fa58a', '#5a3d6e'], nibi: ['#e6e3dc', '#8c8a86', '#4a4640'] }[style || 'fuyu'];
+    var st = { fuyu: ['#faf2ed', '#a78ac5', '#735684'], beni: ['#fae1d4', '#b63736', '#ba843a'], ao: ['#f1f3ea', '#7fa58a', '#5a3d6e'], nibi: ['#e6e3dc', '#8c8a86', '#4a4640'] }[style || 'fuyu'];
     var k = K.grp(g, x, y || 0, z, ry), w = 1.3, h = 1.25;
     occ(x - Math.cos(ry || 0) * 0.33, z + Math.sin(ry || 0) * 0.33, 0.36, (y || 0) + h); occ(x + Math.cos(ry || 0) * 0.33, z - Math.sin(ry || 0) * 0.33, 0.36, (y || 0) + h);
     K.bx(k, 0.5, 0.07, 0.22, M().kuro, 0, 0.035, 0);
     K.bx(k, 0.035, h, 0.035, M().kuro, -0.1, h / 2, 0); K.bx(k, 0.035, h, 0.035, M().kuro, 0.1, h / 2, 0);
     K.bx(k, w + 0.1, 0.035, 0.035, M().kuro, 0, h, 0);
-    var cl = K.grp(k, 0, h, 0); cl.userData.dyn = true;
+    var cl = K.grp(k, 0, h, 0.012);  // 帷が静止したときも支柱の前面から離す cl.userData.dyn = true;
     var mat = K.mat('#ffffff', { map: K.tex.katabira(style || 'fuyu', st[0], st[1], st[2]), side: T.DoubleSide });
     for (var i = 0; i < 4; i++) { var p = new T.Mesh(K.G.vplane(), mat); p.scale.set(w / 4 - 0.01, h - 0.08, 1); p.position.set(-w / 2 + (i + 0.5) * w / 4, -(h - 0.08) / 2 - 0.01, 0.02); p.castShadow = true; cl.add(p); }
     env.sway.push({ o: cl, ax: 'x', amp: 0.012, ph: x * 2 + z, frontOnly: true });
@@ -302,7 +302,7 @@
       if (t === 'fusuma') K.vp(g, KEN - 0.2, 1.9, m.yamatoe, cx, 0.05, z0 + 0.02, 0, 1, 1);
       else if (t === 'misu') misu(g, env, cx, z0 + 0.05, KEN - 0.22, 0, 0.05);
       else if (t === 'shitomi') K.vp(g, KEN - 0.2, 1.9, m.koshi, cx, 0.05, z0 + 0.02, 0, 3, 3);
-      else if (t === 'kabe') K.vp(g, KEN - 0.2, 1.9, K.mat(WA.kabe, { side: T.DoubleSide }), cx, 0.05, z0 + 0.02, 0);
+      else if (t === 'kabe') K.vp(g, KEN - 0.2, 1.9, m.kabe, cx, 0.05, z0 + 0.02, 0);
     }
     K.vp(g, KEN - 0.2, 1.9, m.koshi, lx + KEN / 2, 0.05, z0 + 0.02, 0, 3, 3);
     /* 左：母屋と左廂の境に御簾（内に人影）。廂の外は巻き上げた御簾 */
@@ -335,7 +335,7 @@
     var d = den(env, { back: ['fusuma', 'misu', 'fusuma', 'kabe'] }), g = d.g;
     tatami(g, 0.4, -2.9, 0, 'kourai'); shitone(g, 0.4, -2.9, '#b79ad0'); d.slots.kami[3] = 0.1;
     tatami(g, -2.2, -1.2, 1.25, 'kourai'); tatami(g, 2.6, -1.2, -1.3, 'kourai');
-    kicho(g, env, -1.5, -3.3, 0.25, 'fuyu'); kicho(g, env, 3.9, -1.6, -1.2, 'ao');
+    kicho(g, env, -1.5, -3.3, 0.25, 'fuyu'); kicho(g, env, 3.9, -1.6, -1.2, 'fuyu');
     byobu(g, 2.4, -3.9, 0, 4);
     toudai(g, env, 1.5, -2.6);
     K.bx(g, 0.5, 0.3, 0.32, M().kuro, -0.9, 0.15, -3.5); K.bx(g, 0.3, 0.03, 0.2, K.mat('#efe6d0'), -0.9, 0.32, -3.5);   // 文箱
@@ -433,7 +433,8 @@
     K.bx(g, 0.5, 0.04, 0.16, m.kuro, -1.25, 0.36, 1.2, 0.5); K.bx(g, 0.04, 0.3, 0.14, m.kuro, -1.45, 0.2, 1.1, 0.5); K.bx(g, 0.04, 0.3, 0.14, m.kuro, -1.05, 0.2, 1.3, 0.5);
     K.bx(g, 0.3, 0.02, 0.12, K.mat('#efe6d0'), -1.25, 0.39, 1.2, 0.5);
     tatami(g, 1.9, -1.1, -0.4, 'kourai'); kicho(g, env, 3.6, -2.6, -0.9, 'nibi'); kicho(g, env, -2.4, -2.8, 0.3, 'nibi');
-    toudai(g, env, 0.9, -2.6);
+    // 尼君と若紫の寄りで、灯の光が若紫の頭に重ならないよう棚側へ寄せる。
+    toudai(g, env, -1.15, -2.6);
     /* 手前（西面）の御簾：少し上げて。俯瞰では中が見えるよう、巻き上げた形だけ */
     for (i = -1; i < 4; i++) misu(g, env, d.x0 + (i + 0.5) * KEN, d.fz, KEN - 0.2, 0, opt.kaimami ? (i === 1 || i === 2 || i === 0 ? 1.5 : 0.95) : 1.7);
     /* 庭：山桜、小柴垣 */
@@ -461,7 +462,7 @@
     /* 夕暮れの霞 */
     kasumi(g, env, -2, 1.8, FENCE_Z + 3.5, 26, 5); kasumi(g, env, 5, 2.6, -7, 30, 7);
     /* kamiR：尼君のすぐそば（左前、同じ畳の上）。若紫が尼君の方へ半ば向いて座る（髪をなでられる距離） */
-    d.slots.kami = [-0.7, 0.75, 0.75, 0.065]; d.slots.kamiL = [-2.3, 0.6, 1.4, 0]; d.slots.kamiR = [-0.16, 0.82, -0.95, 0.065];
+    d.slots.kami = [-0.7, 0.75, 0.75, 0.065]; d.slots.kamiL = [-2.3, 0.6, 1.4, 0]; d.slots.kamiR = [0.04, 1.03, -0.85, 0.065];
     /* naka・shimo は上座（kami の僧都・尼君）の方へ向く（客と主が向き合って話す） */
     d.slots.naka = [1.7, -1.1, -0.62, 0.065]; d.slots.nakaL = [0.2, -1.6, 0.4, 0]; d.slots.nakaR = [3.0, -1.4, -0.2, 0];
     d.slots.shimo = [3.3, 0.9, -1.25, 0]; d.slots.shimoL = [2.2, 1.2, 0.3, 0]; d.slots.shimoR = [4.6, 0.6, -0.9, 0];
@@ -760,8 +761,9 @@
     env.sway = []; env.lamps = []; env.drift = [];
     var g = new T.Group(), m = M(), SC = 2.0, P = pathOf(PLAN.route, SC), wd = 2.8, i, s;
     K.pl(g, 260, 260, K.mat(groundCol(env)), 0, -FH, -10);
-    /* 殿舎：壁面だけ（屋根は吹抜）。名前の札を道の近くに */
+    /* 殿舎：行く手の清涼殿だけは、本文に合わせて檜皮葺の屋根も描く。 */
     var labels = [];
+    var destination;
     PLAN.halls.forEach(function (h) {
       var w = h.w * SC - 1.6, dd = h.d * SC - 1.6, x = h.x * SC, z = h.z * SC, wall = K.mat('#ffffff', { map: K.tex.kabe('misu'), side: T.DoubleSide }), wall2 = K.mat('#ffffff', { map: K.tex.kabe('shitomi'), side: T.DoubleSide });
       K.bx(g, w + 1.2, FH + 0.02, dd + 1.2, m.slab, x, -FH / 2, z);
@@ -769,10 +771,16 @@
       K.vp(g, dd, PH + 0.2, wall, x - w / 2, 0, z, PI / 2, Math.round(dd / KEN), 1); K.vp(g, dd, PH + 0.2, wall2, x + w / 2, 0, z, PI / 2, Math.round(dd / KEN), 1);
       K.bx(g, w + 0.3, 0.3, dd + 0.3, m.nageshi, x, PH + 0.3, z);
       if (h.tree) tree(g, env, h.tree === 'fuji' ? 'kiri' : h.tree, x - w / 2 - 3.2, -FH, z + dd / 2 - 2, 1.1, h.x);
+      if (h.id === 'seiryoden') {
+        var roof = new T.Mesh(K.roof(w + 2.2, dd + 2.2, 3.6), m.hiwada);
+        roof.position.set(x, PH + .46, z); g.add(roof);
+        K.bx(g, .32, .24, dd - .8 * w, m.nageshi, x, PH + 4.06, z);
+        destination = { x: x, z: z, eaves: z - dd / 2, height: PH + 4.06 };
+      }
       /* 道にいちばん近い点に札 */
       var best = null, bd = 1e9;
       for (s = 0; s <= P.len; s += 1.5) { var q = P.at(s), cx = K.clamp(q.x, x - w / 2, x + w / 2), cz = K.clamp(q.z, z - dd / 2, z + dd / 2), di = Math.pow(q.x - cx, 2) + Math.pow(q.z - cz, 2); if (di < bd) { bd = di; best = [cx, cz, s]; } }
-      if (best && bd < 90) { var lb = K.label(h.name.replace(/（.*/, ''), { world: 1.7, depthTest: true, edge: h.col || '#5c3f2a' }); lb.position.set(best[0], PH + 0.5, best[1]); g.add(lb); labels.push({ s: best[2], name: h.name, id: h.id }); }
+      if (best && bd < 90) { var lb = K.label(h.name.replace(/（.*/, ''), { world: 1.7, depthTest: true, edge: h.col || '#5c3f2a' }); lb.position.set(best[0], PH + 0.5, best[1] - (h.id === 'seiryoden' ? 2.0 : 0)); g.add(lb); labels.push({ s: best[2], name: h.name, id: h.id }); }
     });
     /* 廊：道に沿って 1 間ずつ */
     var n = Math.round(P.len / KEN), bl = P.len / n, sides = [];
@@ -791,7 +799,7 @@
     var e = P.at(P.len), gate = K.grp(g, e.x + e.dx * 1.2, 0, e.z + e.dz * 1.2, -Math.atan2(e.dz, e.dx) + PI / 2);
     K.cy(gate, 0.12, PH + 0.3, m.hashira, -1.5, 0, 0, 8); K.cy(gate, 0.12, PH + 0.3, m.hashira, 1.5, 0, 0, 8); K.bx(gate, 3.2, 0.18, 0.18, m.nageshi, 0, PH + 0.1, 0);
     misu(gate, env, 0, 0, 2.8, 0, 1.2, PH);
-    var d = { g: g, path: P, labels: labels, SC: SC, wd: wd, slots: {}, figScale: 1, shadowR: 16, cam: { t: [0, 0, 0], az: 0, el: 0.5, rh: 8, rv: 6 }, amb: { x: 0, z: 0, r: 10, y: 6 }, follow: 1 };
+    var d = { g: g, destination: destination, path: P, labels: labels, SC: SC, wd: wd, slots: {}, figScale: 1, shadowR: 16, cam: { t: [0, 0, 0], az: 0, el: 0.5, rh: 8, rv: 6 }, amb: { x: 0, z: 0, r: 10, y: 6 }, follow: 1 };
     d.dynRoot = new T.Group(); d.dynRoot.userData.dyn = true; g.add(d.dynRoot);
     K.bake(g); d.sway = env.sway; d.lamps = env.lamps; d.drift = env.drift;
     return d;

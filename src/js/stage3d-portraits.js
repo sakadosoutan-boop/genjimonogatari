@@ -681,7 +681,9 @@
     if(p.id==='myobu') hairline-=10*gauss((a+.26)/.35,0);
     if(p.id==='amagimi') hairline+=5*gauss(a/.6,0);
     if(p.id==='kokiden') hairline+=5*gauss(a/.46,0);
-    if(p.kid&&!short) hairline=p.id==='murasaki'?60:p.id==='inuki'?50:47;
+    if(p.kid&&!short) hairline=p.id==='murasaki'
+      ? 65+11*gauss((a-.16)/.41,0)-8*b*b
+      : p.id==='inuki'?50:47;
     if(p.baby) hairline=(p.infant?83:56)-30*b*b;
     var edge=hairline+(-length-hairline)*fade(.69,1.5,b);
     if(short) edge=Math.max(edge, -length+fade(.91,1.42,b)*fade(2.22,1.52,b)*(length+26));
@@ -799,13 +801,14 @@
           var a=(j+.35)/count, shift=p.baby?15:sd*5;
           var fringe=p.id==='murasaki'?9*gauss((sd*a-.28)/.29,0):p.id==='inuki'?7*sd*a:p.id==='warawabe1'?5*Math.sin(a*9):0;
           var end=p.infant?70+rand()*11:p.baby?45+8*Math.sin(a*4+sd)+rand()*7:
-            (p.id==='murasaki'?37:p.id==='inuki'?42:37)+5*Math.sin(a*4+sd)+rand()*5-11*Math.pow(a,5);
+            (p.id==='murasaki'?58-13*a+8*sd*a:p.id==='inuki'?42:37)+5*Math.sin(a*4+sd)+rand()*5-11*Math.pow(a,5);
           end+=fringe;
           var x=sd*a*54;
           if(!p.baby)shift=sd*(7+5*Math.sin(a*4)) + p.part*.7;
+          if(p.id==='murasaki')shift+=10;
           tuft([[p.part+sd*8,107,22],[x*.55+p.part*.62,91,51-7*a],[x*.86-shift*.22,70,70-18*a*a],
             [x,(end+66)*.5,76-22*a*a],[x+shift*(1-a*.56),end+2*Math.sin(j*1.82),78-23*a*a]],
-            p.infant?1.2:p.baby?7:(j%3===1?17:9),rand()*.85,p.infant);
+            p.infant?1.2:p.baby?7:p.id==='murasaki'?5+(j%3===1?4:0):(j%3===1?17:9),rand()*.85,p.infant);
         }
       } else if(!short){
         for(var j=0;j<8;j++){
@@ -882,6 +885,7 @@
       }
     };
     mat.customProgramCacheKey=function(){return source?'gu-portrait':'heian-portrait';};
+    var sway = null;
     if(!cache.hair) { cache.hair=new T.MeshStandardMaterial({map:silk(),roughness:.56,side:T.DoubleSide,emissive:0x010101});cache.hair._gjShared=true; }
     if(!cache.locks) {
       cache.locks=cache.hair.clone();cache.locks.roughness=.45;cache.locks._gjShared=true;
@@ -897,10 +901,26 @@
         data.hairMat.color.setHex(p.id==='amagimi'?0xb8b7cb:p.id==='kokiden'?0x9285a4:p.kid?0xffdfce:0xede4ef);
         if(p.old)data.hairMat.emissive.setHex(p.id==='amagimi'?0x030304:0x010101);
       }
-      add(data[q].hair,data.hairMat);
-      add(data[q].locks,p.infant?cache.down:cache.locks);
+      var cap=add(data[q].hair,data.hairMat);
+      var fringe=add(data[q].locks,p.infant?cache.down:cache.locks);
+      if(p.id==='murasaki') {
+        // 頭頂は固定し、耳の下ほど扇状に広げる。共有の原形を変えず、影にも同じ形を使う。
+        sway=[cap,fringe].map(function(mesh){
+          var g=mesh.geometry.clone(), base=g.attributes.position;
+          var fan=base.clone(), swing=base.clone();
+          for(var i=0;i<base.count;i++){
+            var x=base.getX(i), y=base.getY(i), w=fade(-.012,-.116,y);
+            fan.setXYZ(i,x*(1+.18*w),y+.004*w,base.getZ(i)-.003*w);
+            swing.setXYZ(i,x+.009*w,y+.029*x*w,base.getZ(i));
+          }
+          g.morphAttributes.position=[fan,swing];
+          mesh.geometry=g;mesh.updateMorphTargets();
+          mesh.material=mesh.material.clone();mesh.material.morphTargets=true;
+          return mesh.morphTargetInfluences;
+        });
+      }
     }
-    return {g:group,skin:skin,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
+    return {g:group,skin:skin,sway:sway,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
   }
   G.buildPortrait=build;
 })(typeof window!=='undefined'?window:globalThis);
