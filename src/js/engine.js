@@ -9,7 +9,7 @@
   var SCORED = { read: 1, subject: 1, keigo: 1, kokoro: 1, waka: 1 };   // 読解率に数える問い（judge は数えない）
   var UI, V = G.Saves, meta, st = null, cur = null, mode = 'boot', epoch = 0;
   var review = null;
-  var IDX = {}, lastScene = null, cardNext = null, pendingSay = null, activity = null, gameMeters = null, screenNow = null, eraseArmed = false;
+  var IDX = {}, lastScene = null, cardNext = null, actNext = null, pendingSay = null, activity = null, gameMeters = null, screenNow = null, eraseArmed = false;
 
   /* ---------- 保存 ---------- */
   function blankMeta() {
@@ -63,13 +63,13 @@
     return c && c.missed && c.fp && c.save !== undefined ? c : (meta.ch[id] = V.fixCh(c));
   }
   /** 読み進めた所の目印（履歴などは含めない）。これが前に書いたときと同じなら、このタブでは進めていない。 */
-  function place(s) { return JSON.stringify([s.node, s.phase, s.q, s.ok, s.picks.length, s.hinted, s.meters, s.flags]); }
+  function place(s) { return JSON.stringify([s.node, s.phase, s.q, s.ok, s.picks.length, s.hinted, s.meters, s.flags, s.memo]); }
   function persist() {
     if (!st) return;
     var now = place(st);
     if (now !== mine) {   // 進めていないタブは、ほかのタブのしおりに触らない
       if (index(st.ch).map[st.node]) st.mark = V.where(index(st.ch), st.node);
-      chMeta(st.ch).save = mode === 'end' ? null : st;
+      if (mode !== 'end') chMeta(st.ch).save = st;   // 結末でのしおりは finish が決める
       meta.last = st.ch;
       told = false;
     }
@@ -123,14 +123,14 @@
   function freshState(chId, key) {
     var ch = G.chapters[chId], ix = index(chId), m = {};
     (ch.meters || []).forEach(function (x) { m[x.id] = typeof x.init === 'number' ? x.init : (x.min || 0); });
-    return { ch: chId, node: key || ix.keys[0], act: null, meters: m, flags: {}, q: 0, ok: 0, picks: [], log: [], phase: null, met: {}, hinted: {}, astat: {}, seed: Math.floor(Math.random() * 1e9) };
+    return { ch: chId, node: key || ix.keys[0], act: null, meters: m, flags: {}, q: 0, ok: 0, picks: [], log: [], phase: null, met: {}, hinted: {}, astat: {}, entry: {}, memo: {}, seed: Math.floor(Math.random() * 1e9) };
   }
   function hydrate(chId, saved) {
     var s = freshState(chId), ix = index(chId);
     if (!saved || typeof saved !== 'object' || !ix.map[saved.node]) return null;
     s.node = saved.node;
     ['q', 'ok', 'seed'].forEach(function (k) { if (typeof saved[k] === 'number' && isFinite(saved[k])) s[k] = saved[k]; });
-    ['flags', 'met', 'hinted', 'astat'].forEach(function (k) { if (saved[k] && typeof saved[k] === 'object' && !Array.isArray(saved[k])) s[k] = saved[k]; });
+    ['flags', 'met', 'hinted', 'astat', 'entry', 'memo'].forEach(function (k) { if (saved[k] && typeof saved[k] === 'object' && !Array.isArray(saved[k])) s[k] = saved[k]; });
     if (saved.meters && typeof saved.meters === 'object') Object.keys(s.meters).forEach(function (k) { if (typeof saved.meters[k] === 'number') s.meters[k] = saved.meters[k]; });
     if (Array.isArray(saved.picks)) s.picks = saved.picks.filter(function (p) { return p && typeof p === 'object'; });
     if (Array.isArray(saved.log)) s.log = saved.log.filter(Array.isArray);
@@ -140,6 +140,30 @@
       if (p.kind === 'retry' ? Array.isArray(p.wrong) && p.wrong.every(function (i) { return n.o[i] && !n.o[i].ok; }) && n.o[p.first]
         : p.kind === 'react' || (n.o[p.choice] && !!n.o[p.choice].ok === !!p.ok)) s.phase = p;
     }
+    return s;
+  }
+  function copyOf(o) { return JSON.parse(JSON.stringify(o)); }
+  /** 答えの記録 p が、どの問いのものか（key の無い古い記録は、問いの文で探す）。見当たらなければ null。 */
+  function pickItem(ix, p) {
+    if (!ix.asks) { ix.asks = Object.create(null); ix.keys.forEach(function (key) { var e = ix.map[key]; if (e.n.t === 'ask') ix.asks[G.plain(e.n.q)] = e; }); }
+    var item = p.key ? ix.map[p.key] : ix.asks[p.q];
+    return item && item.n.t === 'ask' ? item : null;
+  }
+  /** その段の答えと正答数を消す（段を読み直すとき。ほかの段の分は残す）。 */
+  function clearAct(s, actId) {
+    var a = s.astat[actId];
+    if (Array.isArray(a)) { s.q = Math.max(0, s.q - a[0]); s.ok = Math.max(0, s.ok - a[1]); }
+    delete s.astat[actId];
+    s.picks = s.picks.filter(function (p) { var e = pickItem(index(s.ch), p); return !e || e.act.id !== actId; });
+  }
+  /** しおりの記録を引き継いで、別の段のはじめに立つ。読んだことのある段なら、メーターとフラグはその段に入ったときの値に戻す。 */
+  function carryTo(chId, actId) {
+    var s = hydrate(chId, chMeta(chId).save), key = index(chId).first[actId];
+    if (!s) return freshState(chId, key);
+    clearAct(s, actId);
+    var en = s.entry[actId];
+    if (en && en.m && en.f) { s.meters = copyOf(en.m); s.flags = copyOf(en.f); }
+    s.node = key; s.phase = null;
     return s;
   }
   function meterList() {
@@ -249,6 +273,13 @@
     stg('speak', mode === 'gen' ? null : povId(mode === 'react' ? st.phase.rw : cur.w));
     if (mode === 'feedback' && cur.arrows) stg('arrows', cur.arrows);
   }
+  /** その節での音楽（節の music：'off' 消す／'low' ごく小さく／'on' 戻す）。段の中で次の指定まで続き、段が変わると戻る。 */
+  function musicAt(key) {
+    var e = entry(key); if (!e) return 'on';
+    for (var i = e.i; i >= 0; i--) if (e.act.nodes[i].music) return e.act.nodes[i].music;
+    return 'on';
+  }
+  function music(key) { if (root.GJ_BGM && root.GJ_BGM.mood) root.GJ_BGM.mood(musicAt(key)); }
   function useStage(S) {
     var host = UI.el().stage;
     if (G.stage) { try { G.stage.unmount(); } catch (e) {} }
@@ -314,7 +345,8 @@
     showChapter(chId);
     UI.modal({ id: 'story-error', title: '物語を進められません', html: '<p>物語データに不備があります。目次から別の段を選べます。</p>' });
   }
-  function go(key, resuming) {
+  /** passed：段の終わりのまとめを見て「次の段へ」を押したあと（段の題はまとめで見せたので、札は重ねない）。 */
+  function go(key, resuming, passed) {
     if (!st) return;
     var ch = chapterNow(), cm = chMeta(st.ch), act = st.act, cleared = [];
     var e, n, t;
@@ -337,44 +369,101 @@
 
     cleared.forEach(function (id) { cm.cleared[id] = 1; });
     var turned = st.act !== act;
+    if (cleared.length && !passed && t !== 'end') return showActEnd(e, key);
+    if (turned && (!resuming || e.i === 0)) {
+      if (st.astat[act]) clearAct(st, act);   // 読み直しの段は、答えを新しく取りなおす
+      st.entry[act] = { m: copyOf(st.meters), f: copyOf(st.flags) };
+    }
     if (turned && !st.log.some(function (l) { return l[3] === 'act' && l[1] === e.act.title; })) logLine('', e.act.title, 0, 'act');
     st.act = act;
     st.node = key; cur = n;
     if (turned) UI.meters(meterView(), classroom());
     if (!resuming) st.phase = null;
     UI.top({ ch: ch.title, act: e.act.title });
+    music(key);
     if (t === 'end') return finish(n.e);
     persist();
-    if (t === 'scene') return doScene(n, key);
+    if (t === 'scene') return doScene(n, key, passed);
     if (t === 'say') return doSay(n);
     if (t === 'gen') return doGen(n);
     if (t === 'ask') return doAsk(n, key, resuming);
     return doGame(n, key);
+  }
+  /* ---------- 段の終わりのまとめ ---------- */
+  /** その段で出会った文法・ことば（図鑑の項目）。読み違えた問いのものを先に、六つまで。 */
+  function actWords(act) {
+    var ch = chapterNow(), missed = chMeta(st.ch).missed, first = [], rest = [];
+    act.nodes.forEach(function (n, i) {
+      if (n.t === 'ask' && n.bunpo) (missed[n.id || act.id + '#' + i] ? first : rest).push(n.bunpo);
+      if (n.t === 'gen') { var g = G.Study.findGen(ch, n.g); (g && g.bunpo || []).forEach(function (b) { rest.push(b); }); }
+    });
+    return first.concat(rest).filter(function (b, i, a) { return G.bunpo && G.bunpo[b] && a.indexOf(b) === i; }).slice(0, 6)
+      .map(function (b) { return { id: b, title: G.bunpo[b].title }; });
+  }
+  /** 答えの記録に、段の題と出典を添えて出す（結末・段の終わり・コピーで同じ形）。 */
+  function picksOf() {
+    var ix = index(st.ch);
+    return st.picks.map(function (p) {
+      var item = pickItem(ix, p);
+      return item && Object.assign({}, p, { act: item.act.title, actId: item.act.id, source: item.n.source });
+    }).filter(Boolean);
+  }
+  function actInfo(act) {
+    var ch = chapterNow(), x = st.astat[act.id];
+    return { ch: ch, act: { id: act.id, title: act.title }, q: x ? x[0] : 0, ok: x ? x[1] : 0, allQ: st.q, allOk: st.ok,
+      words: actWords(act), picks: picksOf().filter(function (p) { return p.actId === act.id; }), memo: st.memo[act.id] || '' };
+  }
+  function showActEnd(e, key) {
+    var was = index(st.ch).ch.acts.filter(function (a) { return a.id === st.act; })[0], sc = e.act.nodes[0] || {};
+    stg('arrows', null); stg('speak', null);
+    UI.panel(false); UI.caption(null);
+    dropCutin();
+    st.node = key; st.phase = null; cur = e.n;
+    mode = 'actend'; actNext = key;
+    persist();
+    var m = actInfo(was);
+    m.next = { title: e.act.title, sub: sc.card && sc.card.sub, scope: e.act.scope, minutes: e.act.minutes };
+    UI.actEnd(m);
   }
   /** 段の開始の札に、帖の名・段の位置・目安の時間・教科書の範囲を添える。 */
   function cardInfo(c, key) {
     var ch = chapterNow(), e = entry(key), acts = (ch && ch.acts) || [], i = e ? acts.indexOf(e.act) : -1;
     return { title: c.title, sub: c.sub, ch: ch && ch.title, scope: e && e.act.scope, minutes: e && e.act.minutes, at: i + 1, total: acts.length };
   }
-  function doScene(n, key) {
+  function doScene(n, key, noCard) {
     mode = 'scene';
     var my = epoch;
-    UI.panel(false); UI.cutin(null);
+    UI.panel(false);
+    dropCutin();
     stg('arrows', null);
     UI.fade(n.fade, function () {
       applyScene(n).then(function () {
         if (my !== epoch || !st || st.node !== key) return;
         if (n.caption) UI.caption(n.caption);
-        if (n.card) { mode = 'card'; cardNext = nextOf(key); UI.card(cardInfo(n.card, key)); }
+        if (n.card && !noCard) { mode = 'card'; cardNext = nextOf(key); UI.card(cardInfo(n.card, key)); }
         else go(nextOf(key));
       });
     });
   }
+  /** 上の札を片づける。まだ出ていなかった札は、次に出会ったときに出す。 */
+  function dropCutin() { (UI.cutin(null) || []).forEach(function (id) { delete st.met[id]; }); }
+  /** 初登場の札。初めて話すか、初めて寄ったときに出す。視点人物（あなた）には出さない。
+   *  和歌と、音を消した場面（臨終など）のあいだは出さず、次の節まで待つ。 */
   function meet(w) {
     var ch = chapterNow(), id = w === 'you' ? null : w;
-    if (!id || !ch.cutin || !ch.cutin[id] || st.met[id]) return;
+    if (!id || id === ch.pov || !ch.cutin || !ch.cutin[id] || st.met[id]) return;
+    if (cur && (cur.b === 'waka' || cur.k === 'waka')) return;
+    if (musicAt(st.node) === 'off') return;
     st.met[id] = 1;
     UI.cutin(id, ch.cutin[id]);
+  }
+  /** 節の寄り先と話し手を札の候補にする。抱かれた幼子（寄り先の人と同じ立ち位置）もいっしょに見る。一つの節で出す札は一枚。 */
+  function meetNode(n) {
+    var list = [n.at, n.w], cast = (lastScene && lastScene.cast || []).filter(function (c) { return c && c.id; });
+    var on = cast.filter(function (c) { return c.id === n.at; })[0];
+    if (on && on.pose === 'hold') cast.forEach(function (c) { if (c.at === on.at) list.push(c.id); });
+    var before = Object.keys(st.met).length;
+    for (var i = 0; i < list.length && Object.keys(st.met).length === before; i++) if (list[i]) meet(list[i]);
   }
   function doSay(n) {
     mode = 'say';
@@ -383,7 +472,7 @@
     stg('speak', povId(n.w));
     if (n.fx) stg('fx', n.fx);
     if (n.sfx) UI.sfx(n.sfx);
-    meet(n.w);
+    meetNode(n);
     logLine(povId(n.w), n.x, n.src === 'gen');
     UI.say({ w: n.w, pov: chapterNow().pov, x: n.x, src: n.src, b: n.b, instant: meta.settings.instant });
   }
@@ -415,7 +504,7 @@
     stg('arrows', null);
     if (n.at) stg('focus', n.at);
     stg('speak', povId(n.w));
-    meet(n.w);
+    dropCutin();   // 問いの間は上の札を出さない。まだ出ていない札は、次に話す・寄る節で出す
     var p = st.phase;
     logLine('', n.q, 0, 'q', n.k);
     if (resuming && p && p.kind === 'react') return showReact();
@@ -546,6 +635,7 @@
         });
       },
       meter: function (fx) { if (my === epoch && st) { apply({ fx: fx }); persist(); } },
+      sfx: function (name) { if (my === epoch) UI.sfx(name); },
       gen: function (gid) { if (my === epoch && st) bind(gid); },
       done: function (result) {
         if (finished || my !== epoch || !st || st.node !== key) return;
@@ -582,6 +672,8 @@
     if (!st) return;
     if (mode === 'card') { UI.card(null); var to = cardNext; cardNext = null; return go(to); }
     if (mode === 'say' || mode === 'react' || mode === 'actsay') { if (UI.finishTyping()) return; }
+    if (mode === 'actend') { var nx = actNext; actNext = null; UI.actEnd(null); return go(nx, false, true); }
+    if (mode === 'ask') { if (UI.page) UI.page(true); return; }   // 問いの途中の Enter は、窓の中を送るだけ（答えは選ばない）
     // 窓の大きさは固定。続きがあれば、まず窓の中を一頁送る
     if (/^(say|react|actsay|gen|feedback)$/.test(mode) && UI.page && UI.page()) return;
     if (mode === 'say' || mode === 'gen') return go(nextOf(st.node));
@@ -620,18 +712,10 @@
     }
     saveMeta();
     screenNow = 'end';
-    var ix = index(st.ch), legacy = Object.create(null);
-    ix.keys.forEach(function (key) {
-      var item = ix.map[key];
-      if (item.n.t === 'ask') legacy[G.plain(item.n.q)] = item;
-    });
-    var picks = st.picks.map(function (p) {
-      var item = p.key ? ix.map[p.key] : legacy[p.q];
-      if (!item || item.n.t !== 'ask') return null;
-      return Object.assign({}, p, { act: item.act.title, source: item.n.source });
-    }).filter(Boolean);
+    var act = entry(st.node).act, order = G.chapterOrder || [], nextCh = e.kind !== 'ibun' && G.chapters[order[order.indexOf(st.ch) + 1]];
     UI.ending({ ch: ch, ending: e, resume: !!resume, q: st.q, ok: st.ok, totalQ: cm.q || 0, totalOk: cm.ok || 0,
-      picks: picks, meters: meterList(), furikaeri: ch.furikaeri || [],
+      last: resume ? null : actInfo(act), memos: st.memo, nextCh: nextCh ? { id: nextCh.id, title: nextCh.title } : null,
+      picks: picksOf(), meters: meterList(), furikaeri: ch.furikaeri || [],
       acts: (ch.acts || []).map(function (a) { var x = st.astat[a.id]; return { id: a.id, title: a.title, q: x ? x[0] : 0, ok: x ? x[1] : 0 }; }),
       bound: (ch.genbun || []).filter(function (g) { return cm.gen[g.id]; }).length, genTotal: (ch.genbun || []).length });
   }
@@ -646,7 +730,8 @@
     epoch++;
     stopActivity();
     if (st && mode !== 'end' && mode !== 'title' && mode !== 'error') persist();
-    UI.closeModal(); UI.card(null); UI.cutin(null); UI.caption(null); UI.textHidden(false);
+    actNext = null;
+    UI.closeModal(); UI.card(null); UI.actEnd(null); UI.cutin(null); UI.caption(null); UI.textHidden(false);
     stg('arrows', null);
   }
   function showTitle() {
@@ -702,7 +787,16 @@
       key = ix.first[actId];
     }
     leave();
-    begin(freshState(chId, key), false);
+    begin(actId ? carryTo(chId, actId) : freshState(chId, key), false);
+  }
+  /** しおりがあるのに、はじめから・別の段から読もうとした：何が残り、何が消えるかを見せてから進む。 */
+  function askStart(chId, actId, link) {
+    var s = hasSave(chId) ? hydrate(chId, chMeta(chId).save) : null, ch = G.chapters[chId];
+    if (!s || (!s.q && !s.picks.length && index(chId).map[s.node].ai === 0)) return start(chId, actId);
+    var act = actId && ch.acts.filter(function (a) { return a.id === actId; })[0];
+    if (actId && !act) return;
+    UI.modal({ id: 'restart', title: act ? '段を開く' : 'はじめから読む', html: UI.restartHTML({ ch: chId, act: act ? { id: act.id, title: act.title } : null, where: whereOf(chId),
+      link: !!link, same: !!act && index(chId).map[s.node].act.id === act.id, q: s.q, ok: s.ok, redo: !!(act && s.astat[act.id]) }) });
   }
   function continueSave(chId) {
     pull();
@@ -754,8 +848,10 @@
     hint: hint,
     title: showTitle,
     chapter: function (b) { showChapter(b.getAttribute('data-ch')); },
-    start: function (b) { start(b.getAttribute('data-ch')); },
-    jump: function (b) { start(b.getAttribute('data-ch'), b.getAttribute('data-act')); },
+    start: function (b) { askStart(b.getAttribute('data-ch')); },
+    jump: function (b) { askStart(b.getAttribute('data-ch'), b.getAttribute('data-act')); },
+    'start-go': function (b) { start(b.getAttribute('data-ch'), b.getAttribute('data-act') || undefined); },
+    memo: function (b) { if (st) { st.memo[b.getAttribute('data-act')] = String(b.value || '').slice(0, 400); persist(); } },
     'continue': function (b) { continueSave(b.getAttribute('data-ch')); },
     quit: showTitle,
     toc: function () { if (st) showChapter(st.ch); },
@@ -781,7 +877,7 @@
     },
     quality: function (b) { setQuality(b.getAttribute('data-v')); },
     copy: function () {
-      UI.copyText(UI.summaryText()).then(function (ok) { UI.toast(ok ? '学習記録をコピーしました' : 'コピーできませんでした。印刷を使ってください'); });
+      UI.copyText(mode === 'actend' ? UI.actText() : UI.summaryText()).then(function (ok) { UI.toast(ok ? '学習記録をコピーしました' : 'コピーできませんでした。印刷を使ってください'); });
     },
     print: function () { try { root.print(); } catch (e) {} },
     settings: function () { openSettings(UI.modalId() === 'menu'); },
@@ -814,7 +910,11 @@
   function fromHash() {
     var h = String((root.location && root.location.hash) || '').replace(/^#/, '').split('/');
     if (!h[0] || !G.chapters[h[0]]) return false;
-    if (h[1] && index(h[0]).first[h[1]]) { start(h[0], h[1]); return !!st; }
+    if (h[1] && index(h[0]).first[h[1]]) {
+      // 読み込み直したとき、しおりがその段の中にあれば続きから。ほかの段にあれば、確かめてから移る
+      if (hasSave(h[0]) && index(h[0]).map[chMeta(h[0]).save.node].act.id === h[1]) { continueSave(h[0]); return !!st; }
+      showChapter(h[0]); askStart(h[0], h[1], true); return true;
+    }
     showChapter(h[0]);
     return true;
   }
@@ -829,6 +929,13 @@
     root.addEventListener('pagehide', function () { if (st && mode !== 'end') persist(); });
     root.addEventListener('storage', function (e) { if (!e.key || e.key === KEY) sync(); });
     root.document.addEventListener('visibilitychange', sync);
+    // 開いたまま段リンク（#帖/段）を替えたとき
+    root.addEventListener('hashchange', function () {
+      var h = String(root.location.hash || '').replace(/^#/, '');
+      if (h && !G.chapters[h.split('/')[0]]) return;
+      leave();
+      if (!fromHash()) showTitle();
+    });
     if (!fromHash()) showTitle();
     return G.Engine;
   }

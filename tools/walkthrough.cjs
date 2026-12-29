@@ -28,6 +28,7 @@ const KEY = 'genji:v1';
 const STEP = () => {
   const E = window.GENJI.Engine, vis = (s) => [...document.querySelectorAll(s)].find((e) => e.offsetParent && !e.disabled);
   if (E._mode() === 'card') return document.querySelector('.gj-card').click();
+  if (E._mode() === 'actend') return document.querySelector('.gj-actend [data-gj="next"]').click();
   let b = vis('.gj-panel .gj-next') || vis('[data-g="done"]');
   if (b) return b.click();
   const n = E._cur();
@@ -101,7 +102,7 @@ async function walk(browser, ch, vp) {
     const key = st.node + '|' + st.mode;
     if (shooting && !st.playing && /say|ask|feedback|gen|react|card|end/.test(st.mode) && !seen.has(key)) {
       seen.add(key);
-      await p.waitForTimeout(st.mode === 'card' ? 500 : 120);
+      await p.waitForTimeout(st.mode === 'card' || st.mode === 'actend' ? 500 : 120);
       const info = await p.evaluate(() => {
         const St = window.GENJI.Stage3D, E = window.GENJI.Engine, n = E._cur() || {};
         const t0 = performance.now();

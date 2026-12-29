@@ -33,6 +33,7 @@ async function open(browser, viewport, view, url) {
 const STEP = () => {
   const E = window.GENJI.Engine, vis = (s) => [...document.querySelectorAll(s)].find((e) => e.offsetParent && !e.disabled);
   if (E._mode() === 'card') return document.querySelector('.gj-card').click();
+  if (E._mode() === 'actend') return document.querySelector('.gj-actend [data-gj="next"]').click();
   let b = vis('.gj-panel .gj-next') || vis('[data-g="done"]');
   if (b) return b.click();
   const n = E._cur();
@@ -148,12 +149,12 @@ async function story(browser, name, viewport, view) {
   assert.ok(await p.evaluate(() => { const i = document.querySelector('.gj-cover.on img'); return !!i && i.naturalWidth >= 1600; }), name + ': 表紙の絵が出る');
   const stageKind = await p.evaluate(() => window.GENJI.Engine.stageName());
   const check = async (label) => {
-    // 文字の窓は画面内。スマホでは下 4 割以内。ボタンは 44px 以上
+    // 文字の窓は画面内。スマホでは会話・問いは下 4 割以内、読む量の多い原文だけ 5.6 割以内（解説は 7 割以内）。ボタンは 44px 以上
     if (!(await p.isVisible('.gj-panel'))) return;
     const r = await rect(p, '.gj-panel');
     assert.ok(r.bottom <= viewport.height + 1 && r.left >= -1 && r.right <= viewport.width + 1, name + ': ' + label + ' 窓が画面内');
-    const feedback = await p.$('.gj-panel.gj-p-fb');
-    if (phone) assert.ok(r.h <= viewport.height * (feedback ? 0.7 : 0.4) + 2, name + ': ' + label + ' 窓の高さ（' + Math.round(r.h) + 'px）');
+    const feedback = await p.$('.gj-panel.gj-p-fb'), genbun = await p.$('.gj-panel.gj-p-gen');
+    if (phone) assert.ok(r.h <= viewport.height * (feedback ? 0.7 : genbun ? 0.56 : 0.4) + 2, name + ': ' + label + ' 窓の高さ（' + Math.round(r.h) + 'px）');
     const small = await p.$$eval('.gj-panel button', (bs) => bs.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43.5).map((b) => b.className + ':' + Math.round(b.getBoundingClientRect().height)));
     assert.deepEqual(small, [], name + ': ' + label + ' タップ領域は 44px 以上');
   };
@@ -428,6 +429,58 @@ async function games(browser, name, viewport, big) {
   console.log('✔ ' + name + '（' + list.length + ' つ）');
 }
 
+/** 問い・読み直し・解説・原文・段の終わり：どの幅でも、読むものと押すものが画面に収まる。 */
+async function reading(browser, name, viewport, big) {
+  const { p, errors } = await open(browser, viewport, '2d');
+  if (big) await p.evaluate(() => document.documentElement.classList.add('gj-big'));
+  const goTo = async (act, src) => {
+    await p.evaluate(([act, src]) => {
+      const f = new Function('n', 'return ' + src), E = window.GENJI.Engine, ix = E._index('kiritsubo').map, k = Object.keys(ix).find((k) => ix[k].act.id === act && f(ix[k].n));
+      E.start('kiritsubo', act); window.GENJI.UI.card(null); E._go(k); window.GENJI.UI.cutin(null); window.GENJI.UI.caption(null);
+    }, [act, src]);
+    await p.waitForTimeout(350);
+  };
+  const pick = (ok) => p.evaluate((ok) => { const n = window.GENJI.Engine._cur(); document.querySelector('.gj-opt[data-i="' + n.o.findIndex((o) => !!o.ok === ok) + '"]').click(); }, ok);
+  const look = () => p.evaluate(() => {
+    const R = (e) => e.getBoundingClientRect(), $ = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent), b = document.querySelector('.gj-panel-body'), B = R(b), P = R(document.querySelector('.gj-panel')), nx = $('.gj-panel .gj-next')[0], q = $('.gj-ask-q')[0];
+    const lines = (e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size; };
+    return { bar: R(document.querySelector('.gj-top')).bottom, panel: P.height, inside: P.top >= 0 && P.bottom <= innerHeight + 1 && P.right <= innerWidth + 1, sw: b.scrollWidth - b.clientWidth, top: b.scrollTop,
+      pages: Math.ceil((b.scrollHeight - 6) / b.clientHeight), body: b.clientHeight, opts: $('.gj-float-opts').map((e) => [R(e).top, R(e).bottom, e.scrollHeight - e.clientHeight])[0] || null,
+      q: q ? R(q).top >= B.top - 1 && R(q).top + 20 <= B.bottom : null, focus: document.activeElement && document.activeElement.className, stem: $('.gj-stem-k').map(lines),
+      next: nx ? R(nx).top >= P.top && R(nx).bottom <= Math.min(P.bottom, innerHeight) + 1 : null, text: b.textContent,
+      arrows: $('.gj-panel .gj-arrow').map((a) => { const k = [...a.children].map(R), mid = k.map((r) => (r.top + r.bottom) / 2); return { row: Math.max(...mid) - Math.min(...mid), order: k.every((r, i) => !i || r.left >= k[i - 1].right - 1), over: k[k.length - 1].right - R(a).right }; }) };
+  });
+  const base = (r, at) => { assert.ok(r.inside, at + ' 窓が画面の中'); assert.ok(r.sw <= 1, at + ' 横にはみ出さない'); r.stem.forEach((n) => assert.equal(n, 1, at + ' 「問う原文」の札は折れない')); };
+  for (const [act, src] of [['k5', "n.k === 'read'"], ['k5', "n.k === 'keigo' && n.arrows && n.arrows.length > 1"], ['k1', "n.k === 'subject'"]]) {
+    await goTo(act, src);
+    let at = name + ': ' + act + ' ' + src, r = await look();
+    base(r, at); assert.ok(r.q, at + ' 問いの文が見える');
+    if (viewport.height > 520) assert.ok(r.opts && r.opts[0] >= r.bar - 1 && r.opts[1] <= viewport.height + 1, at + ' 選択肢が上の帯に潜らず、画面に収まる');   // 横向きのスマホは窓ごと送る
+    assert.match(r.focus, /gj-ask-q/, at + ' 焦点は問いの文');
+    await p.keyboard.press('Enter');
+    assert.equal(await p.evaluate(() => window.GENJI.Engine._mode()), 'ask', at + ' Enter で答えを選ばない');
+    await p.evaluate(() => { document.querySelector('.gj-panel-body').scrollTop = 0; });
+    await p.waitForTimeout(400); await pick(false); await p.waitForTimeout(400); r = await look(); at += '（読み直し）';
+    base(r, at); assert.match(r.focus, /gj-ask-q/, at + ' 読み直しでも、次の選択肢に焦点を移さない');
+    await pick(true); await p.waitForTimeout(350); r = await look(); at += '（解説）';
+    base(r, at); if (viewport.height > 520) assert.ok(r.next, at + ' 「次へ」が見える');
+    assert.ok(r.pages <= 4, at + ' 解説は四頁まで（' + r.pages + '）');
+    r.arrows.forEach((a) => assert.ok(a.row < 4 && a.order && a.over <= 1, at + ' 敬意の図は「誰から → 誰へ」が一行に並ぶ ' + JSON.stringify(a)));
+    if (/arrows/.test(src)) assert.equal(r.arrows.length, 2, at + ' 敬意の図が二つ');
+  }
+  await goTo('k1', "n.t === 'gen'");
+  const g = await look(); base(g, name + ': 原文'); if (viewport.height > 520) { assert.ok(g.next, name + ': 原文の「次へ」が見える'); assert.ok(g.body >= Math.min(380, viewport.height * .28), name + ': 原文を読む広さ（' + g.body + 'px）'); }
+  // 段の終わりのまとめ
+  await p.evaluate(() => { const E = window.GENJI.Engine, ix = E._index('kiritsubo'), ks = ix.order || Object.keys(ix.map); E.start('kiritsubo', 'k1'); window.GENJI.UI.card(null); E._go(ks.filter((k) => ix.map[k].act.id === 'k1').pop()); });
+  await play(p, () => window.GENJI.Engine._mode() === 'actend', 60);
+  await p.waitForTimeout(600);
+  const a = await p.evaluate(() => { const e = document.querySelector('.gj-actend'), n = e.querySelector('[data-gj="next"]'); n.scrollIntoView({ block: 'end' }); const r = n.getBoundingClientRect(); return { sw: e.scrollWidth - e.clientWidth, ok: r.top >= 0 && r.bottom <= innerHeight + 1 && n.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), small: [...e.querySelectorAll('button, summary')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43.5).length }; });
+  assert.ok(a.sw <= 1 && a.ok, name + ': 段の終わりのまとめから次の段へ進める'); assert.equal(a.small, 0, name + ': まとめのボタンは 44px 以上');
+  assert.deepEqual(errors, [], name + ': エラーなし');
+  await p.close();
+  console.log('✔ ' + name);
+}
+
 /** 公開と同じく http で配る（音楽の素材は fetch で読むので、file:// では読めない） */
 function serve() {
   const http = require('node:http'), fs = require('node:fs'), base = path.resolve(__dirname, '..');
@@ -449,6 +502,7 @@ function serve() {
     await layout(browser, 'タブレット横 1180×820・絵巻・窓と人物', { width: 1180, height: 820 }, '2d');
     await layout(browser, 'タブレット横 1024×768・絵巻・窓と人物', { width: 1024, height: 768 }, '2d');
     for (const [w, h] of [[390, 844], [844, 390], [1180, 820], [1920, 999]]) for (const big of [false, true]) await games(browser, '遊びの窓 ' + w + '×' + h + (big ? '・文字を大きく' : ''), { width: w, height: h }, big);
+    for (const [w, h] of [[390, 844], [844, 390], [1180, 820], [1920, 999]]) for (const big of [false, true]) await reading(browser, '問い・解説・原文・段の終わり ' + w + '×' + h + (big ? '・文字を大きく' : ''), { width: w, height: h }, big);
     const srv = await serve(), url = 'http://127.0.0.1:' + srv.address().port + '/' + (process.argv[2] || 'index.html');
     try {
       await reach(browser, 'PC 1920×999・文字を大きく・押せること', { width: 1920, height: 999 }, url);

@@ -29,6 +29,7 @@ function step(w, opt) {
   const E = w.GENJI.Engine, d = w.document, q = (s) => d.querySelector(s), live = (e) => e && !e.disabled && !e.closest('[hidden]');
   const m = E._mode(), n = E._cur();
   if (m === 'card') return q('.gj-card').click();
+  if (m === 'actend') return q('.gj-actend [data-gj="next"]').click();
   let b = q('.gj-panel .gj-next') || q('[data-g="done"]');
   if (live(b)) return b.click();
   if (m === 'ask' && n) {
@@ -591,4 +592,118 @@ test('若紫の序は出典を明示し、同じ問いの選択肢番号をモ�
   E.title();
   assert.match(d.querySelector('.gj-chap[data-ch="wakamurasaki"]').textContent, /累計読解率 50％/);
   w.close();
+});
+
+/* ---------- しおり・段の終わり・初登場・音 ---------- */
+const settings = (classroom) => ({ v: 1, settings: { view: '2d', big: false, instant: true, ruby: true, sound: false, classroom }, ch: {} });
+async function until(w, ok, opt, guard = 6000) {
+  for (let i = 0; i < guard; i++) { if (ok()) return true; step(w, opt); await tick(1); }
+  throw new Error('そこまで進めません: ' + w.GENJI.Engine._mode() + ' ' + (w.GENJI.Engine._state() || {}).node);
+}
+test('しおり：段へ飛ぶ・はじめから、の前に確かめ、段へ飛んでも答えと読解率を引き継ぐ', async () => {
+  const w = boot(), E = w.GENJI.Engine, d = w.document;
+  E.start('kiritsubo');
+  await until(w, () => E._state().act === 'k2' && E._state().q > (E._state().astat.k1 || [0])[0]);
+  const s = E._state(), q = s.q, k1 = s.astat.k1[0], picks = s.picks.length, node = s.node;
+  E.chapter('kiritsubo');
+  d.querySelector('[data-gj="jump"][data-act="k1"]').click();
+  assert.equal(E._mode(), 'title', 'まだ始めない'); assert.ok(d.querySelector('.gj-restart'), '確かめの窓');
+  d.querySelector('.gj-restart [data-gj="closemodal"]').click();
+  assert.equal(E._meta().ch.kiritsubo.save.node, node, 'やめれば、しおりはそのまま');
+  d.querySelector('[data-gj="jump"][data-act="k1"]').click();
+  d.querySelector('.gj-restart [data-gj="start-go"]').click();
+  assert.equal(E._state().act, 'k1');
+  assert.equal(E._state().q, q - k1, '読み直す段の答えだけ取りなおす');
+  assert.ok(E._state().picks.length > 0 && E._state().picks.length < picks, 'ほかの段の答えは残る');
+  E.chapter('kiritsubo');
+  d.querySelector('.gj-chapter-go [data-gj="start"]').click();
+  assert.ok(d.querySelector('.gj-restart .danger'), 'はじめから、は記録が消えることを見せる');
+});
+
+test('段リンク：途中で読み込み直すと、しおりの続きから。別の段なら確かめてから。開いたまま替えても効く', async () => {
+  const w = boot(), E = w.GENJI.Engine;
+  E.start('kiritsubo', 'k1');
+  for (let i = 0; i < 30; i++) { step(w); await tick(1); }
+  const node = E._state().node; assert.equal(E._state().act, 'k1');
+  w.location.hash = '#kiritsubo/k1'; await tick(20);
+  assert.equal(E._state().node, node, 'しおりの続き');
+  w.location.hash = '#kiritsubo/k3'; await tick(20);
+  assert.equal(E._mode(), 'title'); assert.ok(w.document.querySelector('.gj-restart'));
+  assert.equal(E._meta().ch.kiritsubo.save.node, node, '確かめるまで、しおりは動かない');
+});
+
+test('端末の「戻る」：開いている窓を一つ閉じるだけで、読んでいる所は変わらない', async () => {
+  const w = boot(), E = w.GENJI.Engine, d = w.document, UI = w.GENJI.UI;
+  E.start('kiritsubo', 'k1');
+  const node = E._state().node, len = w.history.length;
+  UI.modal({ id: 'a', title: 'a', html: 'a' }); UI.modal({ id: 'b', title: 'b', html: 'b', push: true });
+  assert.equal(w.history.length, len + 1);
+  w.history.back(); await tick(30);
+  assert.equal(UI.modalId(), 'a', '重なった窓は一つずつ');
+  w.history.back(); await tick(30);
+  assert.equal(UI.modalId(), null); assert.equal(E._state().node, node);
+  UI.modal({ id: 'a', title: 'a', html: 'a' }); UI.closeModal(); await tick(30);
+  UI.modal({ id: 'c', title: 'c', html: 'c' }); await tick(30);
+  assert.equal(UI.modalId(), 'c', 'ボタンで閉じたあとに開いた窓は、勝手に閉じない');
+  assert.equal(d.querySelector('.gj-panel').inert, true, '背後は操作できない');
+  UI.closeModal(); assert.equal(d.querySelector('.gj-panel').inert, false);
+});
+
+test('段の終わり：まとめに正答数・今日の語・一言が出て、記録をコピーでき、次の段の札を重ねない', async () => {
+  const w = boot(), E = w.GENJI.Engine, d = w.document;
+  E.start('kiritsubo', 'k1');
+  await until(w, () => E._mode() === 'actend');
+  const box = d.querySelector('.gj-actend'), s = E._state();
+  assert.ok(!box.hidden); assert.ok(box.textContent.includes(s.astat.k1[1] + '／' + s.astat.k1[0]));
+  assert.ok(box.querySelectorAll('.gj-words .gj-chip').length >= 3, '今日の語');
+  const ta = box.querySelector('textarea'); ta.value = '「すぐれて」が大事'; ta.dispatchEvent(new w.Event('input', { bubbles: true })); ta.dispatchEvent(new w.Event('change', { bubbles: true }));
+  const tx = w.GENJI.UI.actText();
+  assert.ok(tx.includes('第一段') && tx.includes('「すぐれて」が大事') && tx.includes('今日の語'));
+  assert.equal((tx.match(/^\d+\. .［第一段/gm) || []).length, s.picks.filter((p) => p.key.startsWith('k1')).length, 'この段の答えが、結末の記録と同じ形で全部入る');
+  assert.equal(JSON.parse(w.localStorage.getItem(KEY)).ch.kiritsubo.save.memo.k1, '「すぐれて」が大事', '一言も保存される');
+  box.querySelector('[data-gj="next"]').click();
+  assert.ok(box.hidden); assert.equal(E._state().act, 'k2'); assert.notEqual(E._mode(), 'card');
+});
+
+test('初登場の札：視点人物には出さず、和歌と音を消した場面では出さない', async () => {
+  for (const id of ['kiritsubo', 'wakamurasaki']) {
+    const w = boot(), G = w.GENJI, E = G.Engine, seen = [], cut = G.UI.cutin, ch = G.chapters[id];
+    G.UI.cutin = (c, info) => { if (info) seen.push([c, E._cur(), E._state().node]); return cut(c, info); };
+    E.start(id); await playToEnd(w);
+    const ids = seen.map((x) => x[0]);
+    assert.ok(!ids.includes(ch.pov), id + '：あなた自身の札は出ない');
+    seen.forEach(([c, n]) => { assert.notEqual(n.b, 'waka', c); assert.notEqual(n.k, 'waka', c); });
+    // 本筋で一度も寄らない・話さない人（異聞だけに出る童たち）を除いて、全員の札が出る
+    const missing = Object.keys(ch.cutin).filter((c) => c !== ch.pov && !ids.includes(c));
+    assert.deepEqual(missing, id === 'wakamurasaki' ? ['warawabe'] : []);
+  }
+});
+
+test('音楽：辞世から崩御の知らせまでは消え、段が変わると戻る', async () => {
+  const w = boot(), G = w.GENJI, E = G.Engine, seq = []; let now = 'on';
+  w.GJ_BGM = { sync() {}, mood(m) { if (m !== now) { now = m; seq.push(m); } } };
+  E.start('kiritsubo', 'k5'); await until(w, () => E._mode() === 'end' || (E._state().act === 'k6' && E._mode() !== 'actend'));
+  assert.deepEqual(seq, ['low', 'off', 'low', 'on']);
+});
+
+test('問い：始まりの焦点は問いの文にあり、Enter では答えを選ばない。読み直しでは問いを頭に残す', async () => {
+  const w = boot(), E = w.GENJI.Engine, d = w.document;
+  E.start('kiritsubo', 'k1');
+  await until(w, () => E._mode() === 'ask' && E._cur().k === 'read');
+  assert.ok(d.activeElement.classList.contains('gj-ask-q'));
+  d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.equal(E._mode(), 'ask'); assert.equal(d.querySelectorAll('.gj-fb').length, 0);
+  d.querySelector('.gj-opt[data-i="' + E._cur().o.findIndex((o) => !o.ok) + '"]').click();
+  assert.ok(d.activeElement.classList.contains('gj-ask-q'), '読み直しでも、次の選択肢に焦点を移さない');
+  assert.ok(d.querySelector('.gj-ask .gj-ask-q') && !d.querySelector('.gj-hint').hidden);
+});
+
+test('原文帳：用意のない層は、敬語が無いという意味ではないと知らせる', () => {
+  const w = boot(), d = w.document, G = w.GENJI;
+  const g = G.chapters.kiritsubo.genbun[0]; g.keigo = [];
+  const idx = G.Engine._index('kiritsubo').map, key = Object.keys(idx).find((k) => idx[k].n.t === 'gen' && idx[k].n.g === g.id);
+  G.Engine.start('kiritsubo', idx[key].act.id); G.Engine._go(key);
+  const b = d.querySelector('.gj-panel [data-st="layer"][data-l="keigo"]');
+  assert.equal(b.getAttribute('aria-disabled'), 'true'); b.click();
+  assert.match(d.querySelector('.gj-toast').textContent, /敬語が無いという意味ではありません/);
 });

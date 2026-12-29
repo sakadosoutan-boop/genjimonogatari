@@ -733,7 +733,7 @@
       { x: '「さぶらひ（謙譲）＋たまひ（尊敬）」。一つの動作で、受け手の帝と、主語の女御・更衣を、同時に高めている。これを「二方面への敬意」という。この先、何度も出会う形。' },
 
       { t: 'scene', stage: 'seiryoden', light: 'night', season: 'spring', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'koui', at: 'shimo', pose: 'bow' }], caption: '清涼殿・夜', fade: 'black' },
-      { x: 'ある夜、はじめてお召しがあった。長い{渡殿|わたどの}をいくつも渡って、清涼殿へ上る。裾を引く自分の衣の音だけが聞こえる。', sfx: 'ashioto' },
+      { x: 'ある夜、はじめてお召しがあった。長い{渡殿|わたどの}をいくつも渡って、清涼殿へ上る。裾を引く自分の衣の音だけが聞こえる。', sfx: 'kinu' },
       { x: '灯のむこうから、静かなお声がした。——大納言の娘か、と。あなたは扇のかげで、ようやく息をついた。', at: 'mikado', pose: { koui: 'fan' } },
       { t: 'ask', k: 'judge', w: 'you', q: '帝は、亡き父の名を覚えておいでだった。あなたは——',
         o: [
@@ -1289,7 +1289,7 @@
       { t: 'gen', g: 'k11' },
 
       { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'mikado', at: 'naka', pose: 'sit' }, { id: 'nyobo', at: 'shimoR', pose: 'weep' }], caption: '上局・夜', fade: 'cross' },
-      { x: '宮中で人が亡くなることは、あってはならない。それは帝にも破れないきまり。お見送りさえ、帝にはおできにならない。', at: 'mikado' },
+      { x: '宮中で人が亡くなることは、あってはならない。それは帝にも破れないきまり。お見送りさえ、帝にはおできにならない。', at: 'mikado', music: 'low' },
       { w: 'kataribe', src: 'gen', x: '{来|き}し{方|かた}行く末思し召されず、よろづのことを泣く泣く契りのたまはすれど、{御|おほん}いらへもえ聞こえたまはず、' },
       { t: 'ask', k: 'subject', w: 'kataribe', q: '「御いらへもえ聞こえたまはず」——お返事を申し上げられないのは誰か。', stem: 'よろづのことを泣く泣く契りのたまはすれど、【御いらへもえ聞こえたまはず】',
         o: [
@@ -1320,7 +1320,7 @@
           { x: '若宮のことを、お頼み申し上げる', r: '言葉は、声にならなかった。語り手は、ただこう伝える——「聞こえまほしげなることはありげなれど」。' },
           { x: '何も申し上げない。お顔を、見ている', r: '語り手は、こう伝える——「聞こえまほしげなることはありげなれど、いと苦しげにたゆげなれば」。それでも、一首だけが残った。' }
         ] },
-      { w: 'koui', src: 'gen', x: '「限りとて別るる道の悲しきにいかまほしきは命なりけり」', b: 'waka', at: 'koui' },
+      { w: 'koui', src: 'gen', x: '「限りとて別るる道の悲しきにいかまほしきは命なりけり」', b: 'waka', music: 'off', at: 'koui' },
       { w: 'koui', src: 'gen', x: '「いとかく思ひたまへましかば」', at: 'koui' },
 
       { t: 'scene', stage: 'sato', light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'haha', at: 'naka', pose: 'weep' }], caption: '里の邸・夜半', fade: 'black' },
@@ -1332,7 +1332,7 @@
       { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }], caption: '清涼殿・夜明け前', fade: 'black' },
       { w: 'kataribe', src: 'gen', x: '聞こし召す御心まどひ、何ごとも思し召しわかれず、{籠|こ}もりおはします。', at: 'mikado' },
       { t: 'gen', g: 'k14' },
-      { x: '帝の耳に残っているのは、別れぎわの歌と、言いさした一言。——その言葉を、もう一度、読み返そう。', at: 'mikado' },
+      { x: '帝の耳に残っているのは、別れぎわの歌と、言いさした一言。——その言葉を、もう一度、読み返そう。', at: 'mikado', music: 'low' },
       { t: 'ask', k: 'waka', w: 'koui', q: 'この歌の掛詞はどれか。', stem: '限りとて別るる道の悲しきに【いか】まほしきは命なりけり',
         o: [
           { x: '「いか」に「行か」と「生か」を掛ける', ok: true },

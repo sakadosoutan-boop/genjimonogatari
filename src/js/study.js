@@ -123,7 +123,7 @@
     var k = tab ? '<span class="gj-wtabs-k" aria-hidden="true">重ねる</span>' : '<div class="gj-layers" role="group" aria-label="重ねて読む層"><span class="gj-layers-k" aria-hidden="true">重ねる</span>';
     k += LAYERS.map(function (l) {
       var on = L[l[0]] && has[l[0]];
-      return '<button type="button" class="' + cls + ' l-' + l[0] + '" data-st="layer" data-l="' + l[0] + '"' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + l[1] + 'を重ねる"' + (has[l[0]] ? '' : ' disabled title="この段にはありません"') + '><i aria-hidden="true"></i><span>' + (tab ? l[2] : l[1]) + '</span></button>';
+      return '<button type="button" class="' + cls + ' l-' + l[0] + '" data-st="layer" data-l="' + l[0] + '"' + at + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + l[1] + 'を重ねる"' + (has[l[0]] ? '' : ' aria-disabled="true" title="この段の' + l[1] + 'は、まだ用意がありません"') + '><i aria-hidden="true"></i><span>' + (tab ? l[2] : l[1]) + '</span></button>';
     }).join('') + '<button type="button" class="' + cls + (tab ? '' : ' sub') + '" data-st="vert"' + at + ' aria-pressed="' + (vt ? 'true' : 'false') + '" aria-label="縦書きにする"' + (L.hinshi && has.hinshi ? ' title="品詞分解は横書きで見せます"' : '') + '><i aria-hidden="true"></i><span>縦書き</span></button>';
     return k + (tab ? '' : '</div>');
   }
@@ -301,7 +301,12 @@
   }
   function handle(act, el) {
     var id = el.getAttribute('data-id');
-    if (act === 'layer') { var l = el.getAttribute('data-l'); St.layers[l] = el.getAttribute('aria-pressed') !== 'true'; rerenderGen(el); }
+    if (act === 'layer') { var l = el.getAttribute('data-l');
+      if (el.getAttribute('aria-disabled') === 'true') {
+        var nm = LAYERS.filter(function (x) { return x[0] === l; })[0][1];
+        return G.UI.toast('この段の' + nm + 'は、まだ用意がありません' + (l === 'keigo' ? '（敬語が無いという意味ではありません）' : ''));
+      }
+      St.layers[l] = el.getAttribute('aria-pressed') !== 'true'; rerenderGen(el); }
     else if (act === 'vert') { St.vert = el.getAttribute('aria-pressed') !== 'true'; if (St.vert) St.layers.hinshi = false; rerenderGen(el); }
     else if (act === 'bookgo') { if (!id) return; St.book.g = id; G.UI.modalBody(bookHTML()); }
     else if (act === 'tip') showTip(el);

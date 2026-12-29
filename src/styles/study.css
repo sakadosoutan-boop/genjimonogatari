@@ -29,6 +29,7 @@
 .gj-gen-text.gj-vt { writing-mode: vertical-rl; height: 15em; max-height: 46vh; width: 100%; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
   background-image: repeating-linear-gradient(270deg, transparent 0 calc(2.3em - 1px), rgba(93, 58, 122, .1) calc(2.3em - 1px) 2.3em); background-position: -14px 0; }
 .gj-gen.compact .gj-gen-text.gj-vt { height: 11em; max-height: 26vh; }
+@media (orientation: landscape) and (max-height: 520px) { .gj-gen.compact .gj-gen-text.gj-vt { height: 156px; max-height: none; } }
 .gj-gen-text.hin { line-height: 1.85; background-image: none; }
 /* 重ねた層：語注は波線、敬語は種類ごとの色 */
 .gj-u-chu { text-decoration: underline wavy #916813; text-underline-offset: 5px; }

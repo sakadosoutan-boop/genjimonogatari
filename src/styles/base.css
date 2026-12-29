@@ -33,11 +33,11 @@
   --gj-reserve: calc(var(--gj-win-h) + var(--gj-tab-h) + 20px + var(--gj-float-h));   /* 絵巻の舞台の下に空けておく、文字の窓（と浮かべた選択肢）の場所 */
 }
 @media (max-width: 719px) {
-  :root { --gj-win-h: clamp(164px, 24vh, 214px); --gj-win-gen: calc(40vh - 4px); }
-  @supports (height: 1dvh) { :root { --gj-win-h: clamp(164px, 24dvh, 214px); --gj-win-gen: calc(40dvh - 4px); } }
+  :root { --gj-win-h: clamp(164px, 24vh, 214px); --gj-win-gen: 54vh; }
+  @supports (height: 1dvh) { :root { --gj-win-h: clamp(164px, 24dvh, 214px); --gj-win-gen: 54dvh; } }
 }
 html.gj-big { --gj-fs: 22px; --gj-win-h: clamp(176px, 27vh, 250px); --gj-win-gen: clamp(280px, 54vh, 520px); }
-@media (max-width: 719px) { html.gj-big { --gj-win-h: clamp(200px, 33vh, 280px); --gj-win-gen: calc(40vh - 4px); } }
+@media (max-width: 719px) { html.gj-big { --gj-win-h: clamp(200px, 33vh, 280px); --gj-win-gen: 58vh; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2430; color: var(--gj-sumi); }
 body { font-family: var(--gj-mincho); font-size: var(--gj-fs); line-height: 1.8; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }

@@ -92,6 +92,8 @@ function verify(G, only) {
         else target(n.next, where);
       }
       count[t] = (count[t] || 0) + 1;
+      if (n.music && !(S.music || []).includes(n.music)) E(`${where}: music ${n.music} が不正`);
+      if (n.music && !['scene', 'say', 'ask', 'gen'].includes(t)) E(`${where}: music は scene・say・ask・gen だけ`);
       if (t === 'scene') {
         if (!S.stages[n.stage]) E(`${where}: 舞台 ${n.stage} がありません`);
         if (!S.lights.includes(n.light)) E(`${where}: light が不正（${n.light}）`);

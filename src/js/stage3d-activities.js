@@ -127,6 +127,7 @@
     function fire(ev) {
       stage(ev);
       if (ev.fx && cb.meter) try { cb.meter(ev.fx); } catch (x) {}
+      var snd = { door: 'to', block: 'to', dirt: 'kinu' }[ev.kind]; if (snd && cb.sfx) try { cb.sfx(snd); } catch (x) {}
       readLeft = readTime(ev.x);
       if (ev.kind === 'block') standLeft = readLeft;
       lookBackT = (ev.kind === 'whisper' || ev.kind === 'dirt') ? Math.min(readLeft, 2.4) : 0;

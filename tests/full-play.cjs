@@ -12,6 +12,7 @@ function step() {
   const visible = sel => Array.from(document.querySelectorAll(sel)).find(b => b.getClientRects().length && !b.disabled);
   const button = () => {
     if (mode === 'card') return visible('.gj-card');
+    if (mode === 'actend') return visible('.gj-actend [data-gj="next"]');
     if (mode === 'ask') {
       const i = Math.max(0,n.o.findIndex(o => o.ok));
       return visible('.gj-opt[data-i="'+i+'"]');

@@ -13,7 +13,8 @@
   'use strict';
   var root = window, doc = document, G = root.GENJI = root.GENJI || {};
   var VOL = { title: 0.42, read: 0.16, off: 0 };
-  var on = false, where = 'title', buf = null, loading = false, failed = false;
+  var MOOD = { on: 1, low: 0.45, off: 0 };   // 読んでいる間の場面ごとの加減（臨終などでは静かに消す）
+  var on = false, where = 'title', mood = 'on', fadeT = null, buf = null, loading = false, failed = false;
   var src = null, gain = null, el = null, startedAt = 0;
 
   function ctx() { return G.UI && G.UI.audio ? G.UI.audio() : null; }
@@ -54,7 +55,9 @@
       apply();
     } catch (e) { el = null; failed = true; }
   }
-  function target() { return on ? (VOL[where] || 0) : 0; }
+  function target() { return on ? (VOL[where] || 0) * (where === 'read' ? MOOD[mood] : 1) : 0; }
+  /** 消えていく・戻るまでの秒数。場面で消すときは、余韻を残してゆっくり。 */
+  function fadeSec(v, now) { return on && where === 'read' && (mood !== 'on') ? 3.6 : v > now ? 1.6 : 1.1; }
   /** いまの設定・場所に合わせて、鳴らす・音量を変える・止める。 */
   function apply() {
     var v = target(), a = ctx();
@@ -74,20 +77,25 @@
         try {
           gain.gain.cancelScheduledValues(t);
           gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
-          gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), t + (v > gain.gain.value ? 1.6 : 1.1));
+          var sec = fadeSec(v, gain.gain.value);
+          gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, v), t + sec);
         } catch (e) { gain.gain.value = v; }
       }
       if (v === 0 && src) {
         var old = src, og = gain; src = null; gain = null;
         startedAt = (a.currentTime - (old._t0 || 0));
-        setTimeout(function () { try { old.stop(); } catch (e) {} try { og.disconnect(); } catch (e) {} }, 1300);
+        setTimeout(function () { try { old.stop(); } catch (e) {} try { og.disconnect(); } catch (e) {} }, (sec || 1.1) * 1000 + 200);
       }
       return;
     }
     if (el) {
-      el.volume = Math.min(1, v);
       if (v > 0 && el.paused) { var p = el.play(); if (p && p.catch) p.catch(function () {}); }
-      if (v === 0 && !el.paused) el.pause();
+      clearInterval(fadeT);
+      var from = el.volume, n = 0, steps = Math.round(fadeSec(v, from) * 10);
+      fadeT = setInterval(function () {
+        n++; el.volume = Math.max(0, Math.min(1, from + (v - from) * n / steps));
+        if (n >= steps) { clearInterval(fadeT); if (v === 0 && !el.paused) el.pause(); }
+      }, 100);
     }
   }
   /* 自動再生が止められている場合に備え、操作のたびに（操作の中で）音の出口を起こしておく */
@@ -106,6 +114,8 @@
     sync: function (o, w) { on = !!o; if (w) where = w; apply(); },
     play: function () { on = true; apply(); },
     stop: function () { on = false; apply(); },
+    /** 場面の加減：'on' | 'low' | 'off' */
+    mood: function (m) { m = MOOD[m] === undefined ? 'on' : m; if (m !== mood) { mood = m; apply(); } },
     where: function (w) { where = w; apply(); },
     /** テスト用 */
     loaded: function () { return !!(buf || el); },

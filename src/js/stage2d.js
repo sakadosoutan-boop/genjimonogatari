@@ -480,6 +480,7 @@
       }
       move(e.at || 0);
       if (e.fx && cb && cb.meter) cb.meter(e.fx);
+      var snd = { door: 'to', block: 'to', dirt: 'kinu' }[e.kind]; if (snd && cb && cb.sfx) cb.sfx(snd);
       if (e.kind === 'block' || e.kind === 'dirt') fx('shake');
       say(cb, { w: e.w, x: e.x }).then(function () { if (!act.dead) ui(true); });
     }

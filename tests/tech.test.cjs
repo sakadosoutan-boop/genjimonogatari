@@ -45,7 +45,7 @@ function fake3D(w, over) {
 const gameKey = (w, g) => { const ix = w.GENJI.Engine._index(g === 'kaimami' ? 'wakamurasaki' : 'kiritsubo'); return ix.keys.find((k) => ix.map[k].n.t === 'game' && ix.map[k].n.g === g); };
 async function atGame(w, g) {
   const E = w.GENJI.Engine, k = gameKey(w, g);
-  E.start(g === 'kaimami' ? 'wakamurasaki' : 'kiritsubo'); await tick(400);
+  E.start(g === 'kaimami' ? 'wakamurasaki' : 'kiritsubo', E._index(g === 'kaimami' ? 'wakamurasaki' : 'kiritsubo').map[k].act.id); await tick(400);
   E._go(k); await tick(20);
   assert.equal(E._state().node, k);
   return k;

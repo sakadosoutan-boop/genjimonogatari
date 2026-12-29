@@ -39,7 +39,10 @@
     ages:    ['chigo', 'warawa'],
     /* カメラの寄り先（at）：'wide'、人物 id、立ち位置の名前のどれか */
     fx:      ['shake', 'petals', 'leaves', 'rain', 'mist', 'dim', 'flash', 'wind'],
-    sfx:     ['koto', 'fue', 'kane', 'suzume', 'kaze', 'ame', 'mushi', 'ashioto', 'to', 'namida'],
+    sfx:     ['koto', 'fue', 'kane', 'suzume', 'kaze', 'ame', 'mushi', 'ashioto', 'to', 'namida', 'kinu', 'sudare', 'ougi'],
+    /*   to 戸／kinu 衣ずれ／sudare 簾が下りる／ougi 扇を鳴らす */
+    /* 場面の音楽（music）：off 静かに消す／low ごく小さく／on 戻す */
+    music:   ['off', 'low', 'on'],
     bubbles: ['hush', 'anger', 'think', 'waka', 'cry'],
     fades:   ['black', 'white', 'cross'],
     games:   ['wataru', 'kaimami', 'narabe', 'musubi'],
