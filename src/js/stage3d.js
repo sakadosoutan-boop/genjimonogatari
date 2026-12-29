@@ -84,7 +84,7 @@
     if (S.el) unmount();
     if (!supported()) return false;
     opts = opts || {};
-    S.opts = opts; S.lost = false;   // 前の canvas で失われた印を、新しい canvas に持ち越さない
+    S.opts = opts; S.fresh = 0; S.lost = false;   // 前の canvas で失われた印を、新しい canvas に持ち越さない
     /* 画質：high（PC）／low（小さい画面・少ないメモリ。高精細の人物は軽い設定で）／lite（簡素な人形だけ） */
     S.q = opts.quality === 'low' || opts.quality === 'lite' ? opts.quality : 'high';
     if (S.q === 'low' && root.navigator && root.navigator.deviceMemory && root.navigator.deviceMemory <= 2) S.q = 'lite';
@@ -115,6 +115,7 @@
     S.cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (S.cv !== this) return; S.lost = true; waitBack(); });
     S.cv.addEventListener('webglcontextrestored', function () { if (S.cv !== this) return; S.lost = false; root.clearTimeout(S.lostT); relight(); });
     resize();
+    S.slow = opts.onSlow ? slowWatch(S.q === 'high' ? 0.045 : 0.08, opts.onSlow) : null;
     S.running = true; S.last = 0; S.raf = root.requestAnimationFrame(frame);
     if (G.S3H && S.q !== 'lite') { G.S3H.soon(); G.S3H.onReady(hdSwap); }
     return true;
@@ -189,15 +190,33 @@
     S.camera.setViewOffset(S.w, S.h, x, S.h * (bottom - tf) / 2, S.w, S.h);
     S.camera.updateProjectionMatrix();
   }
-  /** 画質を替える。作り直したら true、作れなかったら false、替える必要がなければ undefined。遊びの途中なら遊びは止まる（やり直すのはエンジン）。 */
-  function setQuality(q) {
+  /* 遅いコマが続くかを見る：場面を組んだ直後の 1.5 秒は数えず、4 秒ぶんのコマ間隔の真ん中の値が limit 秒を超えることが 2 回続いたら、一度だけ知らせる */
+  function slowWatch(limit, cb) {
+    var from = 0, list = [], sum = 0, times = 0, done = false;
+    function clear() { list = []; sum = 0; }
+    return {
+      calm: function () { from = 0; clear(); },
+      frame: function (now, dt) {
+        if (done) return;
+        if (!from) from = now + 1500;
+        if (now < from) return;
+        list.push(dt); sum += dt;
+        if (sum < 4 || list.length < 8) return;
+        list.sort(function (a, b) { return a - b; });
+        times = list[list.length >> 1] > limit ? times + 1 : 0; clear();
+        if (times >= 2) { done = true; cb(); }
+      }
+    };
+  }
+  /** 画質を替える。next があれば、作り直したあとその場面を組む（無ければ、いまの場面）。作り直したら true、作れなかったら false、替える必要がなければ undefined。遊びの途中なら遊びは止まる（やり直すのはエンジン）。 */
+  function setQuality(q, next) {
     q = q === 'low' || q === 'lite' ? q : 'high'; if (q === S.q) return; S.q = q;
     if (!S.el) return;
     var el = S.el, node = S.node, o = { panel: S.panel }, k;
     for (k in S.opts) if (k !== 'panel') o[k] = S.opts[k];
     o.quality = q;
     unmount(); if (!mount(el, o)) return false;
-    if (node) setScene(node);
+    if (next || node) setScene(next || node);
     return true;
   }
   /** 物語が始まる（幕が上がる前）。表紙の絵を待たずに、人物のデータを取りに行く。 */
@@ -223,6 +242,7 @@
     opt = opt || {};
     clearScene();
     warm();
+    S.fresh = 3; if (S.slow) S.slow.calm();
     var spec = G.stageSpec || {}, lt = LIGHTS[node.light] ? node.light : 'day', L = LIGHTS[lt];
     var season = (spec.seasons || ['spring', 'summer', 'autumn', 'winter']).indexOf(node.season) >= 0 ? node.season : 'spring';
     S.light = lt; S.season = season; S.L = L;
@@ -294,6 +314,7 @@
       return n;
     });
     applyTouches();
+    S.fresh = 3; if (S.slow) S.slow.calm();
     if (S.focusAt) { var fa = S.focusAt; S.focusAt = null; focus(fa, S.faceFocus); }
   }
 
@@ -745,9 +766,13 @@
   function frame(now) {
     if (!S.running) return;
     S.raf = root.requestAnimationFrame(frame);
+    /* 表紙・目次などの紙で覆われている間（2）は描かない。帳面・設定が重なっている間（1）は、場面を組み直したときの数コマだけ描いて止める */
+    var cover = S.opts.covered ? S.opts.covered() : 0;
+    if (cover === 2 || cover === 1 && !S.fresh) { S.last = 0; if (S.slow) S.slow.calm(); return; }
     if (S.hold || S.hidden || S.off || S.lost || !S.scene || !S.wrap.offsetParent && root.getComputedStyle(S.wrap).position !== 'fixed' && !S.wrap.offsetWidth) { S.last = 0; return; }
     var elapsed = S.last ? (now - S.last) / 1000 : 0.016;
-    S.last = now;
+    if (S.last && S.slow && !S.act) S.slow.frame(now, elapsed);
+    S.last = now; if (S.fresh) S.fresh--;
     draw(Math.min(0.05, elapsed), elapsed);
   }
   function draw(dt, elapsed) {
@@ -883,6 +908,6 @@
   G.Stage3D = {
     supported: supported, mount: mount, unmount: unmount, resize: resize, setQuality: setQuality, setPanel: setPanel, questionRoom: questionRoom, warm: warm,
     setScene: setScene, focus: focusNode, speak: speak, pose: pose, fx: fx, arrows: arrows, activity: activity,
-    _probe: probe, _state: S, _settle: settle, _frame: frameReport
+    _probe: probe, _state: S, _settle: settle, _frame: frameReport, _slowWatch: slowWatch
   };
 })(typeof window !== 'undefined' ? window : globalThis);

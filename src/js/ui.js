@@ -260,6 +260,8 @@
     var h = el.screen.querySelector('h1');
     if (h) { h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (e) {} }
   }
+  /** 舞台がどれだけ覆われているか：2＝表紙・目次・結末の紙で全部、1＝帳面や設定の窓が重なっている、0＝見えている。3D はこれを見て描画を休む。 */
+  function covered() { return !el.screen.hidden ? 2 : !el.modal.hidden ? 1 : 0; }
   function hideScreen() { el.screen.hidden = true; el.screen.innerHTML = ''; el.root.classList.remove('gj-at-screen'); }
   function modeSwitch(classroom) {
     return '<div class="gj-mode" role="group" aria-label="学習モード">' +
@@ -893,7 +895,7 @@
     reviewHTML: reviewHTML, focusReview: focusReview,
     say: say, finishTyping: finishTyping, page: page, gen: gen, ask: ask, askRetry: askRetry, askFeedback: askFeedback, showHint: showHint,
     gameHost: gameHost, panel: panel, textHidden: textHidden, tabs: tabs,
-    cutin: cutin, caption: caption, card: card, fade: fade, toast: toast,
+    covered: covered, floatRoom: floatRoom, cutin: cutin, caption: caption, card: card, fade: fade, toast: toast,
     modal: modal, modalBody: modalBody, modalId: modalId, modalBack: modalBack, closeModal: closeModal,
     audio: ac, audioOut: function () { ac(); return Sound.out; },
     menuHTML: menuHTML, settingsHTML: settingsHTML, logHTML: logHTML, howtoHTML: howtoHTML, sfx: sfx, askNames: ASK, wakaSplit: wakaSplit

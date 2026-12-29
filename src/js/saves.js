@@ -85,6 +85,7 @@
   }
   function nextIn(ix, key) { var n = ix.map[key].n; return n.next !== undefined ? n.next : ix.keys[ix.keys.indexOf(key) + 1] || null; }
 
+  function textMark(q) { return hash('ask' + norm(q)); }
   /** 一つの帖の記録 c を、いまの帖の番号に合わせる。 */
   function refit(ix, c) {
     var s = c.save, k;
@@ -101,6 +102,11 @@
         if (p && typeof p.after === 'string' && (/#\d+$/.test(p.after) || !ix.map[p.after])) p.after = nextIn(ix, to);
         s.mark = where(ix, to);
       }
+      // 結末のふり返りが使う、答えた問いの番号（問いの文も控えてある）
+      if (Array.isArray(s.picks)) s.picks.forEach(function (a) {
+        var at = a && typeof a.key === 'string' && findAsk(ix, a.key, a.f || textMark(a.q));
+        if (at) { a.key = at; a.f = marks(ix)[at]; }
+      });
     }
     var missed = {}, fp = {};
     for (k in c.missed) {

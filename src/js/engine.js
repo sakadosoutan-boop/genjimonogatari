@@ -13,7 +13,7 @@
 
   /* ---------- 保存 ---------- */
   function blankMeta() {
-    return { v: 1, settings: { view: '3d', big: false, instant: false, ruby: true, sound: false, bgm: false, quality: 'auto', classroom: true }, ch: {}, last: null };
+    return { v: 1, settings: { view: '3d', big: false, instant: false, ruby: true, sound: false, bgm: false, quality: 'auto', autoCap: '', classroom: true }, ch: {}, last: null };
   }
   function storage() { try { return root.localStorage || null; } catch (e) { return null; } }
   /** 保存した文字列 → 記録。壊れた値は初めの値に、しおりと問いの番号はいまの帖に合わせる。読めなければ null。 */
@@ -23,6 +23,7 @@
     if (!p || typeof p !== 'object') return null;
     if (p.settings && typeof p.settings === 'object') Object.keys(m.settings).forEach(function (k) { if (typeof p.settings[k] === typeof m.settings[k]) m.settings[k] = p.settings[k]; });
     if (QUALITY.indexOf(m.settings.quality) < 0) m.settings.quality = 'auto';
+    if (!/^(low|lite)?$/.test(m.settings.autoCap)) m.settings.autoCap = '';
     if (p.ch && typeof p.ch === 'object' && !Array.isArray(p.ch)) m.ch = p.ch;
     if (typeof p.last === 'string') m.last = p.last;
     Object.keys(m.ch).forEach(function (id) {
@@ -187,13 +188,15 @@
     try { return !!(G.Stage3D && typeof G.Stage3D.mount === 'function' && G.Stage3D.supported && G.Stage3D.supported()); } catch (e) { return false; }
   }
   /* 画質：設定（auto／high／std／lite）→ 3D の段階（high／low／lite）。
-     自動は小さい画面・少ないメモリなら low。GENJI.quality に今の値を出し、変わったら 'genji:quality' を知らせる。 */
+     自動は小さい画面・少ないメモリなら low。描いてみて遅いコマが続いたら、一段だけ下げて（autoCap）、その端末では以後もそうする。生徒が画質を選び直すまで戻さない。
+     GENJI.quality に今の値を出し、変わったら 'genji:quality' を知らせる。 */
   var QUALITY = ['auto', 'high', 'std', 'lite'];
   function quality() {
     var q = meta && meta.settings.quality;
     if (q === 'high') return 'high';
     if (q === 'std') return 'low';
     if (q === 'lite') return 'lite';
+    if (meta.settings.autoCap) return meta.settings.autoCap;
     var small = (root.innerWidth || 1024) < 720, mem = root.navigator && root.navigator.deviceMemory;
     return small || (mem && mem <= 4) ? 'low' : 'high';
   }
@@ -206,9 +209,19 @@
   function setQuality(v) {
     if (QUALITY.indexOf(v) < 0) return;
     meta.settings.quality = v;
+    meta.settings.autoCap = ''; lower = false;
     var q = publishQuality();
     remakeStage(q.level);
     refresh();
+  }
+  /** 3D が「遅いコマが続く」と知らせてきた。自動のときだけ、次に場面が替わるところで一段下げる（読んでいる途中で絵を組み直さない）。 */
+  var lower = false;
+  function tooSlow() {
+    var now = quality();
+    if (meta.settings.quality !== 'auto' || meta.settings.autoCap || now === 'lite') return;
+    meta.settings.autoCap = now === 'high' ? 'low' : 'lite';
+    lower = true;
+    publishQuality(); saveMeta();
   }
   /** 音楽：表紙・目次では普通の音量、読んでいる間は小さく。 */
   function bgm(where) { if (root.GJ_BGM) root.GJ_BGM.sync(meta.settings.bgm, where); }
@@ -230,6 +243,7 @@
       return doGame(cur, st.node);
     }
     if (!/^(say|ask|feedback|react|gen)$/.test(mode)) return;
+    if (UI.floatRoom) UI.floatRoom();   // 選択肢の分の余白を、新しい舞台にも伝える
     if (cur.pose) Object.keys(cur.pose).forEach(function (k) { stg('pose', k, cur.pose[k]); });
     if (cur.at) stg('focus', cur.at);
     stg('speak', mode === 'gen' ? null : povId(mode === 'react' ? st.phase.rw : cur.w));
@@ -241,7 +255,7 @@
     host.innerHTML = '';
     G.stage = S;
     // 3D は WebGL を作れないとき false を返す
-    if (S && S.mount(host, { quality: quality(), onLost: function () { if (G.stage === S) fallback(new Error('WebGL が失われたまま戻りません')); } }) === false) throw new Error('舞台を作れません');
+    if (S && S.mount(host, { quality: quality(), covered: function () { return UI.covered ? UI.covered() : 0; }, onSlow: function () { if (G.stage === S) tooSlow(); }, onLost: function () { if (G.stage === S) fallback(new Error('WebGL が失われたまま戻りません')); } }) === false) throw new Error('舞台を作れません');
   }
   function wantStage() { return meta.settings.view !== '2d' && can3d() ? G.Stage3D : G.Stage2D; }
   function mountStage() {
@@ -276,7 +290,15 @@
   function applyScene(n) {
     lastScene = n;
     var r;
-    try { r = G.stage && G.stage.setScene ? G.stage.setScene(n) : null; } catch (e) { fallback(e); r = null; }
+    try {
+      if (lower && G.stage && G.stage === G.Stage3D) {
+        r = G.stage.setQuality(quality(), n);
+        if (r === false) throw new Error('3D を作り直せません');
+        if (r) UI.toast('表示が重いので、画質を「' + (quality() === 'low' ? '標準' : '軽量') + '」に下げました（設定で変えられます）', 5000);
+      }
+      lower = false;
+      if (!r) r = G.stage && G.stage.setScene ? G.stage.setScene(n) : null;
+    } catch (e) { fallback(e); r = null; }
     var wait = Promise.resolve(r).catch(function (e) { fallback(e); });
     // 舞台の用意が返ってこなくても、物語は止めない
     var limit = new Promise(function (res) { setTimeout(res, 4000); });
@@ -421,7 +443,7 @@
     var to;
     if (!SCORED[n.k]) {
       // 決断：正誤を数えない。選んだ道へ進む
-      st.picks.push({ key: key, k: n.k, q: G.plain(n.q), a: optLabel(o) });
+      st.picks.push({ key: key, f: V.marks(index(st.ch))[key], k: n.k, q: G.plain(n.q), a: optLabel(o) });
       logLine(chapterNow().pov, optLabel(o), 0, 'a', -1);
       apply(o, 'あなたの決断');
       to = o.go || nextOf(key);
@@ -448,7 +470,7 @@
     apply(eff, firstOk ? '読み解いた' : '読み違えた');
     to = eff.go || nextOf(key);
     var first = retried ? n.o[p.first] : o;
-    st.picks.push({ key: key, k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: rights.map(optLabel).join('／'),
+    st.picks.push({ key: key, f: V.marks(index(st.ch))[key], k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: rights.map(optLabel).join('／'),
       retry: retried ? optLabel(o) : null });
     logLine(chapterNow().pov, optLabel(o), 0, 'a', o.ok ? (retried ? 2 : 1) : 0);
     st.phase = { node: key, kind: 'feedback', choice: i, ok: !!o.ok, retried: retried, after: to, r: eff.r || null, rw: eff.rw || null };
@@ -591,7 +613,7 @@
     mode = 'end';
     bgm('title');
     if (resume) {
-      cm.save = Object.assign({}, st, { node: resume, phase: null });
+      cm.save = Object.assign({}, st, { node: resume, phase: null, mark: V.where(index(st.ch), resume) });
     } else {
       cm.save = null;
       cm.q = (cm.q || 0) + st.q; cm.ok = (cm.ok || 0) + st.ok;
