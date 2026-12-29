@@ -147,7 +147,8 @@ async function sheets(browser, ch, vp) {
     const cells = part.map((r) => '<figure><img src="file://' + path.join(dir, r.file) + '"><figcaption><b>' + r.n + '</b> ' + r.act + ' ' + r.mode + (r.at ? ' at:' + r.at : '') + (r.w ? ' w:' + r.w : '') +
       (r.bad.length ? '<br><span>' + r.bad.join(' / ') + '</span>' : '') + '</figcaption></figure>').join('');
     await p.setContent('<style>body{margin:4px;background:#222;font:11px/1.3 sans-serif;color:#eee;display:grid;grid-template-columns:repeat(' + cols + ',' + tw + 'px);gap:8px}figure{margin:0}img{width:100%;display:block}span{color:#ff9a7a}</style>' + cells);
-    await p.waitForTimeout(300);
+    /* 画像の読み込みと復号を待つ（決まった時間だけ待つと、枚数が多いとき絵が欠ける） */
+    await p.evaluate(() => Promise.all([].map.call(document.images, (im) => im.decode().catch(() => null))));
     await p.screenshot({ path: path.join(OUT, 'sheet-' + vp.width + 'x' + vp.height + '-' + ch + '-' + (s + 1) + '.jpg'), type: 'jpeg', quality: 70, fullPage: true });
   }
   await p.close();
