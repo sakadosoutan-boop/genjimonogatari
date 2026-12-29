@@ -1274,7 +1274,7 @@
       { x: '若宮は三つになった。はじめて袴をつける{御袴着|おんはかまぎ}の儀式を、帝は、一の宮の時に劣らぬほど盛大になさった。', at: 'wakamiya' },
       { t: 'gen', g: 'k10' },
       { x: '世のそしりは、やはり多い。けれどもこの子を見た人は、ねたむことを忘れてしまう。それがあなたの、ただ一つの安らぎだった。', at: 'koui' },
-      { t: 'set', fx: { kokochi: 1 } },
+      { t: 'set', quiet: true, fx: { kokochi: 1 } },
 
       { t: 'scene', stage: 'seiryoden', light: 'dusk', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'nyobo', at: 'shimoL', pose: 'sit' }, { id: 'mikado', at: 'kami', pose: 'sit' }], caption: '上局', fade: 'cross' },
       { x: 'その夏。体が、起こせなくなった。いつもの病とはちがう。里へ下がらせていただきたいと、女房を通して申し上げる。', at: 'koui' },

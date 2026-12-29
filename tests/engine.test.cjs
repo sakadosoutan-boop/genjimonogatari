@@ -611,8 +611,9 @@ test('第五段の病の床では、心地の増減の札を出さない（目�
   const w = boot(), E = w.GENJI.Engine, notes = [], was = w.GENJI.UI.meterNote;
   w.GENJI.UI.meterNote = function (moved) { notes.push(moved.map((m) => m.name + m.delta).join()); return was.apply(this, arguments); };
   E.start('kiritsubo', 'k5');
+  const from = notes.length;
   await until(w, () => E._state().node === 'k5-saigo');
-  assert.equal(notes.filter((x) => /心地-/.test(x)).join(), '');
+  assert.equal(notes.slice(from).filter((x) => /心地/.test(x)).join(), '');
 });
 
 test('meters: false の段では、メーターを出さない', () => {
