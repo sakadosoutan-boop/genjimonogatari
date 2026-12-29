@@ -5,16 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4ecda">
 <title>源氏物語 —— 読みながら、舞台に立つ</title>
+<!-- 最初の表示までの「読み込み中」と、部品が届かなかったときの受け皿。ほかのファイルに頼らないよう、ここに直に書く -->
+<style>
+#gj-boot { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 99; display: flex; align-items: center; justify-content: center; padding: 24px; background: #f4ecda; color: #2a2228; font: 18px/1.9 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif; text-align: center; animation: gj-boot .3s .3s both; }
+#gj-boot.bad { animation: none; }
+#gj-boot button { min-height: 48px; margin-top: 14px; padding: 8px 30px; border: 0; border-radius: 6px; background: #5d3a7a; color: #fff8e6; font: inherit; cursor: pointer; }
+#gj-boot small { display: block; margin-top: 12px; font-size: 14px; color: #6b5f66; }
+#gj-boot small:empty { display: none; }
+@keyframes gj-boot { from { opacity: 0; } }
+</style>
+<script>
+(function () {
+  var bad = false, $ = function (id) { return document.getElementById(id); };
+  function show(text, sub) {
+    if (!$('gj-boot')) return;
+    $('gj-boot-m').textContent = text; $('gj-boot-s').textContent = sub;
+    $('gj-boot-b').hidden = false; $('gj-boot').className = 'bad';
+  }
+  function fail() {
+    bad = window.GENJI_NO_AUTOBOOT = true;   // 欠けたまま始めない
+    clearTimeout(slow);
+    show('読み込めませんでした', '通信が混み合っているのかもしれません。何度も出るときは、ブラウザーを新しくしてください。');
+  }
+  var slow = setTimeout(function () { show('読み込みに時間がかかっています…', 'このまま待つか、「もう一度」を押してください。'); }, 25000);
+  // 3D と音楽の部品（three・stage3d-*・bgm）は、欠けても遊べるので止めない
+  function onError(e) {
+    var t = e.target, u = t && (t.src || t.href);
+    if (u && /^(SCRIPT|LINK)$/.test(t.tagName) && !/three\.min|stage3d[^\/]*\.js|bgm|old-marks/.test(u)) fail();
+  }
+  window.addEventListener('error', onError, true);
+  document.addEventListener('DOMContentLoaded', function () {
+    setTimeout(function () {
+      window.removeEventListener('error', onError, true);
+      if (bad || !window.GENJI || !window.GENJI.booted) return fail();   // 例外が出て始められなかったときも
+      clearTimeout(slow); $('gj-boot').parentNode.removeChild($('gj-boot'));
+    }, 0);
+  });
+})();
+</script>
 <link rel="stylesheet" href="src/styles/base.css">
 <link rel="stylesheet" href="src/styles/ui.css">
 <link rel="stylesheet" href="src/styles/study.css">
 <link rel="stylesheet" href="src/styles/stage3d.css">
 </head>
 <body>
+<div id="gj-boot"><div><p id="gj-boot-m" role="status">源氏物語を読み込み中…</p><button type="button" id="gj-boot-b" hidden onclick="location.reload()">もう一度</button><small id="gj-boot-s"></small></div></div>
 <div id="gj-stage"></div>
 <div id="gj-ui"></div>
-<noscript><p style="padding:2em">このページは JavaScript を有効にして開いてください。</p></noscript>
-<!-- 順番を守る：three → 共通 → データ → 3D の舞台 → 絵巻・遊び・帳面・画面 → 進行。欠けたファイルがあっても起動する -->
+<noscript><style>#gj-boot { display: none; }</style><p style="padding:2em">このページは JavaScript を有効にして開いてください。</p></noscript>
+<!-- 順番を守る：three → 共通 → データ → 3D の舞台 → 絵巻・遊び・帳面・画面 → 進行。3D と音楽の部品は、欠けても起動する -->
 <script src="src/vendor/three.min.js"></script>
 <script src="src/js/core.js"></script>
 <script src="src/data/chars.js"></script>

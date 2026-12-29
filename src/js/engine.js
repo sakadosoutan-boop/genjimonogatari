@@ -252,6 +252,14 @@
   }
   /** 音楽：表紙・目次では普通の音量、読んでいる間は小さく。 */
   function bgm(where) { if (root.GJ_BGM) root.GJ_BGM.sync(meta.settings.bgm, where); }
+  /** 音楽を入れたあと、鳴ったら知らせる（読めなければ、そのことを）。all が偽なら、鳴らないときだけ。 */
+  function sayBgm(all) {
+    if (!meta.settings.bgm) return;
+    var TEXT = { fail: '音楽を読み込めませんでした。つぎの操作で、もう一度試します', tap: '画面に触れると音楽が鳴ります',
+      quiet: '音楽を入れました（この場面では鳴りません）', on: '音楽を入れました' + (st && mode !== 'end' ? '（読んでいる間は小さく流れます）' : '') };
+    if (!root.GJ_BGM) return UI.toast('音楽を読み込めませんでした。開き直すと、もう一度試します');
+    root.GJ_BGM.when(function (r) { if (all || r === 'fail' || r === 'tap') UI.toast(TEXT[r], r === 'fail' ? 5000 : 0); });
+  }
   /** 3D の舞台を、その画質で組み直す。組み直せなければ絵巻に落とす。 */
   function remakeStage(level) {
     if (!G.stage || G.stage !== G.Stage3D || typeof G.stage.setQuality !== 'function') return;
@@ -283,8 +291,32 @@
     return 'on';
   }
   function music(key) { if (root.GJ_BGM && root.GJ_BGM.mood) root.GJ_BGM.mood(musicAt(key)); }
+  /* 3D の途中でブラウザーごと落ちたか（メモリ不足など）を、次に開いたときに知るための印。
+     3D が動いていて画面に見えている間だけ置き、閉じる・別のアプリやタブへ移る・絵巻にするときに消す。残っていたら、落ちたということ。
+     別のタブでいま動いている分の印と間違えないよう、タブの名と時刻（5 秒ごとに書き直す）を添える。 */
+  var RUN = 'genji:3d', in3d = false, tabId = '', beat = null;
+  function readRun() { try { return JSON.parse(storage().getItem(RUN)); } catch (e) { return null; } }
+  function markRun(leaving) {
+    var on = in3d && !root.document.hidden && leaving !== true, m;
+    clearInterval(beat);
+    function write() { try { storage().setItem(RUN, JSON.stringify({ tab: tabId, q: quality(), t: Date.now() })); } catch (e) {} }
+    if (on) { write(); beat = setInterval(write, 5000); }
+    else { m = readRun(); if (m && m.tab === tabId) try { storage().removeItem(RUN); } catch (e) {} }
+  }
+  /** 起動のとき：前回 3D の途中で落ちていたら、画質を一段下げておく。下げたら true。 */
+  function afterCrash() {
+    var m = readRun();
+    try { tabId = root.sessionStorage.getItem(RUN) || ''; if (!tabId) root.sessionStorage.setItem(RUN, tabId = String(Math.random()).slice(2)); } catch (e) { tabId = tabId || String(Math.random()).slice(2); }
+    if (!m || (m.tab !== tabId && Math.abs(Date.now() - m.t) < 20000)) return false;
+    try { storage().removeItem(RUN); } catch (e) {}
+    if (meta.settings.view === '2d' || m.q !== quality() || m.q === 'lite') return false;
+    meta.settings.autoCap = m.q === 'high' ? 'low' : 'lite';
+    meta.settings.quality = 'auto';   // 選んだ画質で落ちたときも、同じ設定で開き直さない
+    return true;
+  }
   function useStage(S) {
     var host = UI.el().stage;
+    in3d = !!S && S === G.Stage3D; markRun();
     if (G.stage) { try { G.stage.unmount(); } catch (e) {} }
     host.innerHTML = '';
     G.stage = S;
@@ -937,7 +969,8 @@
       refresh();
       bgm();
       if (UI.modalId() === 'menu') ACT.menu();
-      UI.toast(meta.settings.bgm ? '音楽を入れました' + (st && mode !== 'end' ? '（読んでいる間は小さく流れます）' : '') : '音楽を切りました');
+      UI.toast(meta.settings.bgm ? '音楽を読み込んでいます…' : '音楽を切りました', meta.settings.bgm ? 20000 : 0);
+      sayBgm(true);
     },
     quality: function (b) { setQuality(b.getAttribute('data-v')); },
     copy: function () {
@@ -945,7 +978,7 @@
     },
     print: function () { try { root.print(); } catch (e) {} },
     settings: function () { openSettings(UI.modalId() === 'menu'); },
-    set: function (b) { var k = b.getAttribute('data-k'); if (k in meta.settings) { meta.settings[k] = !meta.settings[k]; refresh(); if (k === 'sound' && meta.settings.sound) UI.sfx('on'); if (k === 'bgm') bgm(); } },
+    set: function (b) { var k = b.getAttribute('data-k'); if (k in meta.settings) { meta.settings[k] = !meta.settings[k]; refresh(); if (k === 'sound' && meta.settings.sound) UI.sfx('on'); if (k === 'bgm') { bgm(); sayBgm(false); } } },
     mode: function (b) { setMode(b.getAttribute('data-v') === '1'); },
     view: function (b) { setView(b.getAttribute('data-v')); },
     erase: function (b) {
@@ -988,12 +1021,16 @@
     UI.init(handle);
     loadMeta();
     UI.applySettings(meta.settings);
+    var fell = afterCrash();
     publishQuality();
     mountStage();
     root.addEventListener('resize', function () { stg('resize'); });
     root.addEventListener('pagehide', function () { if (st && mode !== 'end') persist(); });
     root.addEventListener('storage', function (e) { if (!e.key || e.key === KEY) sync(); });
     root.document.addEventListener('visibilitychange', sync);
+    root.document.addEventListener('visibilitychange', markRun);
+    root.addEventListener('pagehide', function () { markRun(true); });
+    root.addEventListener('pageshow', markRun);
     // 開いたまま段リンク（#帖/段）を替えたとき
     root.addEventListener('hashchange', function () {
       var h = String(root.location.hash || '').replace(/^#/, '');
@@ -1002,6 +1039,8 @@
       if (!fromHash()) showTitle();
     });
     if (!fromHash()) showTitle();
+    if (fell) { saveMeta(); UI.toast('前に開いたとき、3D の途中で止まったようです。画質を「' + (quality() === 'low' ? '標準' : '軽量') + '」に下げました（設定で変えられます）', 7000); }
+    G.booted = true;   // index.html の受け皿が、始められたかを見る
     return G.Engine;
   }
 

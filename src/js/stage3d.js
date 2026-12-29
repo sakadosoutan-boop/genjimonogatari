@@ -235,7 +235,21 @@
     return true;
   }
   /** 物語が始まる（幕が上がる前）。表紙の絵を待たずに、人物のデータを取りに行く。 */
-  function warm() { if (S.el && S.q !== 'lite' && G.S3H) G.S3H.ready(); }
+  function warm() {
+    if (!S.el || S.q === 'lite' || !G.S3H) return;
+    if (!G.S3H.loaded() && (hdMiss || G.S3H.failed)) return hdAgain();
+    G.S3H.ready().then(function (ok) { hdMiss = !ok; });
+  }
+  /** 人物のデータが届かなかったあと、次の場面でもう一度取りに行く。届いたら、いまの舞台の人物を差し替える。 */
+  var hdMiss = false, hdBusy = false;
+  function hdAgain() {
+    var old = doc.querySelector('script[src*="stage3d-hd-assets"]'), s;
+    if (hdBusy || !old) return;
+    hdBusy = true;
+    s = doc.createElement('script'); s.src = old.src; s.async = true;
+    s.onload = s.onerror = function () { hdBusy = false; if (G.S3H.loaded()) { hdMiss = G.S3H.failed = false; hdSwap(); } };
+    old.parentNode.replaceChild(s, old);
+  }
   function setPanel(f) { S.panel = K.clamp(+f || 0, 0, 0.6); resize(); }
 
   /* ---------- 舞台の組み替え ---------- */

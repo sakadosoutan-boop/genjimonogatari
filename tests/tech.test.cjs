@@ -13,10 +13,12 @@ const SET = { view: '2d', big: false, instant: true, ruby: true, sound: false, c
 const saveOf = (ch, last, set) => ({ v: 1, settings: Object.assign({}, SET, set), ch: ch || {}, last: last || null });
 const tick = (ms) => new Promise((r) => setTimeout(r, ms || 5));
 
+const opened = [];
+test.after(() => opened.forEach((w) => w.close()));   // 3D の印を書き直す時計などが残ると、いつまでも終わらない
 /** before(w) は、部品を読んだあと・起動の前に呼ぶ（データや舞台を差し替える）。 */
 function boot(saved, before, store) {
   const dom = new JSDOM('<!doctype html><html><body><div id="gj-stage"></div><div id="gj-ui"></div></body></html>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://example.test/' });
-  const w = dom.window;
+  const w = dom.window; opened.push(w);
   if (store) Object.defineProperty(w, 'localStorage', { get: () => store });
   if (saved) w.localStorage.setItem(KEY, typeof saved === 'string' ? saved : JSON.stringify(saved));
   w.GENJI_NO_AUTOBOOT = true;
@@ -464,4 +466,105 @@ test('結末：メーターは数字でなく言葉で示し、読解率と並�
   w.GENJI.Engine._go(lastEnd(w, 'kiritsubo')); if (w.GENJI.Engine._mode() === 'actend') { w.GENJI.Engine.advance(); await tick(20); }
   assert.doesNotMatch(d.querySelector('.gj-end-stats').textContent, /心地|御おぼえ/);
   const m = d.querySelector('.gj-end-m').textContent; assert.match(m, /心地細りきった/); assert.doesNotMatch(m, /[0-9]/);
+});
+
+/* ---------- 部品が届かなかったとき ---------- */
+test('部品の読み込みに失敗したら「読み込めませんでした／もう一度」を出し、欠けたまま始めない。3D の部品なら絵巻で始める', async () => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'genji-miss-'));
+  try {
+    for (const f of ['index.html', 'src']) fs.cpSync(path.join(root, f), path.join(dir, f), { recursive: true, filter: (p) => !/hd-assets|\.b64$/.test(p) });
+    const openWithout = async (f) => {
+      const p = path.join(dir, f), keep = fs.readFileSync(p); fs.rmSync(p);
+      const { w } = await openIndex(path.join(dir, 'index.html')); fs.writeFileSync(p, keep);
+      const box = w.document.getElementById('gj-boot'), r = { text: box && box.textContent, again: box && !w.document.getElementById('gj-boot-b').hidden, booted: !!(w.GENJI && w.GENJI.booted), stage: w.GENJI && w.GENJI.booted && w.GENJI.Engine.stageName() };
+      w.close(); return r;
+    };
+    for (const f of ['src/js/ui.js', 'src/js/engine.js', 'src/js/core.js', 'src/data/wakamurasaki.js', 'src/styles/ui.css']) {
+      const r = await openWithout(f);
+      assert.match(r.text || '', /読み込めませんでした/, f); assert.ok(r.again, f + '：もう一度のボタン'); assert.ok(!r.booted, f + '：始めない');
+    }
+    for (const f of ['src/vendor/three.min.js', 'src/js/bgm.js']) {
+      const r = await openWithout(f);
+      assert.equal(r.text, null, f + '：受け皿は片づく'); assert.ok(r.booted); assert.equal(r.stage, '絵巻（軽量）');
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+/* ---------- 3D の途中で落ちたとき ---------- */
+test('3D の途中で落ちた端末は、次に画質を一段だけ下げて開く。閉じた・別のアプリへ移った・別のタブで動いている、では下げない', () => {
+  const RUN = 'genji:3d', key = (w) => w.localStorage.getItem(RUN), ago = (n) => Date.now() - n;
+  const at = (mark, set, tab) => {
+    let F; const w = boot(saveOf({}, null, Object.assign({ view: '3d' }, set)), (w) => {
+      Object.defineProperty(w, 'innerWidth', { value: 1280, configurable: true }); F = fake3D(w);
+      if (mark) w.localStorage.setItem(RUN, JSON.stringify(mark)); if (tab) w.sessionStorage.setItem(RUN, tab);
+    });
+    return { w, F, toast: w.document.querySelector('.gj-toast').textContent };
+  };
+  const a = at(null); assert.equal(a.F.q, 'high'); assert.equal(JSON.parse(key(a.w)).q, 'high', '動いている間は印がある');
+  const hide = (h) => { Object.defineProperty(a.w.document, 'hidden', { configurable: true, get: () => h }); a.w.document.dispatchEvent(new a.w.Event('visibilitychange')); };
+  hide(true); assert.equal(key(a.w), null, '別のアプリへ移ったら消す'); hide(false); assert.ok(key(a.w), '戻ったら置く');
+  press(a.w, 'view', '2d'); assert.equal(key(a.w), null, '絵巻では置かない'); press(a.w, 'view', '3d'); assert.ok(key(a.w));
+  a.w.dispatchEvent(new a.w.Event('pagehide')); assert.equal(key(a.w), null, '閉じたら消す');
+  const b = at({ tab: 'x', q: 'high', t: ago(60000) }); assert.equal(b.F.q, 'low'); assert.match(b.toast, /標準/); assert.equal(JSON.parse(b.w.localStorage.getItem(KEY)).settings.autoCap, 'low');
+  assert.equal(at({ tab: 'x', q: 'high', t: ago(500) }, {}, 'x').F.q, 'low', '同じタブが、すぐ開き直された');
+  const c = at({ tab: 'x', q: 'high', t: ago(500) }); assert.equal(c.F.q, 'high', '別のタブで動いている'); assert.equal(c.toast, '');
+  assert.equal(at({ tab: 'x', q: 'low', t: ago(60000) }, { autoCap: 'low' }).F.q, 'lite');
+  assert.equal(at({ tab: 'x', q: 'high', t: ago(60000) }, { autoCap: 'low' }).F.q, 'low', 'もう下げてあれば、重ねて下げない');
+  assert.equal(at({ tab: 'x', q: 'high', t: ago(60000) }, { quality: 'high' }).F.q, 'low', '選んだ画質でも、落ちた設定では開き直さない');
+  assert.equal(at('壊れた値').F.q, 'high');
+});
+
+/* ---------- 音楽 ---------- */
+function withBgm(set, net) {
+  const L = [];
+  const w = boot(saveOf({}, null, set), (w) => {
+    w.Audio = function () { const e = w.document.createElement('audio'); let paused = true, src = ''; L.push(e);
+      Object.defineProperties(e, { paused: { get: () => paused }, src: { get: () => src, set: (v) => { src = v; paused = true; if (/^blob/.test(v) && net.broken) setTimeout(() => e.dispatchEvent(new w.Event('error'))); } } });
+      e.play = () => { if (net.deny) return Promise.reject(Object.assign(new Error('x'), { name: 'NotAllowedError' })); if (net.broken && /^blob/.test(src)) return Promise.reject(Object.assign(new Error('x'), { name: 'NotSupportedError' })); paused = false; return Promise.resolve(); }; e.pause = () => { paused = true; }; return e; };
+    w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
+    w.fetch = () => { net.n = (net.n || 0) + 1; return Promise.resolve({ ok: !net.down, text: () => Promise.resolve('AAAA') }); };
+    w.eval(fs.readFileSync(path.join(root, 'src/js/bgm.js'), 'utf8'));
+    w.now = 0; w.eval('Date.now = (function (f) { return function () { return f() + window.now; }; })(Date.now)');
+  });
+  return { w, B: w.GJ_BGM, toast: () => w.document.querySelector('.gj-toast').textContent, tap: () => w.document.dispatchEvent(new w.Event('pointerdown')), L };
+}
+test('音楽：読み込めなければそう知らせ、次の操作で取り直す。「入れました」は鳴ってから', async () => {
+  const net = { down: true }, t = withBgm({}, net);
+  press(t.w, 'bgm'); await tick(20);
+  assert.match(t.toast(), /読み込めませんでした/); assert.ok(!t.B.playing()); assert.equal(net.n, 1);
+  t.tap(); await tick(20); assert.equal(net.n, 1, '続けざまには取りに行かない');
+  t.w.now += 4000; net.down = false; t.tap(); await tick(20);
+  assert.equal(net.n, 2); assert.ok(t.B.playing()); assert.match(t.toast(), /^音楽を入れました/);
+  // 壊れたデータ
+  const bad = { broken: true }, u = withBgm({}, bad);
+  press(u.w, 'bgm'); await tick(30); assert.match(u.toast(), /読み込めませんでした/); assert.ok(!u.B.playing());
+  bad.broken = false; u.w.now += 4000; u.w.GENJI.Engine.start('kiritsubo'); await tick(30); assert.ok(u.B.playing(), '次の場面で取り直す');
+  // 再生が拒まれたら、次の操作で鳴らす
+  const no = { deny: true }, v = withBgm({}, no);
+  press(v.w, 'bgm'); await tick(20); assert.match(v.toast(), /触れると/);
+  no.deny = false; v.tap(); await tick(20); assert.ok(v.B.playing()); assert.match(v.toast(), /^音楽を入れました/);
+  // 読み込みの途中で切ったら、鳴らさない
+  const x = withBgm({}, {}); press(x.w, 'bgm'); press(x.w, 'bgm'); await tick(20); assert.ok(!x.B.playing()); assert.match(x.toast(), /切りました/);
+});
+test('音楽：画面が隠れたら止め、戻ったら続ける。隠れている間は場面が変わっても鳴らさない', async () => {
+  const t = withBgm({ bgm: true }, {}), hide = (h) => { Object.defineProperty(t.w.document, 'hidden', { configurable: true, get: () => h }); t.w.document.dispatchEvent(new t.w.Event('visibilitychange')); };
+  await tick(20); assert.ok(t.B.playing());
+  hide(true); assert.ok(!t.B.playing()); t.B.mood('low'); t.B.where('read'); assert.ok(!t.B.playing());
+  hide(false); assert.ok(t.B.playing()); assert.equal(t.L.length, 1, '同じ曲の続き');
+});
+test('音の出口：電話などで interrupted になっても、次の操作で起こす', () => {
+  const t = withBgm({}, {}); let n = 0;
+  const node = () => ({ gain: {}, connect() {} });
+  t.w.AudioContext = function () { return { state: 'interrupted', sampleRate: 10, resume() { n++; return Promise.resolve(); }, createGain: node, createDynamicsCompressor: node, createConvolver: node, createBuffer: () => ({ getChannelData: () => [] }) }; };
+  t.tap(); assert.equal(n, 1);
+});
+
+/* ---------- 初回に読む量 ---------- */
+test('初回に読む量（gzip）が上限を超えない', () => {
+  const zlib = require('node:zlib'), gz = (f) => zlib.gzipSync(fs.readFileSync(path.join(root, f)), { level: 6 }).length / 1024;
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), list = [...html.matchAll(/<(?:script src|link rel="stylesheet" href)="([^"?]+)/g)].map((m) => m[1]);
+  const start = gz('index.html') + list.reduce((s, f) => s + gz(f), 0), cover = fs.statSync(path.join(root, 'src/img/cover.webp')).size / 1024, hd = gz('src/js/stage3d-hd-assets.js');
+  console.log(`起動 ${start | 0}KB＋表紙の絵 ${cover | 0}KB＋人物 ${hd | 0}KB＝${start + cover + hd | 0}KB`);
+  assert.ok(start <= 600, '起動の部品 ' + (start | 0) + 'KB'); assert.ok(cover <= 250, '表紙の絵 ' + (cover | 0) + 'KB');
+  assert.ok(start + cover + hd <= 4400, '合計 ' + (start + cover + hd | 0) + 'KB（上げる前に、減らせないかを考える。docs/CONTRACT.md）');
 });

@@ -1050,7 +1050,7 @@
   function sfx(name) {
     if (!Sound.on || !SFX[name]) return;
     var a = ac(); if (!a) return;
-    try { if (a.state === 'suspended' && a.resume) a.resume(); SFX[name](a, a.currentTime + .02); } catch (e) {}
+    try { if (a.state !== 'running' && a.resume) a.resume(); SFX[name](a, a.currentTime + .02); } catch (e) {}
   }
 
   G.UI = {
