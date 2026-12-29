@@ -38,9 +38,15 @@ const NOGL = () => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanva
     return { p, seen, errors, hd: () => seen.filter((u) => /hd-assets/.test(u)), close: async () => { assert.deepEqual(errors, []); await p.close(); server.close(); } };
   };
   const press = (p, act, v) => p.evaluate(([act, v]) => { const b = document.createElement('button'); b.setAttribute('data-gj', act); if (v) b.setAttribute('data-v', v); document.querySelector('.gj-screen').parentNode.appendChild(b); b.click(); b.remove(); }, [act, v]);
+  /** その遊びのある段を開き、遊びの節へ進む（段をまたいで飛ぶと、段の終わりのまとめが出る）。 */
   const toGame = async (p, ch, g) => {
-    await p.evaluate(([ch]) => window.GENJI.Engine.start(ch), [ch]); await p.waitForFunction(() => window.GENJI.Engine._state().node && window.GENJI.Engine._mode() !== 'title'); await p.waitForTimeout(900);
-    await p.evaluate(([ch, g]) => { const E = window.GENJI.Engine, ix = E._index(ch); window.GENJI.UI.card(null); E._go(ix.keys.find((k) => ix.map[k].n.t === 'game' && ix.map[k].n.g === g)); }, [ch, g]);
+    const key = await p.evaluate(([ch, g]) => {
+      const E = window.GENJI.Engine, ix = E._index(ch), key = ix.keys.find((k) => ix.map[k].n.t === 'game' && ix.map[k].n.g === g);
+      E.start(ch, ix.map[key].act.id); return key;
+    }, [ch, g]);
+    await p.waitForTimeout(900);
+    await p.evaluate((key) => { window.GENJI.UI.card(null); window.GENJI.Engine._go(key); }, key);
+    assert.equal(await p.evaluate(() => window.GENJI.Engine._state().node), key, g + ' の節に着く');
   };
   /** 遊びの前置きを送り、操作のボタンが出るまで待つ。 */
   const controls = async (p, sel) => {
