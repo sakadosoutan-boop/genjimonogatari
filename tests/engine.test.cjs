@@ -71,7 +71,7 @@ for (const id of ['kiritsubo', 'wakamurasaki']) {
   test(id + '：はじめから本文どおりの結末まで通る（授業モード）', async () => {
     const w = boot(), E = w.GENJI.Engine, ch = w.GENJI.chapters[id];
     E.start(id);
-    // 決断を二度ともいったん保留して全62問を通る。最後の心情は誤答後、二つ目の読みを選ぶ。
+    // 決断を二度ともいったん保留して全63問を通る。最後の心情は誤答後、二つ目の読みを選ぶ。
     let retried = false;
     await playToEnd(w, { pick(n) {
       if (id !== 'kiritsubo') return -1;
@@ -85,7 +85,7 @@ for (const id of ['kiritsubo', 'wakamurasaki']) {
     } });
     if (id === 'kiritsubo') {
       const rows = w.document.querySelectorAll('.gj-picks li'), text = w.GENJI.UI.summaryText();
-      assert.equal(rows.length, 62);
+      assert.equal(rows.length, 63);
       assert.equal((text.match(/^[0-9]+[.] [○△◇]/gm) || []).length, rows.length);
       for (const out of [w.document.querySelector('.gj-picks').textContent, text]) {
         assert.match(out, /父の遺言。「本意」/);
@@ -561,6 +561,25 @@ test('若紫も桐壺も、訳（原文の段）を見せる前に、その原�
       if (seen.some((g) => parts.some((p) => text[g].includes(p)))) late.push(a.id + '#' + i);
     }));
     assert.deepEqual(late, [], id + ': 訳のあとに問うている');
+  });
+});
+
+test('敬意の問い：尊敬・謙譲・丁寧のどれも正解になる問いがある（「丁寧語は外れ」と覚えさせない）', () => {
+  const G = boot().GENJI, n = { 尊敬語: 0, 謙譲語: 0, 丁寧語: 0 };
+  G.chapterOrder.forEach((id) => G.chapters[id].acts.forEach((a) => a.nodes.forEach((q) => {
+    if (q.k !== 'keigo') return;
+    const x = G.plain(q.o.find((o) => o.ok).x), kind = Object.keys(n).find((k) => x.startsWith(k));
+    if (kind) n[kind]++;
+    if (kind && q.arrows && q.o.every((o) => /^(尊敬|謙譲|丁寧)語/.test(G.plain(o.x)))) assert.ok(q.arrows.some((r) => ({ sonkei: '尊敬語', kenjo: '謙譲語', teinei: '丁寧語' })[r.kind] === kind), q.q + ' の矢印と正解の種類');
+  })));
+  Object.keys(n).forEach((k) => assert.ok(n[k] >= 2, k + ' が正解の問い ' + n[k]));
+});
+
+test('立后前の藤壺を「后」と呼ばない（総称の「后妃」や、位の説明は別）', () => {
+  const G = boot().GENJI;
+  G.chapterOrder.forEach((id) => {
+    const c = G.chapters[id], hits = JSON.stringify([c.acts, c.genbun, c.cutin, c.endings]).replace(/后妃|皇后|立后|后などに|后や皇太子/g, '').match(/.{0,20}后.{0,10}/g);
+    assert.equal(hits, null, id);
   });
 });
 
