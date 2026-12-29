@@ -309,7 +309,7 @@
   /* ---------- 問い ---------- */
   function optLabel(o) { return o ? (o.c && !o.x ? ((G.chars[o.c] || {}).name || o.c) : G.plain(o.x || '')) : ''; }
   function askOrder(n, key) {
-    return G.Games.shuffle(n.o.map(function (o, i) { return i; }), key + ':' + st.seed);
+    return G.Games.shuffle(n.o.map(function (o, i) { return i; }), st.ch + ':' + key);
   }
   function doAsk(n, key, resuming) {
     mode = 'ask';
@@ -344,7 +344,7 @@
     var to;
     if (!SCORED[n.k]) {
       // 決断：正誤を数えない。選んだ道へ進む
-      st.picks.push({ k: n.k, q: G.plain(n.q), a: optLabel(o) });
+      st.picks.push({ key: key, k: n.k, q: G.plain(n.q), a: optLabel(o) });
       logLine(chapterNow().pov, optLabel(o), 0, 'a', -1);
       apply(o, 'あなたの決断');
       to = o.go || nextOf(key);
@@ -371,7 +371,7 @@
     apply(eff, firstOk ? '読み解いた' : '読み違えた');
     to = eff.go || nextOf(key);
     var first = retried ? n.o[p.first] : o;
-    st.picks.push({ k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: rights.map(optLabel).join('／'),
+    st.picks.push({ key: key, k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: rights.map(optLabel).join('／'),
       retry: retried ? optLabel(o) : null });
     logLine(chapterNow().pov, optLabel(o), 0, 'a', o.ok ? (retried ? 2 : 1) : 0);
     st.phase = { node: key, kind: 'feedback', choice: i, ok: !!o.ok, retried: retried, after: to, r: eff.r || null, rw: eff.rw || null };
@@ -389,7 +389,7 @@
   function drawReview(opening) {
     var r = review, e = r.items[r.at], n = e && e.n;
     var html = UI.reviewHTML({ act: e && e.act.title, n: n, at: r.at, total: r.items.length, correct: r.correct,
-      order: n && G.Games.shuffle(n.o.map(function (o, i) { return i; }), e.key + ':' + r.seed),
+      order: n && G.Games.shuffle(n.o.map(function (o, i) { return i; }), r.ch + ':' + e.key),
       choice: r.choice, hinted: r.hinted, pov: G.chapters[r.ch].pov });
     if (opening) UI.modal({ id: 'review', title: G.chapters[r.ch].title + '　読み違えた問いの復習', html: html });
     else UI.modalBody(html);
@@ -397,7 +397,7 @@
   }
   function openReview(chId) {
     var ix = index(chId), missed = chMeta(chId).missed;
-    review = { ch: chId, at: 0, correct: 0, choice: null, hinted: false, seed: Math.floor(Math.random() * 1e9),
+    review = { ch: chId, at: 0, correct: 0, choice: null, hinted: false,
       items: ix.keys.map(function (key) { return ix.map[key]; }).filter(function (e) {
         return missed[e.key] > 0 && e.n.t === 'ask' && SCORED[e.n.k];
       }) };
@@ -520,7 +520,18 @@
     }
     saveMeta();
     screenNow = 'end';
-    UI.ending({ ch: ch, ending: e, resume: !!resume, q: st.q, ok: st.ok, picks: st.picks, meters: meterList(), furikaeri: ch.furikaeri || [],
+    var ix = index(st.ch), legacy = Object.create(null);
+    ix.keys.forEach(function (key) {
+      var item = ix.map[key];
+      if (item.n.t === 'ask') legacy[G.plain(item.n.q)] = item;
+    });
+    var picks = st.picks.map(function (p) {
+      var item = p.key ? ix.map[p.key] : legacy[p.q];
+      if (!item || item.n.t !== 'ask') return null;
+      return Object.assign({}, p, { act: item.act.title, source: item.n.source });
+    }).filter(Boolean);
+    UI.ending({ ch: ch, ending: e, resume: !!resume, q: st.q, ok: st.ok, totalQ: cm.q || 0, totalOk: cm.ok || 0,
+      picks: picks, meters: meterList(), furikaeri: ch.furikaeri || [],
       acts: (ch.acts || []).map(function (a) { var x = st.astat[a.id]; return { id: a.id, title: a.title, q: x ? x[0] : 0, ok: x ? x[1] : 0 }; }),
       bound: (ch.genbun || []).filter(function (g) { return cm.gen[g.id]; }).length, genTotal: (ch.genbun || []).length });
   }
@@ -686,7 +697,7 @@
         return '<div class="gj-gauge' + (id === m.id ? ' current' : '') + '"><b>' + G.esc(m.name) + '　' + m.val + '／' + m.max + '</b><p>' + G.esc(m.desc || '') + '</p></div>';
       }).join('');
       var how = ch.id === 'kiritsubo' ? '入内や再出仕を断り続けると異聞へ進みます。三つの数値は更衣の境遇を示します。' :
-        ch.id === 'wakamurasaki' ? '少女がこちらを向いた場面の決断後、気配が5以上なら異聞へ進みます。心ひかれは源氏の気持ちを示します。' : '';
+        ch.id === 'wakamurasaki' ? '出立や垣間見での行動によって気配が増えます。少女がこちらを向いた場面の決断後、気配が5以上なら異聞へ進みます。心ひかれは源氏の気持ちを示します。' : '';
       UI.modal({ id: 'meters', title: '数値の見方', html: list + '<p>「異聞」は原文とは異なる結末です。' + how + (classroom() ? '授業モードでは異聞から本文に戻れます。' : '') + '</p><p>読解率は読解問題に一度目で正解した割合です。登場人物として行動を選ぶ「決断」は採点に含みません。</p>' });
     },
     hide: function () { UI.textHidden(true); },

@@ -420,6 +420,17 @@ html.gj-noruby rt { display: none; }
 .gj-hint b { font-size: .78em; color: #7a5a14; letter-spacing: .2em; }
 .gj-hint p { margin: 2px 0 0; line-height: 1.8; }
 .gj-fb { margin-top: 8px; padding: 8px 14px 10px; border-radius: 8px; border: 1px solid var(--gj-line2); background: rgba(255, 255, 255, .62); animation: gj-slide .35s ease both; }
+.gj-panel.gj-p-fb { --gj-fb-limit: 60vh; height: auto; max-height: var(--gj-fb-limit); }
+@media (min-width: 1200px) and (min-height: 900px) { .gj-panel.gj-p-fb { --gj-fb-limit: 66vh; } }
+@media (min-width: 720px) and (min-height: 521px) {
+  .gj-p-fb .gj-stem-float {
+    --gj-stem-space: calc(100vh - var(--gj-feedback-height, var(--gj-fb-limit)) - var(--gj-safe-t) - var(--gj-safe-b) - var(--gj-top-h) - var(--gj-tab-h) - 24px);
+    max-height: var(--gj-stem-space);
+  }
+  .gj-p-fb .gj-stem-float .gj-stem { min-height: 0; height: min(13em, calc(var(--gj-stem-space) - 38px)); }
+}
+.gj-p-fb .gj-wmain { flex: 1 1 auto; }
+.gj-p-fb .gj-panel-body { min-height: 0; }
 .gj-p-fb .gj-fb { margin-top: 0; }
 .gj-p-fb .gj-ask-q { font-size: .9em; color: var(--gj-usuzumi); margin-bottom: 8px; }
 .gj-p-fb .gj-stem-in { display: none; }
@@ -471,6 +482,7 @@ html.gj-noruby rt { display: none; }
 }
 @media (max-width: 719px) {
   .gj-panel { bottom: calc(var(--gj-safe-b) + 6px); width: calc(100% - 12px); flex-direction: column; }
+  .gj-panel.gj-p-fb { max-height: 70vh; max-height: 70dvh; }
   .gj-panel.gj-p-game { max-height: 40vh; }
   @supports (height: 1dvh) { .gj-panel.gj-p-game { max-height: 40dvh; } }
   .gj-panel-body { padding: 10px 14px 6px; }
@@ -516,7 +528,7 @@ html.gj-noruby rt { display: none; }
 /* 横向きのスマホ：文字の窓を右に寄せ、左に舞台を広く残す。高さが足りないので、名札・札・選択肢は窓の中に並べ、窓ごと送る */
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --gj-top-h: 44px; }
-  .gj-panel, .gj-panel.gj-p-gen, .gj-panel.gj-p-game { left: auto; right: max(8px, var(--gj-safe-r)); transform: none; width: min(56%, 600px); height: auto; max-height: calc(100% - var(--gj-top-h) - 16px); bottom: calc(var(--gj-safe-b) + 6px); animation: none;
+  .gj-panel, .gj-panel.gj-p-gen, .gj-panel.gj-p-game, .gj-panel.gj-p-fb { left: auto; right: max(8px, var(--gj-safe-r)); transform: none; width: min(56%, 600px); height: auto; max-height: calc(100% - var(--gj-top-h) - 16px); bottom: calc(var(--gj-safe-b) + 6px); animation: none;
     flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .gj-wbar { position: static; order: 0; padding: 0 6px; }
   .gj-wname { border: 0; background: transparent; padding: 4px 6px 0; }
@@ -524,6 +536,8 @@ html.gj-noruby rt { display: none; }
   .gj-panel-body { overflow: visible; padding: 4px 12px 6px; -webkit-mask-image: none; mask-image: none; }
   .gj-float { position: static; order: 2; padding: 0 10px 8px; }
   .gj-wact { order: 3; }
+  .gj-p-fb .gj-panel-body { overflow-y: auto; }
+  .gj-p-fb .gj-wact { padding-bottom: 8px; }
   .gj-tools .wide { display: none; }
 }
 
@@ -1236,9 +1250,9 @@ html.gj-big .gj-tool { font-size: 15px; }
 
 /* ---------- 並べ替え ---------- */
 .gj-nb-end { font-size: .76em; color: var(--gj-suou); letter-spacing: .1em; }
-.gj-nb-list { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
+.gj-nb-list { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .gj-nb-item { display: grid; gap: 4px; }
-.gj-nb-main { min-height: 48px; padding: 4px 12px; border: 1px solid var(--gj-line); border-left: 5px solid var(--gj-fuji); border-radius: 4px; background: rgba(255, 255, 255, .65); text-align: left; line-height: 1.4; }
+.gj-nb-main { min-width: 0; min-height: 48px; overflow-wrap: anywhere; padding: 4px 12px; border: 1px solid var(--gj-line); border-left: 5px solid var(--gj-fuji); border-radius: 4px; background: rgba(255, 255, 255, .65); text-align: left; line-height: 1.4; }
 .gj-nb-main b { font-weight: 600; }
 .gj-nb-main small { display: block; font-size: .74em; color: var(--gj-usuzumi); }
 .gj-nb-item.sel .gj-nb-main { border-color: var(--gj-murasaki); background: var(--gj-usuyo); box-shadow: 0 0 0 2px var(--gj-murasaki); }
@@ -1274,9 +1288,10 @@ html.gj-big .gj-tool { font-size: 15px; }
 /* 遊びの窓：中身が窓より長いときも、「確かめる」「次へ」は窓の下の端にいつも見せる */
 .gj-panel.gj-p-game .gj-panel-body { padding-bottom: 0; }
 .gj-game > .gj-nav { position: sticky; bottom: 0; z-index: 2; margin-top: 6px; padding: 6px 0 10px; background: linear-gradient(180deg, rgba(248, 243, 231, 0), rgba(248, 243, 231, .96) 10px); }
+.gj-game > .gj-nav .gj-btn { flex-shrink: 0; }
 .gj-game .gj-nb-item { scroll-margin-bottom: 72px; }
 @media (max-width: 719px) { .gj-nb-item { grid-template-columns: 24px minmax(0, 1fr) 44px 44px; } .gj-nb-main { padding: 3px 8px; line-height: 1.3; } .gj-nb-main small { font-size: 12px; } .gj-game .gj-ask-q { line-height: 1.5; } }
-@media (min-width: 720px) { .gj-nb-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; } }
+@media (min-width: 720px) { .gj-nb-main small { display: inline; margin-inline-start: 12px; } }
 
 /* ---------- 結ぶ：組ごとに色と番号をそろえる（線は引かない） ---------- */
 .gj-ms-item { cursor: pointer; transition: border-color .15s, box-shadow .15s, background-color .15s; }
@@ -3848,17 +3863,17 @@ html.gj-big .gj-tool { font-size: 15px; }
       cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'fujitsubo', at: 'misu', pose: 'sit' }, { id: 'wakamiya', at: 'naka', pose: 'sit', age: 'warawa' }],
       caption: '思い出——元服の前、内裏' },
     { x: '三つの年に母を亡くした。その後、父帝は、亡き母によく似ているという{藤壺|ふじつぼ}の宮を后に迎えた。幼いあなたは、父に連れられて、その{御簾|みす}の内にも入った。', at: 'fujitsubo' },
-    { x: 'ここから、原文の言葉が出ます。原文そのままの所には、印がつきます。まず原文だけを手がかりに問いに答え、そのあとの原文帳で、訳と語注を確かめましょう。' },
+    { x: 'ここから、前の帖「桐壺」の原文で、源氏が幼いころ藤壺を慕った場面を振り返ります。原文そのままの所には、印がつきます。まず原文だけを手がかりに問いに答え、そのあとの原文帳で、訳と語注を確かめましょう。' },
     { x: '問いの種類は、札に名が出ます。読解・主語・敬意の方向・和歌の問いは、正解が一つ。心情の問いは、本文に根拠のある読みがいくつかあってかまいません。決断は、あなたが源氏として選びます。' },
     { w: 'kataribe', x: '母{御息所|みやすどころ}も、影だにおぼえたまはぬを、「いとよう似たまへり。」と、{典侍|ないしのすけ}の聞こえけるを、', src: 'gen', at: 'wakamiya' },
     { w: 'kataribe', x: '若き御心地にいとあはれと思ひきこえたまひて、常に参らまほしく、「なづさひ見たてまつらばや。」とおぼえたまふ。', src: 'gen' },
-    { t: 'ask', k: 'subject', q: '「いとあはれと思ひきこえたまひて」——慕わしいと思ったのは、誰か。',
+    { t: 'ask', k: 'subject', source: '桐壺からの引用', q: '「いとあはれと思ひきこえたまひて」——慕わしいと思ったのは、誰か。',
       stem: '若き御心地にいとあはれと【思ひきこえたまひて】',
       o: [{ c: 'wakamiya', ok: true }, { c: 'fujitsubo' }, { c: 'mikado' }, { c: 'nyobo' }],
       hint: '文のはじめの「母御息所も、影だにおぼえたまはぬ」のは誰でしょう。母の顔を覚えていない人です。',
       exp: '主語は若宮（のちの光源氏）。原文に「若宮は」とは書いていない。「母の面影さえ覚えていらっしゃらない」「若き御心地」という言葉と、尊敬語「たまふ」から、若宮と決まる。古文は、こうして敬語と文脈から主語を決めていく。',
       bunpo: 'w-keigo-shugo' },
-    { t: 'ask', k: 'keigo', q: '「思ひきこえたまひて」には敬語が二つ重なっている。正しい説明はどれか。',
+    { t: 'ask', k: 'keigo', source: '桐壺からの引用', q: '「思ひきこえたまひて」には敬語が二つ重なっている。正しい説明はどれか。',
       stem: 'いとあはれと思ひ【きこえ】【たまひ】て',
       o: [
         { x: '「きこえ」は謙譲語で語り手→藤壺、「たまひ」は尊敬語で語り手→若宮', ok: true },
@@ -3870,7 +3885,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       exp: '「思ふ」の受け手（慕われる人）は藤壺、する人は若宮。謙譲の「きこゆ」が藤壺を、尊敬の「たまふ」が若宮を高める。地の文の敬語は、語り手からの敬意。二人を同時に高めるこの形を「二方面への敬意」という。',
       arrows: [{ from: 'kataribe', to: 'fujitsubo', kind: 'kenjo' }, { from: 'kataribe', to: 'wakamiya', kind: 'sonkei' }],
       bunpo: 'b-nihomen' },
-    { t: 'ask', k: 'read', q: '「なづさひ見たてまつらばや」の「ばや」は、どんな気持ちを表すか。',
+    { t: 'ask', k: 'read', source: '桐壺からの引用', q: '「なづさひ見たてまつらばや」の「ばや」は、どんな気持ちを表すか。',
       stem: '「なづさひ見たてまつら【ばや】。」とおぼえたまふ。',
       o: [
         { x: 'おそばで親しくお見申し上げたい（自分の願い）', ok: true, fx: { kokoro: 1 } },
@@ -3881,7 +3896,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       hint: '「ばや」は未然形に付く終助詞。「ば」＋「や」と分けて仮定や疑問に読むと、文が終わりません。',
       exp: '終助詞「ばや」は、自分が「〜したい」という願い。若宮は藤壺のそばにいつもいたいと願った。この「ばや」は、北山でもう一度出てくる。覚えておこう。',
       bunpo: 'b-baya' },
-    { t: 'ask', k: 'kokoro', q: '原文から読み取れる、若宮（源氏）の藤壺への思いは、どんなものか。（本文に根拠のある読みは一つとは限らない）',
+    { t: 'ask', k: 'kokoro', source: '桐壺からの引用', q: '原文から読み取れる、若宮（源氏）の藤壺への思いは、どんなものか。（本文に根拠のある読みは一つとは限らない）',
       o: [
         { x: '顔も覚えていない母に似た人として、慕わしく思う', ok: true },
         { x: 'いつもそばにいて、親しく見ていたいと願う', ok: true },
@@ -6705,7 +6720,9 @@ html.gj-big .gj-tool { font-size: 15px; }
     if(p.id==='myobu') hairline-=10*gauss((a+.26)/.35,0);
     if(p.id==='amagimi') hairline+=5*gauss(a/.6,0);
     if(p.id==='kokiden') hairline+=5*gauss(a/.46,0);
-    if(p.kid&&!short) hairline=p.id==='murasaki'?60:p.id==='inuki'?50:47;
+    if(p.kid&&!short) hairline=p.id==='murasaki'
+      ? 65+11*gauss((a-.16)/.41,0)-8*b*b
+      : p.id==='inuki'?50:47;
     if(p.baby) hairline=(p.infant?83:56)-30*b*b;
     var edge=hairline+(-length-hairline)*fade(.69,1.5,b);
     if(short) edge=Math.max(edge, -length+fade(.91,1.42,b)*fade(2.22,1.52,b)*(length+26));
@@ -6823,13 +6840,14 @@ html.gj-big .gj-tool { font-size: 15px; }
           var a=(j+.35)/count, shift=p.baby?15:sd*5;
           var fringe=p.id==='murasaki'?9*gauss((sd*a-.28)/.29,0):p.id==='inuki'?7*sd*a:p.id==='warawabe1'?5*Math.sin(a*9):0;
           var end=p.infant?70+rand()*11:p.baby?45+8*Math.sin(a*4+sd)+rand()*7:
-            (p.id==='murasaki'?37:p.id==='inuki'?42:37)+5*Math.sin(a*4+sd)+rand()*5-11*Math.pow(a,5);
+            (p.id==='murasaki'?58-13*a+8*sd*a:p.id==='inuki'?42:37)+5*Math.sin(a*4+sd)+rand()*5-11*Math.pow(a,5);
           end+=fringe;
           var x=sd*a*54;
           if(!p.baby)shift=sd*(7+5*Math.sin(a*4)) + p.part*.7;
+          if(p.id==='murasaki')shift+=10;
           tuft([[p.part+sd*8,107,22],[x*.55+p.part*.62,91,51-7*a],[x*.86-shift*.22,70,70-18*a*a],
             [x,(end+66)*.5,76-22*a*a],[x+shift*(1-a*.56),end+2*Math.sin(j*1.82),78-23*a*a]],
-            p.infant?1.2:p.baby?7:(j%3===1?17:9),rand()*.85,p.infant);
+            p.infant?1.2:p.baby?7:p.id==='murasaki'?5+(j%3===1?4:0):(j%3===1?17:9),rand()*.85,p.infant);
         }
       } else if(!short){
         for(var j=0;j<8;j++){
@@ -7957,9 +7975,11 @@ html.gj-big .gj-tool { font-size: 15px; }
     M.surf(48, 4, function (u, v, o) {
       var th=u*2*PI, r=0.059-0.041*v;
       o[0]=Math.sin(th)*r;
-      o[1]=H+0.001+0.002*Math.sin(v*PI)-0.009*v*v-0.013*Math.max(0,Math.cos(th))*v;
+      var front = Math.cos(th);
+      var backRise = kd.kesa ? 0.025 * Math.max(0, -front) * Math.sin(v * PI / 2) : 0;
+      o[1]=H+0.001+0.002*Math.sin(v*PI)-0.009*v*v-0.013*Math.max(0,front)*v+backRise;
       o[2]=Math.cos(th)*r-0.009*(1-v);
-    }, lin(kd.kesa ? '#8d7963' : '#d9c8b5'), 3, 1, true, true);
+    }, lin(kd.kesa ? c[0] : '#eee6dc'), 3, 1, true, true);
     if (kd.kesa) this._kesa(M);
     if (kind === 'sokutai') {   /* 石帯 */
       M.surf(40, 2, function (u, v, o) { self._torsoPt(u * PI * 2, 0.08 + v * 0.06, 0.006, o); }, lin('#151316'), 8, 1, true);
@@ -7972,7 +7992,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   /* 女・僧・子：前で合わせる襟。外の衣ほど V が深く、内へ行くほど首に近い。襲の色が段に見える */
   HFig.prototype._vCollar = function (M) {
     var self = this, c = this.cols, n = this.fem ? this.nLay : 2, layers = [], i;
-    for (i = 0; i < n; i++) layers.push(c[i]);
+    for (i = 0; i < n; i++) layers.push(i === 3 && (this.id === 'otona' || this.id === 'nyobo') ? c[1] : c[i]);
     if (!this.fem || this.kind === 'ama') layers = [c[0], c[1] || c[0]];
     layers.push('#f6f2ea');                          /* いちばん内の白（単・小袖） */
     var L = layers.length, depth0 = this.child ? 0.7 : 0.66;
@@ -8071,7 +8091,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     var n = fem ? this.nLay : 2, i, reach = A.reach || 0, Lw = al.a + al.b, L;
     var layers = []; for (i = 0; i < n; i++) layers.push(fem ? c[i] : (i ? (this.kind === 'kariginu' ? c[1] : '#f4efe2') : c[0]));
     if (this.kind === 'sou' || this.kind === 'ama') layers = [c[0], '#f2eee6'];
-    var bag = (fem ? 0.2 : 0.15) * (this.child ? 0.8 : 1);
+    var bag = (this.kind === 'ama' ? 0.153 : fem ? 0.2 : 0.15) * (this.child ? 0.8 : 1);
     var hi = this.tier !== 'low' && !this.far, seed = this.seed, R0 = 0.07;
     /* 目標の姿勢での、肩の座標 → 上体 → pivot の行列と、肩の座標での重力の向き */
     var B = bendTable(al.a, R0, Lw + 0.12, A.fx, A.fz);
@@ -8115,6 +8135,13 @@ html.gj-big .gj-tool { font-size: 15px; }
       M.surf(nu0, nv0, function (u, v, o) { pt(u * PI * 2, K.lerp(v0, 1, v), shrink, len, 0, o); }, col, 3, 2, true);
       LAY.push([k0, Sarr.length, li, nu0, nv0, v0]);
     });
+    /* 一番内側の袖を手首へ返し、口から筒の奥が見えないよう裏地を置く。 */
+    var last = layers.length - 1, fine = n > 4, liningLen = L + last * (fine ? 0.0085 : 0.014);
+    var liningShrink = last * (fine ? 0.0034 : 0.008), liningStart = Sarr.length;
+    var liningColor = lin(layers[0]).multiplyScalar(1.06), liningSides = hi ? 30 : 28;
+    M.surf(liningSides, 3, function (u, v, o) {
+      pt(u * 2 * PI, 1, liningShrink, liningLen, 0, o);
+    }, liningColor, 3, 1, true);
     /* 狩衣：袖口の袖括（そでぐくり）の紐を縁に通す */
     if (this.kind === 'kariginu') {
       var cord = lin(c[1] || '#d8cfb0'), k1 = Sarr.length;
@@ -8173,6 +8200,20 @@ html.gj-big .gj-tool { font-size: 15px; }
         var di = (i - L0[0]) * 3; dQ[di] = pA.x - q0x; dQ[di + 1] = pA.y - q0y; dQ[di + 2] = pA.z - q0z;
       }
     });
+    // 衝突補正を済ませた袖口から裏地を張り、折り返しを布の内側に留める。
+    var opening = LAY[last][1] - liningSides, cx = 0, cy = 0, cz = 0;
+    for (i = opening; i < opening + liningSides; i++) {
+      cx += Qd[i * 3] / liningSides;
+      cy += Qd[i * 3 + 1] / liningSides;
+      cz += Qd[i * 3 + 2] / liningSides;
+    }
+    for (i = 0; i < 4 * liningSides; i++) {
+      var u = i % liningSides, v = Math.floor(i / liningSides) / 3;
+      var hem = (opening + u) * 3, dst = (liningStart + i) * 3;
+      Qd[dst] = K.lerp(Qd[hem], cx, v * 0.98);
+      Qd[dst + 1] = K.lerp(Qd[hem + 1], cy + 0.018, v);
+      Qd[dst + 2] = K.lerp(Qd[hem + 2], cz, v * 0.98);
+    }
     g.userData.bend = { S: S, Q: Qd, a: al.a, r: R0, L: Lw + 0.12, fx: null, fz: null };
     bendSleeve(g, A.fx, A.fz);
     return g;
@@ -8232,7 +8273,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     var key = stand ? 'st' : 'si'; if (this.lowers[key]) return this.lowers[key];
     var M = new Mesher(), self = this, c = this.cols, kd = this.kd, fem = this.fem, kind = this.kind, i;
     var foot = footFn(fem, stand, this.seed, this.trail, this.child ? 0.85 : 1), H = (stand ? this.wStand : this.wSit) + 0.03;
-    var topRx = stand ? 0.17 : 0.19, topRz = stand ? 0.14 : 0.16, p = stand ? 2.2 : (fem ? 1.6 : 1.3);
+    var topRx = stand ? 0.17 : 0.145, topRz = stand ? 0.14 : 0.115, p = stand ? 2.2 : (fem ? 1.6 : 1.3);
     var outer = lin(c[0]);
     var hak = fem ? (kind === 'ama' ? lin('#6d6863') : kind === 'shojo' || kind === 'warawa' || kind === 'chigo' ? null : lin(this.id === 'murasaki' ? '#5a2440' : '#a3202a')) : lin(kind === 'kariginu' ? (c[2] || c[1]) : (c[1] || c[0]));
     if (kind === 'sou') hak = null;
@@ -8243,6 +8284,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       var rr = K.lerp(Math.sqrt(1 / (Math.pow(Math.sin(th) / r0x, 2) + Math.pow(Math.cos(th) / r0z, 2))), R, t);
       /* ひだ：裾に近いほど深く */
       var fold = (0.016 * Math.sin(th * 11 + self.seed) + 0.009 * Math.sin(th * 23 + self.seed * 3)) * smooth(0.15, 1, v);
+      if (self.id === 'genji' && !stand) fold += 0.022 * Math.cos(th * 6 + v * 2) * Math.sin(PI * v);
       rr += fold + off;
       var y = H * Math.pow(1 - v, p) + 0.012 + Math.max(0, fold) * 0.4 * v;
       /* 座る男：膝のふくらみ（あぐら）を前に */
@@ -8322,12 +8364,12 @@ html.gj-big .gj-tool { font-size: 15px; }
       });
       if (hs === 'mizura') [-1, 1].forEach(function (sd) {   /* 角髪：耳の横で輪に結う */
         // 耳の上から束を下ろし、耳たぶの下で小さく折り返した角髪。
-        var side = sd * (self.id === 'ichinomiya' ? 0.071 : 0.069);
+        var side = sd * (self.id === 'ichinomiya' ? 0.071 : 0.065);
         var curve = new T.CatmullRomCurve3([[sd*0.056,0.056,0.01],[side,0.029,0.01],
-          [side,0.005,0.009],[side,-0.019,0.014],[side,-0.034,-0.001],
-          [side,-0.023,-0.016],[side,0.006,-0.007],[sd*0.057,0.038,-0.021]]
+          [side,0.005,0.009],[side,-0.019,0.006],[side,-0.031,-0.001],
+          [side,-0.020,-0.009],[side,0.006,-0.007],[sd*0.057,0.038,-0.021]]
           .map(function (v) { return new T.Vector3(v[0],v[1],v[2]); }));
-        var loop = new T.TubeGeometry(curve, 42, 0.0078, 10, false);
+        var loop = new T.TubeGeometry(curve, 30, self.id === 'wakamiya' ? 0.0048 : 0.006, 8, false);
         addGeo(M, loop, black); loop.dispose();
       });
     }
@@ -8625,14 +8667,17 @@ html.gj-big .gj-tool { font-size: 15px; }
       parent = this.foreR;
       m = new T.Mesh(fanGeo(this.fem), new T.MeshStandardMaterial({ map: fanTex(this.fem), roughness: 0.5, metalness: this.fem ? 0.15 : 0, side: T.DoubleSide }));
       m.material.map.encoding = T.sRGBEncoding; grp.add(m);
-      if (this.fem) {   /* 飾り糸（色糸を長く垂らす） */
+      if (this.kind === 'ama') m.scale.setScalar(0.76);
+      if (this.fem && this.kind !== 'ama') {   /* 飾り糸（色糸を長く垂らす） */
         var cm = new Mesher();
         ['#b5432e', '#e9c46a', '#7f9bd0', '#5f8f78', '#f3eadb', '#9a7fc0'].forEach(function (hx, i) {
           strip(cm, [[-0.004 + i * 0.002, 0.03, 0.006], [-0.03 + i * 0.004, -0.06, 0.02], [-0.04 + i * 0.006, -0.2, 0.02]], [0.006, 0.006, 0.006], 0.001, [0, 0, 1], 8, lin(hx));
         });
         grp.add(new T.Mesh(cm.build(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T.DoubleSide })));
       }
-      grp.userData.hold = { side: -1, at: [0.081, -0.022, -0.021], rot: [-0.12, 0, 0], yawHead: 0.8 };
+      grp.userData.hold = this.kind === 'ama'
+        ? { side: -1, at: [0.052, -0.012, 0.005], rot: [-0.12, -0.43, 0.52] }
+        : { side: -1, at: [0.081, -0.022, -0.021], rot: [-0.12, 0, 0], yawHead: 0.8 };
     } else if (name === 'shaku') {
       /* 笏：右手で胸の前に立てて持つ */
       parent = this.foreR;
@@ -8658,12 +8703,18 @@ html.gj-big .gj-tool { font-size: 15px; }
       M = new Mesher();
       c.slice(0, 3).forEach(function (hx, i) {
         var col = lin(hx);
-        M.surf(28, 10, function (u, v, o) {
-          var th = u * PI * 2, ph = v * PI * 0.5, rx = 0.44 + i * 0.05, rz = 0.86 + i * 0.05, ry = 0.22 - i * 0.03;
-          var fold = 0.012 * Math.sin(th * 9 + v * 4) * (1 - v);
-          o[0] = (rx + fold) * Math.sin(th) * Math.cos(ph); o[2] = 0.42 + (rz + fold) * Math.cos(th) * Math.cos(ph); /* 臥した腰は衾の内側に収め、足元へなだらかに下げる。 */
-          o[1] = 0.02 - i * 0.004 + (ry + 0.16 * (1 - smooth(0, 0.78, o[2]))) * Math.sin(ph);
-        }, col, 6, 2, true, true);
+        // 衾は肩で折り返し、体の左右と足元で床へ落とす。三枚の縁は少しずつずらす。
+        M.surf(36, 30, function (u, v, o) {
+          var x = u * 2 - 1, a = Math.abs(x), edge = smooth(.33, .99, a);
+          var z = -.315 + 1.55 * v + .035 * a * a - .012 * i * (1 - 2 * v);
+          var fold = .016 * Math.sin(21 * x + 3 * v) + .008 * Math.sin(35 * x - 7 * v);
+          var height = .405 - .18 * smooth(.15, .78, v) - .038 * i;
+          var turn = 1 - smooth(.035, .09, v);
+          o[0] = x * (.47 + .045 * i + .032 * Math.sin(v * 4) + .01 * Math.cos(13 * v));
+          o[1] = .025 - .007 * i + (height + fold + .025 * turn - .06 * (1 - smooth(0, .04, v))) *
+            (1 - edge) * (1 - smooth(.79, 1, v));
+          o[2] = z + .018 * Math.cos(x * 9) * turn;
+        }, function (u, v) { return v < .06 && i === 0 ? lin(c[2]) : col; }, 4, 6, false, false);
       });
       grp.add(new T.Mesh(M.build(), this.mat));
       var pil = new T.Mesh(new T.BoxGeometry(0.3, 0.1, 0.14), new T.MeshStandardMaterial({ color: lin('#3a2a44'), roughness: 0.5 })); pil.position.set(0, 0.05, -0.62); grp.add(pil);
@@ -8720,6 +8771,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       tgt[sd] = [t.x - back.x * 0.11, t.y + 0.035, t.z - back.z * 0.11, 'f']; tgt[sd === 'L' ? 'R' : 'L'] = 'sit';
       out.strokeSide = sd === 'L' ? 1 : -1;
     } else if (name === 'stroke') out.strokeSide = -1;
+    if (this.kind === 'ama' && name === 'fan') tgt.R = [-0.13, 0.18, 0.213, 'u'];
     if (this.kd.shaku && (name === 'sit' || name === 'stand')) tgt.R = [-0.004, 0.1, 0.2, 'u'];
     ['L', 'R'].forEach(function (k) {
       var side = k === 'L' ? 1 : -1, T0 = tgt[k];
@@ -8729,7 +8781,9 @@ html.gj-big .gj-tool { font-size: 15px; }
       else if (fr === 'h') v.copy(self._headCenterU(P, [T0[0], T0[1], T0[2]]));
       var pl = hp['pole' + k] || hp.pole || [0.55, -0.6, -0.5], pole = new T.Vector3(pl[0] * side, pl[1], pl[2]).normalize();
       var S = self[side > 0 ? 'armL' : 'armR'].position, r = solveArm(S, v, self.armLen.a, self.armLen.b, pole);
-      r.reach = name === 'hold' && side < 0 ? (self.fem ? 0.017 : -0.011) : hp.reach || 0; out[k] = r;
+      r.reach = name === 'hold' && side < 0 ? (self.fem ? 0.017 : -0.011) : hp.reach || 0;
+      if (self.kind === 'ama' && name === 'fan' && side < 0) r.reach = 0.045;
+      out[k] = r;
     });
     var hands = man.hand || hp.hand || null;
     if (name === 'stroke') hands = out.strokeSide > 0 ? ['lap', null] : [null, 'lap'];
@@ -9388,7 +9442,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     /* 夕暮れの霞 */
     kasumi(g, env, -2, 1.8, FENCE_Z + 3.5, 26, 5); kasumi(g, env, 5, 2.6, -7, 30, 7);
     /* kamiR：尼君のすぐそば（左前、同じ畳の上）。若紫が尼君の方へ半ば向いて座る（髪をなでられる距離） */
-    d.slots.kami = [-0.7, 0.75, 0.75, 0.065]; d.slots.kamiL = [-2.3, 0.6, 1.4, 0]; d.slots.kamiR = [-0.16, 0.82, -0.95, 0.065];
+    d.slots.kami = [-0.7, 0.75, 0.75, 0.065]; d.slots.kamiL = [-2.3, 0.6, 1.4, 0]; d.slots.kamiR = [0.04, 1.03, -0.85, 0.065];
     /* naka・shimo は上座（kami の僧都・尼君）の方へ向く（客と主が向き合って話す） */
     d.slots.naka = [1.7, -1.1, -0.62, 0.065]; d.slots.nakaL = [0.2, -1.6, 0.4, 0]; d.slots.nakaR = [3.0, -1.4, -0.2, 0];
     d.slots.shimo = [3.3, 0.9, -1.25, 0]; d.slots.shimoL = [2.2, 1.2, 0.3, 0]; d.slots.shimoR = [4.6, 0.6, -0.9, 0];
@@ -9687,8 +9741,9 @@ html.gj-big .gj-tool { font-size: 15px; }
     env.sway = []; env.lamps = []; env.drift = [];
     var g = new T.Group(), m = M(), SC = 2.0, P = pathOf(PLAN.route, SC), wd = 2.8, i, s;
     K.pl(g, 260, 260, K.mat(groundCol(env)), 0, -FH, -10);
-    /* 殿舎：壁面だけ（屋根は吹抜）。名前の札を道の近くに */
+    /* 殿舎：行く手の清涼殿だけは、本文に合わせて檜皮葺の屋根も描く。 */
     var labels = [];
+    var destination;
     PLAN.halls.forEach(function (h) {
       var w = h.w * SC - 1.6, dd = h.d * SC - 1.6, x = h.x * SC, z = h.z * SC, wall = K.mat('#ffffff', { map: K.tex.kabe('misu'), side: T.DoubleSide }), wall2 = K.mat('#ffffff', { map: K.tex.kabe('shitomi'), side: T.DoubleSide });
       K.bx(g, w + 1.2, FH + 0.02, dd + 1.2, m.slab, x, -FH / 2, z);
@@ -9696,10 +9751,16 @@ html.gj-big .gj-tool { font-size: 15px; }
       K.vp(g, dd, PH + 0.2, wall, x - w / 2, 0, z, PI / 2, Math.round(dd / KEN), 1); K.vp(g, dd, PH + 0.2, wall2, x + w / 2, 0, z, PI / 2, Math.round(dd / KEN), 1);
       K.bx(g, w + 0.3, 0.3, dd + 0.3, m.nageshi, x, PH + 0.3, z);
       if (h.tree) tree(g, env, h.tree === 'fuji' ? 'kiri' : h.tree, x - w / 2 - 3.2, -FH, z + dd / 2 - 2, 1.1, h.x);
+      if (h.id === 'seiryoden') {
+        var roof = new T.Mesh(K.roof(w + 2.2, dd + 2.2, 3.6), m.hiwada);
+        roof.position.set(x, PH + .46, z); g.add(roof);
+        K.bx(g, .32, .24, dd - .8 * w, m.nageshi, x, PH + 4.06, z);
+        destination = { x: x, z: z, eaves: z - dd / 2, height: PH + 4.06 };
+      }
       /* 道にいちばん近い点に札 */
       var best = null, bd = 1e9;
       for (s = 0; s <= P.len; s += 1.5) { var q = P.at(s), cx = K.clamp(q.x, x - w / 2, x + w / 2), cz = K.clamp(q.z, z - dd / 2, z + dd / 2), di = Math.pow(q.x - cx, 2) + Math.pow(q.z - cz, 2); if (di < bd) { bd = di; best = [cx, cz, s]; } }
-      if (best && bd < 90) { var lb = K.label(h.name.replace(/（.*/, ''), { world: 1.7, depthTest: true, edge: h.col || '#5c3f2a' }); lb.position.set(best[0], PH + 0.5, best[1]); g.add(lb); labels.push({ s: best[2], name: h.name, id: h.id }); }
+      if (best && bd < 90) { var lb = K.label(h.name.replace(/（.*/, ''), { world: 1.7, depthTest: true, edge: h.col || '#5c3f2a' }); lb.position.set(best[0], PH + 0.5, best[1] - (h.id === 'seiryoden' ? 2.0 : 0)); g.add(lb); labels.push({ s: best[2], name: h.name, id: h.id }); }
     });
     /* 廊：道に沿って 1 間ずつ */
     var n = Math.round(P.len / KEN), bl = P.len / n, sides = [];
@@ -9718,7 +9779,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     var e = P.at(P.len), gate = K.grp(g, e.x + e.dx * 1.2, 0, e.z + e.dz * 1.2, -Math.atan2(e.dz, e.dx) + PI / 2);
     K.cy(gate, 0.12, PH + 0.3, m.hashira, -1.5, 0, 0, 8); K.cy(gate, 0.12, PH + 0.3, m.hashira, 1.5, 0, 0, 8); K.bx(gate, 3.2, 0.18, 0.18, m.nageshi, 0, PH + 0.1, 0);
     misu(gate, env, 0, 0, 2.8, 0, 1.2, PH);
-    var d = { g: g, path: P, labels: labels, SC: SC, wd: wd, slots: {}, figScale: 1, shadowR: 16, cam: { t: [0, 0, 0], az: 0, el: 0.5, rh: 8, rv: 6 }, amb: { x: 0, z: 0, r: 10, y: 6 }, follow: 1 };
+    var d = { g: g, destination: destination, path: P, labels: labels, SC: SC, wd: wd, slots: {}, figScale: 1, shadowR: 16, cam: { t: [0, 0, 0], az: 0, el: 0.5, rh: 8, rv: 6 }, amb: { x: 0, z: 0, r: 10, y: 6 }, follow: 1 };
     d.dynRoot = new T.Group(); d.dynRoot.userData.dyn = true; g.add(d.dynRoot);
     K.bake(g); d.sway = env.sway; d.lamps = env.lamps; d.drift = env.drift;
     return d;
@@ -9885,6 +9946,12 @@ html.gj-big .gj-tool { font-size: 15px; }
       var q = P.at(s), d = P.dir(s, 1.4), a = Math.atan2(d[0], d[1]) + yaw, cam = S.camera, eye = 1.36 + Math.sin(bob) * 0.025;
       cam.position.set(q.x, eye, q.z);
       cam.lookAt(q.x + Math.sin(a) * Math.cos(pitch), eye + Math.sin(pitch), q.z + Math.cos(a) * Math.cos(pitch));
+      // 最後の曲がり角からは軒先を見渡す。道の終点は殿舎内なので壁を通り抜けない。
+      if (!narrow && set.destination && s >= s1 - span * .10) {
+        var hall = set.destination;
+        cam.position.set(hall.x + 10, hall.height + 2, hall.eaves - 12);
+        cam.lookAt(hall.x, 2.5, hall.eaves + 3);
+      }
       S.cam.t.set(q.x, 1, q.z); S.cam.dist = 8;
       drawMap();
       if (busy || ended) return;
@@ -10073,7 +10140,7 @@ html.gj-big .gj-tool { font-size: 15px; }
 </script>
 <script>
 /* 3D 舞台の本体 —— window.GENJI.Stage3D（API は docs/CONTRACT.md「舞台 API」）。
- * 吹抜屋台の俯瞰を基本に、focus(人物) で低い視点へなめらかに寄る。
+ * 吹抜屋台の俯瞰を基本に、focus(人物) で構図を切り替え、姿勢に合わせて追尾する。
  * 文字の窓（画面の下 4 割）に隠れないよう、絵の中心を上 6 割の真ん中へずらして描く。
  * 依存: THREE r128, stage3d-kit.js, stage3d-figures.js, stage3d-sets.js, stage3d-activities.js */
 (function (root) {
@@ -10245,7 +10312,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       zoom = S.questionLeft / S.w;
       bottom = 0;
     }
-    S.camera.zoom = zoom;
+    S.camera.zoom = zoom * (S.act ? 1 : S.frameZoom || 1);
     S.camera.setViewOffset(S.w, S.h, x, S.h * (bottom - tf) / 2, S.w, S.h);
     S.camera.updateProjectionMatrix();
   }
@@ -10262,6 +10329,10 @@ html.gj-big .gj-tool { font-size: 15px; }
     var k;
     for (k in S.figs) S.figs[k].forEach(function (f) { f.dispose(); });
     S.figs = {}; S.order = []; S.speaker = null;
+    // 同じ役が次の舞台にいても、前の舞台の追尾位置を引き継がない。
+    S.focusAt = S.focusFig = S.focusOff = S.explicitFig = S.wantSpeaker = null;
+    S.frameZoom = 1;
+    if (S.camera && S.h) viewOffset();
     if (S.set) K.dispose(S.set.g);
     if (S.scene) { S.scene.traverse(function (o) { if (o.geometry && !o.geometry._gjShared) o.geometry.dispose(); if (o.material && !o.material._gjShared && o.material.dispose) o.material.dispose(); if (o.shadow && o.shadow.map) o.shadow.map.dispose(); }); }
     S.set = null; S.scene = null; S.parts = null; S.rain = null; S.mistOn = 0; S.dimOn = 0;
@@ -10304,6 +10375,10 @@ html.gj-big .gj-tool { font-size: 15px; }
     makeParticles();
     (node.cast || []).forEach(function (c) { addFig(typeof c === 'string' ? { id: c } : c); });
     applyTouches();
+    // 初回の寄りでも座位・臥位を反映した頭の位置を使う。
+    S.order.forEach(function (id) {
+      S.figs[id].forEach(function (f) { f.update(0, S.t); f.root.updateMatrixWorld(true); });
+    });
     if (!S.act) { var tf = S.topF; measureTop(); if (tf !== S.topF) resize(); }
     fitWide(true);
     /* 人物の用意より先に話し手が指定されていたら、用意ができたところで寄る */
@@ -10338,7 +10413,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       return n;
     });
     applyTouches();
-    if (S.focusAt) { var fa = S.focusAt; S.focusAt = null; focus(fa); }
+    if (S.focusAt) { var fa = S.focusAt; S.focusAt = null; focus(fa, S.faceFocus); }
   }
 
   /* ---------- 人物 ---------- */
@@ -10364,6 +10439,10 @@ html.gj-big .gj-tool { font-size: 15px; }
       f.root.scale.multiplyScalar(fs);
       var off = (i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.95 : 0) + same * 1.15, ry = sl[2] || 0, back = i ? 0.45 : 0;
       f.root.position.set(sl[0] + (Math.cos(ry) * off - Math.sin(ry) * back) * fs, sl[3] || 0, sl[1] + (-Math.sin(ry) * off - Math.cos(ry) * back) * fs);
+      // 寝姿の枕が母屋と廂の境の柱に重ならないよう、畳の奥へ寄せる。
+      if (pose === 'lie' && at === 'naka' && set.x0 != null && !c.pos) {
+        f.root.position.x += 0.48; f.root.position.z -= 0.32;
+      }
       f.root.rotation.y = ry + (i ? (i % 2 ? -0.25 : 0.25) : 0);
       /* 同じ立ち位置の二人目以降（枕もと・連れ立つ人）は、その立ち位置の一人目の方へ半ば向き直る */
       if (same && !i) { var first = S.order.filter(function (k) { return S.figs[k][0].at === at && !S.figs[k][0].held; })[0], fh = first && headOf(first, new T.Vector3());
@@ -10426,12 +10505,12 @@ html.gj-big .gj-tool { font-size: 15px; }
     Promise.resolve().then(function () { S.explicitFig = null; });
   }
   function speak(id) {
-    var prev = S.speaker; S.wantSpeaker = id || null;
+    S.wantSpeaker = id || null;
     S.speaker = id && S.figs[id] ? id : null;
     for (var k in S.figs) S.figs[k].forEach(function (f, i) { f.speak(k === S.speaker && i === 0); });
     /* 話し手の顔が読めるよう、その人に寄る。節が寄り（at）を指定した直後や遊びの最中は動かさない */
     /* （節が場所へ寄せた直後でも、話し手には寄る。別の人物へ寄せた直後だけは節の指定を優先） */
-    if (S.speaker && S.speaker !== prev && !S.act && S.set && S.focusFig !== S.speaker && !S.explicitFig) focus(S.speaker, true);
+    if (S.speaker && !S.act && S.set && (!S.explicitFig || S.explicitFig === S.speaker) && (S.focusFig !== S.speaker || !S.faceFocus)) focus(S.speaker, true);
   }
   var _v = T ? new T.Vector3() : null, _v2 = T ? new T.Vector3() : null, _v3 = T ? new T.Vector3() : null;
   function headOf(id, v) { var l = S.figs[id]; if (!l) return null; l[0].root.updateMatrixWorld(true); return l[0].headWorld(v || new T.Vector3()); }
@@ -10461,8 +10540,9 @@ html.gj-big .gj-tool { font-size: 15px; }
   function focus(at, face) {
     if (!S.set || S.act) return;
     var c = S.set.cam, fs = S.set.figScale || 1, fd = S.set.focusDist || 5.2;
-    S.focusFig = null; S.faceFocus = !!face;
-    if (!at || at === 'wide') { S.focusAt = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); return; }
+    S.focusFig = S.focusOff = null; S.faceFocus = !!face;
+    S.frameZoom = 1; viewOffset();
+    if (!at || at === 'wide') { S.focusAt = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); snapCam(); return; }
     var narrow = S.camera.aspect < 0.8 ? 1.25 : 1;
     if (S.figs[at]) {
       var f = S.figs[at][0], h = headOf(at, _v), ry = f.root.rotation.y, d = ry - c.az, sc = f.root.scale.x;
@@ -10472,6 +10552,10 @@ html.gj-big .gj-tool { font-size: 15px; }
       var pref = c.az + K.clamp(Math.abs(d) < 1.9 ? d * 0.75 : -Math.sign(d) * (PI - Math.abs(d)) * 0.4, -1.0, 1.0);
       if (face) pref = ry + K.clamp(-d * 0.25, -0.5, 0.5);   /* 話し手：顔の正面側（少し斜め）から */
       var grp = S.figs[at].length > 1, close = (fs < 1.6 || !!face) && !grp;   /* 遠景の舞台（後宮・北山）は全身の寄り。話し手へは胸から上。何人かの組（上達部など）は皆を収める */
+      // 垣の外で覗く源氏は、垣と同じ側から横顔を捉える。
+      var peeking = f.at === 'kaki' || f.at === 'kakiL';
+      if (peeking) pref = f.at === 'kaki' ? 1.55 : -1.55;
+      if (f.pose === 'lie' && S.set.x0 != null) pref = 1.7;
       if (grp) pref = ry + K.clamp(-d * 0.25, -0.5, 0.5);
       /* 寄り：顔が読める胸から上（スマホでも顔が小さくならないよう、以前より詰める） */
       var rv = close ? 0.31 * sc : 1.4 * sc, rh = rv * 1.15;
@@ -10562,6 +10646,7 @@ html.gj-big .gj-tool { font-size: 15px; }
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
           var az = pref + offs[i], el = els[j], ce = Math.cos(el), dd = dist * kd * narrow;
           var cx = h.x + dd * Math.sin(az) * ce, cy = ty + dd * Math.sin(el), cz = h.z + dd * Math.cos(az) * ce;
+          if (peeking && cz < f.root.position.z - 0.24) continue;
           if (courtPair && (kd < 1 || blocked(cx, cy, cz, mh.x, mh.y, mh.z))) continue;
           if (behindBlind && cx >= S.set.x0 - 0.06) continue;
           if (pass[2] && !clearOutline(cx, cy, cz)) continue;
@@ -10572,6 +10657,28 @@ html.gj-big .gj-tool { font-size: 15px; }
       });
       if (!best) best = [pref, 0.75, dist * narrow];
       S.figOcc = null;
+      // 画面上で冠と髪の上端を確認。二人の高低差、手前に並んだ人の遠近差も含める。
+      var right = new T.Vector3(Math.cos(best[0]), 0, -Math.sin(best[0]));
+      var back = new T.Vector3(Math.sin(best[0]) * Math.cos(best[1]), Math.sin(best[1]), Math.cos(best[0]) * Math.cos(best[1]));
+      var up = new T.Vector3().crossVectors(back, right);
+      var centre = new T.Vector3(h.x, ty, h.z);
+      var height = Math.max(0.25, 1 - S.panel - (S.topF || 0));
+      function keepHead(o) {
+        o.root.updateMatrixWorld(true);
+        var p = o.headWorld(new T.Vector3()), unit = o.root.scale.x;
+        var top = p.y + 0.17 * unit;
+        if (o.headG) {
+          _hb.setFromObject(o.headG);
+          if (!_hb.isEmpty()) top = K.clamp(_hb.max.y, p.y + 0.1 * unit, p.y + 0.55 * unit);
+        }
+        p.y = top; p.sub(centre);
+        var span = Math.max(0.1, best[2] - p.dot(back) - 0.13 * unit) * tanF();
+        S.frameZoom = Math.min(S.frameZoom, span * height / Math.max(.01, p.dot(up) + .055 * unit),
+          span * S.camera.aspect / (Math.abs(p.dot(right)) + .19 * unit));
+      }
+      S.figs[at].forEach(keepHead);
+      if (mh) keepHead(S.figs[mate][0]);
+      viewOffset();
       S.goal.t.set(h.x, ty, h.z); S.goal.az = best[0]; S.goal.el = best[1]; S.goal.dist = best[2];
       var h0 = headOf(at, _v2); S.focusOff = new T.Vector3(h.x - h0.x, ty - h0.y, h.z - h0.z);   /* 頭から見た目標のずれ（二人を収めるときは二人のあいだ） */
     } else if (S.set.slots[at]) {
@@ -10580,7 +10687,9 @@ html.gj-big .gj-tool { font-size: 15px; }
       if (who) { focus(who); return; }
       var s = S.set.slots[at]; S.focusAt = at;
       S.goal.t.set(s[0], (s[3] || 0) + 0.6 * fs, s[1]); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = fd * 1.5 * narrow;
-    }
+    } else { focus('wide'); return; }
+    // 節の切替で柱・簾を横切らず、新しい画角から姿勢の追尾を始める。
+    snapCam();
   }
   /* 冠・烏帽子・髪のいちばん上（世界の y） */
   var _hb = T ? new T.Box3() : null;
@@ -10593,9 +10702,9 @@ html.gj-big .gj-tool { font-size: 15px; }
     var c = S.set.cam, cx = 0, cy = 0, cz = 0, r = 0, sc = 1, n = ids.length;
     ids.forEach(function (k) { var p = headOf(k, _v2); cx += p.x / n; cy += p.y / n; cz += p.z / n; sc = S.figs[k][0].root.scale.x || 1; });
     ids.forEach(function (k) { var p = headOf(k, _v2); r = Math.max(r, Math.sqrt((p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz))); });
-    S.focusAt = null; S.focusFig = null;
+    S.focusAt = null; S.focusFig = null; S.frameZoom = 1; viewOffset();
     /* 頭の上に、矢印の弧と凡例のための余白を残す（目標を上げ、縦にも広めに） */
-    S.goal.t.set(cx, cy + 0.12 * sc, cz); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = Math.max(3, fitDist(r + 0.6 * sc, 1.15 * sc + r * 0.4));
+    S.goal.t.set(cx, cy + 0.12 * sc, cz); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = Math.max(3, fitDist(r + 0.6 * sc, 1.15 * sc + r * 0.4)); snapCam();
   }
   function applyCam(dt) {
     var c = S.cam, g = S.goal, k = 1 - Math.exp(-dt * 3.2);
@@ -12149,12 +12258,14 @@ html.gj-big .gj-tool { font-size: 15px; }
     var fo = el.reveal.hidden && !el.panel.hidden && !el.float.hidden && el.float.querySelector('.gj-float-opts'), h = fo ? fo.offsetHeight + 6 : 0;
     // 速く読み進めても、前の場面のメーター通知が選択肢の上に残らないようにする。
     if (fo && el.notes.childElementCount) el.notes.replaceChildren();
-    var side = fo && root.matchMedia && root.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
+    var reserve = fo || (el.reveal.hidden && !el.panel.hidden && el.panel.classList.contains('gj-p-fb'));
+    var side = reserve && root.matchMedia && root.matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
     document.documentElement.style.setProperty('--gj-float-h', h + 'px');
-    el.root.classList.toggle('gj-answering', !!fo);
+    el.root.classList.toggle('gj-answering', !!reserve);
+    if (reserve && !fo) el.float.style.setProperty('--gj-feedback-height', el.panel.offsetHeight + 'px');
     if (G.stage && G.stage.questionRoom) {
-      var top = fo ? el.panel.getBoundingClientRect().top - el.wtabs.parentNode.offsetHeight : 0;
-      G.stage.questionRoom(fo && !side ? Math.max(1, top) : 0, side ? el.panel.getBoundingClientRect().left : 0);
+      var top = reserve ? el.panel.getBoundingClientRect().top - el.wtabs.parentNode.offsetHeight : 0;
+      G.stage.questionRoom(reserve && !side ? Math.max(1, top) : 0, side ? el.panel.getBoundingClientRect().left : 0);
     }
     if (fo) choiceGuide(fo.querySelector('.gj-choice-list'));
     checkMore();
@@ -12284,9 +12395,9 @@ html.gj-big .gj-tool { font-size: 15px; }
         chapterArt(c.id) + '<span class="gj-chap-t">' + esc(c.title) + '</span>' +
         '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖' + (c.hasSave ? '<i class="gj-chip-s">途中</i>' : '') + (done ? '<i class="gj-chip-s done">読了</i>' : '') + '</span>' +
         '<span class="gj-chap-b"><b>' + esc(c.sub || '') + '</b><small>' + esc(c.povNote || '') + '</small>' +
-        '<span class="gj-chap-p">' + (c.total ? bar(c.cleared, c.total) + '<em>段 ' + c.cleared + '／' + c.total + '</em>' : '') + (c.rate != null ? '<em>読解 ' + c.rate + '％</em>' : '') + (c.endings ? '<em>結末 ' + c.endings + '</em>' : '') + '</span></span></button>';
+        '<span class="gj-chap-p">' + (c.total ? bar(c.cleared, c.total) + '<em>段 ' + c.cleared + '／' + c.total + '</em>' : '') + (c.rate != null ? '<em>累計読解率 ' + c.rate + '％</em>' : '') + (c.endings ? '<em>結末 ' + c.endings + '</em>' : '') + '</span></span></button>';
     }).join('') + '</div>';
-    if (m.chapters.some(function (c) { return c.rate != null; })) k += '<p class="gj-title-note">読解率は結末まで読み終えた回の累計です。</p>';
+    if (m.chapters.some(function (c) { return c.rate != null; })) k += '<p class="gj-title-note">累計読解率は、各帖で結末まで読み終えた回の一度目の答えを通算した割合です。</p>';
     k += '<div class="gj-title-foot"><button type="button" class="gj-btn" data-gj="zukan">図鑑</button><button type="button" class="gj-btn" data-gj="howto">遊び方</button><button type="button" class="gj-btn" data-gj="settings">設定</button></div>' +
       '<div class="gj-title-snd" role="group" aria-label="音">' + sndChip('bgm', '音楽', m.bgm) + sndChip('sound', '効果音', m.sound) + '</div>' +
       '<p class="gj-title-note">記録はこの端末のブラウザにだけ保存されます。原文の引用は紫の明朝、創作の地の文・台詞は墨色で区別しています。</p></div></div>';
@@ -12316,7 +12427,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       '<p class="gj-pov">' + (G.Study ? G.Study.sealHTML(c.pov) : '') + esc(c.povNote || '') + '</p>' +
       '<p class="gj-intro">' + rich(c.intro || '') + '</p>' +
       (c.id === 'kiritsubo' ? '<p class="gj-title-note">入内や再出仕を断り続けると異聞に進みます。上の数字を押すと、帝の寵愛・周囲の非難・更衣の体調を確認できます。</p>' :
-        c.id === 'wakamurasaki' ? '<p class="gj-title-note">垣間見で少女がこちらを向いたとき、気配が5以上なら異聞に進みます。上の数字を押すと意味がわかります。</p>' : '') +
+        c.id === 'wakamurasaki' ? '<p class="gj-title-note">出立や垣間見での行動によって気配が増えます。少女がこちらを向いた場面の決断後、気配が5以上なら異聞に進みます。</p>' : '') +
       '<div class="gj-chapter-go">' +
       (m.hasSave ? '<button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(c.id) + '">続きから<small>' + esc(m.where || '') + '</small></button>' : '') +
       '<button type="button" class="gj-btn' + (m.hasSave ? '' : ' gold') + '" data-gj="start" data-ch="' + esc(c.id) + '">はじめから読む</button>' + reviewButton(c.id) + '</div>' +
@@ -12348,14 +12459,15 @@ html.gj-big .gj-tool { font-size: 15px; }
       '<h1>' + rich(e.title || m.ch.title) + '</h1><p class="gj-end-ch">' + esc(m.ch.title) + '　' + esc(m.ch.sub || '') + '</p></div><div class="gj-end-x">' + rich(e.x || '') + '</div>' +
       (m.resume ? '<div class="gj-title-foot"><button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(m.ch.id) + '">本文の分岐に戻る</button></div><p class="gj-title-note">ここまでの記録を残し、物語の続きを読めます。</p>' : '') +
       '<div class="gj-end-stats"><div class="main"><small>今回の読解率（一度目の答え）</small><b>' + (rate == null ? '—' : rate + '<s>％</s>') + '</b><span>' + (m.q ? m.ok + '／' + m.q + ' 問' : '設問なし') + '</span></div>' +
+      (m.totalQ ? '<div><small>累計読解率（読了した回）</small><b>' + pct(m.totalOk, m.totalQ) + '<s>％</s></b><span>' + m.totalOk + '／' + m.totalQ + ' 問</span></div>' : '') +
       '<div><small>綴じた原文</small><b>' + m.bound + '<s>／' + m.genTotal + '</s></b><span>段</span></div>' +
       (m.meters || []).map(function (x) { return '<div class="t-' + esc(x.tone || 'good') + '"><small>' + esc(x.name) + '</small><b>' + x.val + '<s>／' + x.max + '</s></b>' + bar(x.val - (x.min || 0), (x.max - (x.min || 0)) || 1) + '</div>'; }).join('') + '</div>';
     if (m.acts && m.acts.some(function (a) { return a.q; })) k += '<h2 class="gj-h">段ごとの読解<small>一度目の答えで数えます</small></h2><ul class="gj-end-acts">' + m.acts.filter(function (a) { return a.q; }).map(function (a) {
       return '<li><span>' + esc(a.title) + '</span>' + bar(a.ok, a.q) + '<b>' + a.ok + '／' + a.q + '</b></li>';
     }).join('') + '</ul>';
-    if (m.picks && m.picks.length) k += '<h2 class="gj-h">あなたの読みと決断<small>○ 一度目で読めた　△ 読み直した　◇ 決断</small></h2><ol class="gj-picks">' + m.picks.map(function (p) {
+    if (m.picks && m.picks.length) k += '<h2 class="gj-h">あなたの読みと決断<small>○ 一度目で正解　△ 一度目で不正解　◇ 決断</small></h2><ol class="gj-picks">' + m.picks.map(function (p) {
       var c = p.k === 'judge' ? 'judge' : p.ok ? 'ok' : 'ng';
-      return '<li class="' + c + '"><i class="gj-pk" aria-label="' + (c === 'ok' ? '一度目で正しく読めた' : c === 'ng' ? '読み直した' : '決断') + '">' + (c === 'ok' ? '○' : c === 'ng' ? '△' : '◇') + '</i><div><small>' + esc(ASK[p.k] || '') + '</small><p>' + esc(p.q) + '</p><b>' + esc(p.a) + '</b>' + readingNotes(p).map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div></li>';
+      return '<li class="' + c + '"><i class="gj-pk" aria-label="' + (c === 'ok' ? '一度目で正しく読めた' : c === 'ng' ? '一度目で不正解' : '決断') + '">' + (c === 'ok' ? '○' : c === 'ng' ? '△' : '◇') + '</i><div><small>' + esc([p.act, p.source, ASK[p.k]].filter(Boolean).join('　')) + '</small><p>' + esc(p.q) + '</p><b>' + esc(p.a) + '</b>' + readingNotes(p).map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div></li>';
     }).join('') + '</ol>';
     if (m.furikaeri && m.furikaeri.length) k += '<h2 class="gj-h">ふり返り<small>話し合ってみよう・書いてみよう</small></h2><ol class="gj-furikaeri">' + m.furikaeri.map(function (f) { return '<li><p>' + rich(f) + '</p><div class="gj-write" aria-hidden="true"></div></li>'; }).join('') + '</ol>';
     k += '<div class="gj-end-out">' + reviewButton(m.ch.id) + '<button type="button" class="gj-btn" data-gj="copy">学習記録をコピー</button><button type="button" class="gj-btn" data-gj="print">印刷する</button><span class="gj-title-note">ノートや提出用の文書に貼りつけられます。</span></div>';
@@ -12370,12 +12482,13 @@ html.gj-big .gj-tool { font-size: 15px; }
     L.push('源氏物語「' + m.ch.title + '」　学習記録');
     L.push('結末：' + G.plain(e.title || '読了') + (e.kind === 'ibun' ? '（異聞）' : ''));
     L.push('今回の読解率（一度目の答え）：' + (rate == null ? '—' : rate + '％（' + m.ok + '／' + m.q + '問）') + '　綴じた原文：' + m.bound + '／' + m.genTotal + '段');
+    if (m.totalQ) L.push('累計読解率（読了した回）：' + pct(m.totalOk, m.totalQ) + '％（' + m.totalOk + '／' + m.totalQ + '問）');
     (m.acts || []).filter(function (a) { return a.q; }).forEach(function (a) { L.push('　' + G.plain(a.title) + '：' + a.ok + '／' + a.q); });
     if (m.picks && m.picks.length) {
       L.push('', '■ わたしの読みと決断');
       m.picks.forEach(function (p, i) {
         var mk = p.k === 'judge' ? '◇' : p.ok ? '○' : '△';
-        L.push((i + 1) + '. ' + mk + '［' + (ASK[p.k] || '') + '］' + p.q, '　→ ' + p.a + readingNotes(p).map(function (s) { return '（' + s + '）'; }).join(''));
+        L.push((i + 1) + '. ' + mk + '［' + [p.act, p.source, ASK[p.k]].filter(Boolean).join('　') + '］' + p.q, '　→ ' + p.a + readingNotes(p).map(function (s) { return '（' + s + '）'; }).join(''));
       });
     }
     if (m.furikaeri && m.furikaeri.length) {
@@ -12534,7 +12647,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       (n.hint ? '<div class="gj-hint" hidden><b>着眼点</b><p>' + rich(n.hint) + '</p></div>' : '') +
       '<p class="gj-askfoot">' + (n.k === 'judge' ? '<span class="gj-judge-p">あなたなら、どうする？</span>' : '') + '<span class="gj-keyhint">1〜' + m.order.length + ' キーでも選べます</span></p></div>';
     var float = (n.stem ? '<div class="gj-stem-wrap gj-stem-float" role="note" aria-label="問う原文">' + stem + '</div>' : '') +
-      '<div class="gj-float-opts"><div class="gj-choose">' + (n.stem ? '③' : '②') + ' 答えを選ぶ<button type="button" class="gj-choice-page" hidden></button></div><div class="gj-choice-list">' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
+      '<div class="gj-float-opts"><div class="gj-choose">' + (n.stem ? '③' : '②') + (n.o.filter(function (o) { return o.ok; }).length > 1 ? ' 根拠のある読みを一つ選ぶ' : ' 答えを選ぶ') + '<button type="button" class="gj-choice-page" hidden></button></div><div class="gj-choice-list">' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
       m.order.map(function (i, kk) { return optHTML(n, n.o[i], i, kk); }).join('') + '</div></div></div>';
     var tabs = n.hint ? '<button type="button" class="gj-wtab gj-hint-b" data-gj="hint" aria-pressed="false" title="着眼点（ヒント）を見る"><i aria-hidden="true">？</i><span>ヒント</span></button>' : '';
     setBody({ who: n.w ? speakerHTML(n.w, m.pov, null, tag) : speakerHTML(null, null, null, tag), tabs: tabs, body: body, float: float }, 'gj-p-ask' + (n.stem ? ' gj-with-source' : '') + (n.k === 'judge' ? ' gj-p-judge' : ''));
@@ -12595,7 +12708,6 @@ html.gj-big .gj-tool { font-size: 15px; }
     el.float.hidden = !el.float.querySelector('.gj-stem-float');
     el.panel.classList.toggle('gj-has-float', !el.float.hidden);
     el.panel.classList.remove('gj-noact', 'gj-with-source');
-    floatRoom();
     var slot = el.body.querySelector('.gj-fb-slot');
     if (slot) slot.innerHTML = feedbackHTML(n, m);
     var hint = el.body.querySelector('.gj-hint'); if (hint) hint.hidden = true;
@@ -12603,9 +12715,10 @@ html.gj-big .gj-tool { font-size: 15px; }
     el.panel.classList.add('gj-p-fb');
     tabs('');
     el.wact.innerHTML = nav('next', '次へ'); el.wact.hidden = false;
-    into(el.body.querySelector('.gj-fb'), true);
+    el.body.scrollTop = 0;
+    el.body._pageTo = null;
     sfx(m.ok ? 'ok' : 'ng');
-    checkMore(); focusNext();
+    floatRoom(); focusNext();
   }
   function reviewHTML(m) {
     if (!m.n) {
@@ -12615,7 +12728,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     }
     var n = m.n, answered = m.choice !== null;
     var k = '<p class="gj-title-note">' + (m.at + 1) + '／' + m.total + '問　' + esc(m.act) + '</p>' +
-      '<div class="gj-ask">' + questionHTML(n, m.pov) + '<div class="gj-opts' + (answered ? ' answered' : '') + (n.k === 'subject' ? ' subject' : '') + '">' +
+      '<div class="gj-ask">' + questionHTML(n, m.pov) + (n.o.filter(function (o) { return o.ok; }).length > 1 ? '<p class="gj-title-note">根拠のある読みを一つ選んでください。</p>' : '') + '<div class="gj-opts' + (answered ? ' answered' : '') + (n.k === 'subject' ? ' subject' : '') + '">' +
       m.order.map(function (i, k) { return optHTML(n, n.o[i], i, k, m.choice); }).join('') + '</div>';
     if (answered) k += feedbackHTML(n, { ok: !!n.o[m.choice].ok }) +
       nav('review-next', m.at + 1 < m.total ? '次の問いへ' : '結果を見る', '<span></span>');
@@ -12765,6 +12878,7 @@ html.gj-big .gj-tool { font-size: 15px; }
       R('進める', '文字の窓をタップ、または「次へ」。Enter・スペースキーでも進みます。文字が出ている途中で押すと、まず全文が出ます。') +
       R('原文と創作', '<span class="gj-tag gen">原文</span> の札がついた紫の文は、『源氏物語』の校訂本文からの引用です。表記は一部整えています。教科書によって本文や採録範囲が異なります。墨色の地の文・台詞は、場面をつかむための創作です。') +
       R('問い', '「読解」「主語」「敬意の方向」「心情」「決断」「和歌」の 6 種類（問いの左上の札に出ます）。授業モードでは、一度目に読み違えると答えは出さず、着眼点（ヒント）を見て選び直せます。読解率は一度目の答えで数えます。') +
+      R('異聞への分かれ道', '桐壺では入内や再出仕を断り続けると異聞に進みます。若紫では出立や垣間見で気配が増えます。第三段で少女がこちらを向いた場面の決断後、気配が5以上なら「下ろされた簾」に進みます。第五段や終からは分岐しません。') +
       R('敬意の方向', '<span class="gj-legend inline"><span class="k-sonkei"><i></i>尊敬</span><span class="k-kenjo"><i></i>謙譲</span><span class="k-teinei"><i></i>丁寧</span></span> 答えたあと、舞台の人物の間に矢印が出ます。') +
       R('帳面', '上の「原文帳」に読んだ原文が綴じられます。現代語訳・語注・品詞分解・敬語の層を重ねて読めます。「履歴」で、これまでの文と自分の答えを読み返せます。') +
       R('舞台を見る', '「文字を隠す」（H キー）で、文字の窓を隠して舞台だけを眺められます。') +
@@ -13295,7 +13409,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   /* ---------- 問い ---------- */
   function optLabel(o) { return o ? (o.c && !o.x ? ((G.chars[o.c] || {}).name || o.c) : G.plain(o.x || '')) : ''; }
   function askOrder(n, key) {
-    return G.Games.shuffle(n.o.map(function (o, i) { return i; }), key + ':' + st.seed);
+    return G.Games.shuffle(n.o.map(function (o, i) { return i; }), st.ch + ':' + key);
   }
   function doAsk(n, key, resuming) {
     mode = 'ask';
@@ -13330,7 +13444,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     var to;
     if (!SCORED[n.k]) {
       // 決断：正誤を数えない。選んだ道へ進む
-      st.picks.push({ k: n.k, q: G.plain(n.q), a: optLabel(o) });
+      st.picks.push({ key: key, k: n.k, q: G.plain(n.q), a: optLabel(o) });
       logLine(chapterNow().pov, optLabel(o), 0, 'a', -1);
       apply(o, 'あなたの決断');
       to = o.go || nextOf(key);
@@ -13357,7 +13471,7 @@ html.gj-big .gj-tool { font-size: 15px; }
     apply(eff, firstOk ? '読み解いた' : '読み違えた');
     to = eff.go || nextOf(key);
     var first = retried ? n.o[p.first] : o;
-    st.picks.push({ k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: rights.map(optLabel).join('／'),
+    st.picks.push({ key: key, k: n.k, q: G.plain(n.q), a: optLabel(first), ok: firstOk, right: rights.map(optLabel).join('／'),
       retry: retried ? optLabel(o) : null });
     logLine(chapterNow().pov, optLabel(o), 0, 'a', o.ok ? (retried ? 2 : 1) : 0);
     st.phase = { node: key, kind: 'feedback', choice: i, ok: !!o.ok, retried: retried, after: to, r: eff.r || null, rw: eff.rw || null };
@@ -13375,7 +13489,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   function drawReview(opening) {
     var r = review, e = r.items[r.at], n = e && e.n;
     var html = UI.reviewHTML({ act: e && e.act.title, n: n, at: r.at, total: r.items.length, correct: r.correct,
-      order: n && G.Games.shuffle(n.o.map(function (o, i) { return i; }), e.key + ':' + r.seed),
+      order: n && G.Games.shuffle(n.o.map(function (o, i) { return i; }), r.ch + ':' + e.key),
       choice: r.choice, hinted: r.hinted, pov: G.chapters[r.ch].pov });
     if (opening) UI.modal({ id: 'review', title: G.chapters[r.ch].title + '　読み違えた問いの復習', html: html });
     else UI.modalBody(html);
@@ -13383,7 +13497,7 @@ html.gj-big .gj-tool { font-size: 15px; }
   }
   function openReview(chId) {
     var ix = index(chId), missed = chMeta(chId).missed;
-    review = { ch: chId, at: 0, correct: 0, choice: null, hinted: false, seed: Math.floor(Math.random() * 1e9),
+    review = { ch: chId, at: 0, correct: 0, choice: null, hinted: false,
       items: ix.keys.map(function (key) { return ix.map[key]; }).filter(function (e) {
         return missed[e.key] > 0 && e.n.t === 'ask' && SCORED[e.n.k];
       }) };
@@ -13506,7 +13620,18 @@ html.gj-big .gj-tool { font-size: 15px; }
     }
     saveMeta();
     screenNow = 'end';
-    UI.ending({ ch: ch, ending: e, resume: !!resume, q: st.q, ok: st.ok, picks: st.picks, meters: meterList(), furikaeri: ch.furikaeri || [],
+    var ix = index(st.ch), legacy = Object.create(null);
+    ix.keys.forEach(function (key) {
+      var item = ix.map[key];
+      if (item.n.t === 'ask') legacy[G.plain(item.n.q)] = item;
+    });
+    var picks = st.picks.map(function (p) {
+      var item = p.key ? ix.map[p.key] : legacy[p.q];
+      if (!item || item.n.t !== 'ask') return null;
+      return Object.assign({}, p, { act: item.act.title, source: item.n.source });
+    }).filter(Boolean);
+    UI.ending({ ch: ch, ending: e, resume: !!resume, q: st.q, ok: st.ok, totalQ: cm.q || 0, totalOk: cm.ok || 0,
+      picks: picks, meters: meterList(), furikaeri: ch.furikaeri || [],
       acts: (ch.acts || []).map(function (a) { var x = st.astat[a.id]; return { id: a.id, title: a.title, q: x ? x[0] : 0, ok: x ? x[1] : 0 }; }),
       bound: (ch.genbun || []).filter(function (g) { return cm.gen[g.id]; }).length, genTotal: (ch.genbun || []).length });
   }
@@ -13672,7 +13797,7 @@ html.gj-big .gj-tool { font-size: 15px; }
         return '<div class="gj-gauge' + (id === m.id ? ' current' : '') + '"><b>' + G.esc(m.name) + '　' + m.val + '／' + m.max + '</b><p>' + G.esc(m.desc || '') + '</p></div>';
       }).join('');
       var how = ch.id === 'kiritsubo' ? '入内や再出仕を断り続けると異聞へ進みます。三つの数値は更衣の境遇を示します。' :
-        ch.id === 'wakamurasaki' ? '少女がこちらを向いた場面の決断後、気配が5以上なら異聞へ進みます。心ひかれは源氏の気持ちを示します。' : '';
+        ch.id === 'wakamurasaki' ? '出立や垣間見での行動によって気配が増えます。少女がこちらを向いた場面の決断後、気配が5以上なら異聞へ進みます。心ひかれは源氏の気持ちを示します。' : '';
       UI.modal({ id: 'meters', title: '数値の見方', html: list + '<p>「異聞」は原文とは異なる結末です。' + how + (classroom() ? '授業モードでは異聞から本文に戻れます。' : '') + '</p><p>読解率は読解問題に一度目で正解した割合です。登場人物として行動を選ぶ「決断」は採点に含みません。</p>' });
     },
     hide: function () { UI.textHidden(true); },

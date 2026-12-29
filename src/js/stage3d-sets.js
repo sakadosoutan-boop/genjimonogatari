@@ -462,7 +462,7 @@
     /* 夕暮れの霞 */
     kasumi(g, env, -2, 1.8, FENCE_Z + 3.5, 26, 5); kasumi(g, env, 5, 2.6, -7, 30, 7);
     /* kamiR：尼君のすぐそば（左前、同じ畳の上）。若紫が尼君の方へ半ば向いて座る（髪をなでられる距離） */
-    d.slots.kami = [-0.7, 0.75, 0.75, 0.065]; d.slots.kamiL = [-2.3, 0.6, 1.4, 0]; d.slots.kamiR = [-0.16, 0.82, -0.95, 0.065];
+    d.slots.kami = [-0.7, 0.75, 0.75, 0.065]; d.slots.kamiL = [-2.3, 0.6, 1.4, 0]; d.slots.kamiR = [0.04, 1.03, -0.85, 0.065];
     /* naka・shimo は上座（kami の僧都・尼君）の方へ向く（客と主が向き合って話す） */
     d.slots.naka = [1.7, -1.1, -0.62, 0.065]; d.slots.nakaL = [0.2, -1.6, 0.4, 0]; d.slots.nakaR = [3.0, -1.4, -0.2, 0];
     d.slots.shimo = [3.3, 0.9, -1.25, 0]; d.slots.shimoL = [2.2, 1.2, 0.3, 0]; d.slots.shimoR = [4.6, 0.6, -0.9, 0];
@@ -761,8 +761,9 @@
     env.sway = []; env.lamps = []; env.drift = [];
     var g = new T.Group(), m = M(), SC = 2.0, P = pathOf(PLAN.route, SC), wd = 2.8, i, s;
     K.pl(g, 260, 260, K.mat(groundCol(env)), 0, -FH, -10);
-    /* 殿舎：壁面だけ（屋根は吹抜）。名前の札を道の近くに */
+    /* 殿舎：行く手の清涼殿だけは、本文に合わせて檜皮葺の屋根も描く。 */
     var labels = [];
+    var destination;
     PLAN.halls.forEach(function (h) {
       var w = h.w * SC - 1.6, dd = h.d * SC - 1.6, x = h.x * SC, z = h.z * SC, wall = K.mat('#ffffff', { map: K.tex.kabe('misu'), side: T.DoubleSide }), wall2 = K.mat('#ffffff', { map: K.tex.kabe('shitomi'), side: T.DoubleSide });
       K.bx(g, w + 1.2, FH + 0.02, dd + 1.2, m.slab, x, -FH / 2, z);
@@ -770,10 +771,16 @@
       K.vp(g, dd, PH + 0.2, wall, x - w / 2, 0, z, PI / 2, Math.round(dd / KEN), 1); K.vp(g, dd, PH + 0.2, wall2, x + w / 2, 0, z, PI / 2, Math.round(dd / KEN), 1);
       K.bx(g, w + 0.3, 0.3, dd + 0.3, m.nageshi, x, PH + 0.3, z);
       if (h.tree) tree(g, env, h.tree === 'fuji' ? 'kiri' : h.tree, x - w / 2 - 3.2, -FH, z + dd / 2 - 2, 1.1, h.x);
+      if (h.id === 'seiryoden') {
+        var roof = new T.Mesh(K.roof(w + 2.2, dd + 2.2, 3.6), m.hiwada);
+        roof.position.set(x, PH + .46, z); g.add(roof);
+        K.bx(g, .32, .24, dd - .8 * w, m.nageshi, x, PH + 4.06, z);
+        destination = { x: x, z: z, eaves: z - dd / 2, height: PH + 4.06 };
+      }
       /* 道にいちばん近い点に札 */
       var best = null, bd = 1e9;
       for (s = 0; s <= P.len; s += 1.5) { var q = P.at(s), cx = K.clamp(q.x, x - w / 2, x + w / 2), cz = K.clamp(q.z, z - dd / 2, z + dd / 2), di = Math.pow(q.x - cx, 2) + Math.pow(q.z - cz, 2); if (di < bd) { bd = di; best = [cx, cz, s]; } }
-      if (best && bd < 90) { var lb = K.label(h.name.replace(/（.*/, ''), { world: 1.7, depthTest: true, edge: h.col || '#5c3f2a' }); lb.position.set(best[0], PH + 0.5, best[1]); g.add(lb); labels.push({ s: best[2], name: h.name, id: h.id }); }
+      if (best && bd < 90) { var lb = K.label(h.name.replace(/（.*/, ''), { world: 1.7, depthTest: true, edge: h.col || '#5c3f2a' }); lb.position.set(best[0], PH + 0.5, best[1] - (h.id === 'seiryoden' ? 2.0 : 0)); g.add(lb); labels.push({ s: best[2], name: h.name, id: h.id }); }
     });
     /* 廊：道に沿って 1 間ずつ */
     var n = Math.round(P.len / KEN), bl = P.len / n, sides = [];
@@ -792,7 +799,7 @@
     var e = P.at(P.len), gate = K.grp(g, e.x + e.dx * 1.2, 0, e.z + e.dz * 1.2, -Math.atan2(e.dz, e.dx) + PI / 2);
     K.cy(gate, 0.12, PH + 0.3, m.hashira, -1.5, 0, 0, 8); K.cy(gate, 0.12, PH + 0.3, m.hashira, 1.5, 0, 0, 8); K.bx(gate, 3.2, 0.18, 0.18, m.nageshi, 0, PH + 0.1, 0);
     misu(gate, env, 0, 0, 2.8, 0, 1.2, PH);
-    var d = { g: g, path: P, labels: labels, SC: SC, wd: wd, slots: {}, figScale: 1, shadowR: 16, cam: { t: [0, 0, 0], az: 0, el: 0.5, rh: 8, rv: 6 }, amb: { x: 0, z: 0, r: 10, y: 6 }, follow: 1 };
+    var d = { g: g, destination: destination, path: P, labels: labels, SC: SC, wd: wd, slots: {}, figScale: 1, shadowR: 16, cam: { t: [0, 0, 0], az: 0, el: 0.5, rh: 8, rv: 6 }, amb: { x: 0, z: 0, r: 10, y: 6 }, follow: 1 };
     d.dynRoot = new T.Group(); d.dynRoot.userData.dyn = true; g.add(d.dynRoot);
     K.bake(g); d.sway = env.sway; d.lamps = env.lamps; d.drift = env.drift;
     return d;

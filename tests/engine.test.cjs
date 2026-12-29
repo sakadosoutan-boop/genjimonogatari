@@ -491,3 +491,34 @@ test('並べ替え：▲▼で一つずつ動き、押したボタンにフォ�
   assert.equal((await result).ok, true);
   w.close();
 });
+
+test('若紫の序は出典を明示し、同じ問いの選択肢番号をモード間で保つ', () => {
+  const w = boot(), E = w.GENJI.Engine, d = w.document;
+  const ix = E._index('wakamurasaki');
+  const question = ix.keys.find((key) => ix.map[key].n.source && ix.map[key].n.k === 'kokoro');
+  const ending = ix.keys.find((key) => ix.map[key].n.t === 'end' && ix.map[key].n.e !== 'w-ibun');
+  const order = () => Array.from(d.querySelectorAll('.gj-opt[data-i]'), (b) => b.getAttribute('data-i'));
+  E.start('wakamurasaki');
+  E._go(question);
+  const classroomOrder = order();
+  assert.match(d.querySelector('.gj-choose').textContent, /根拠のある読みを一つ選ぶ/);
+  E.pick(0);
+  E._state().picks.push({key:'k1#12',q:'別帖の記録',a:'別帖の答え'});
+  E._go(ending);
+  assert.doesNotMatch(d.querySelector('.gj-picks').textContent, /別帖の記録/);
+  assert.match(d.querySelector('.gj-picks').textContent, /十八の春.*桐壺からの引用/);
+  assert.match(w.GENJI.UI.summaryText(), /累計読解率.*100％/);
+  E.title();
+  d.querySelector('.gj-seg[data-v="0"]').click();
+  E.start('wakamurasaki');
+  E._go(question);
+  assert.deepEqual(order(), classroomOrder);
+  E.pick(2);
+  E._go(ending);
+  const stats = d.querySelector('.gj-end-stats').textContent;
+  assert.match(stats, /今回の読解率.*0％/);
+  assert.match(stats, /累計読解率.*50％/);
+  E.title();
+  assert.match(d.querySelector('.gj-chap[data-ch="wakamurasaki"]').textContent, /累計読解率 50％/);
+  w.close();
+});

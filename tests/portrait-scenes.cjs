@@ -2,6 +2,9 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const scenes = [
+  ['genji', 'sato', 'night', 'genji:naka:lie koremitsu:shimo:sit'],
+  ['genji', 'soubou', 'dusk', 'genji:kaki:peek koremitsu:kakiL:peek amagimi:kami:pray'],
+  ['myobu', 'seiryoden', 'night', 'mikado:kami:sit myobu:shimo:stand'],
   ['koui', 'kiritsubo', 'day', 'koui:naka:sit nyobo:shimoL:sit'],
   ['fujitsubo', 'seiryoden', 'day', 'mikado:kami:sit fujitsubo:misu:fan wakamiya:naka:sit:warawa'],
   ['murasaki', 'soubou', 'dusk', 'genji:kaki:peek koremitsu:kakiL:peek amagimi:kami:pray otona:nakaL:sit shonagon:nakaR:sit warawabe:sunoko:stand murasaki:to:run'],
@@ -19,8 +22,11 @@ module.exports = async function portraitScenes(page) {
     const report = await page.evaluate(({id, scene}) => {
       const st = GENJI.Stage3D, s = st._state;
       st.setScene(scene);
+      if (s.focusFig || s.focusOff) throw new Error('場面をまたいだ追尾 ' + id);
       const f = s.figs[id][0];
       st.focus(id, true);
+      if (s.cam.t.distanceTo(s.goal.t) > 1e-5 || Math.abs(s.cam.az - s.goal.az) > 1e-5)
+        throw new Error('前の節の構図が残った ' + id);
       st._settle();
       const cam = s.camera;
       const point = f.headWorld(new THREE.Vector3());

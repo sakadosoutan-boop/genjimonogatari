@@ -122,9 +122,9 @@
 
 /* ---------- 並べ替え ---------- */
 .gj-nb-end { font-size: .76em; color: var(--gj-suou); letter-spacing: .1em; }
-.gj-nb-list { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
+.gj-nb-list { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .gj-nb-item { display: grid; gap: 4px; }
-.gj-nb-main { min-height: 48px; padding: 4px 12px; border: 1px solid var(--gj-line); border-left: 5px solid var(--gj-fuji); border-radius: 4px; background: rgba(255, 255, 255, .65); text-align: left; line-height: 1.4; }
+.gj-nb-main { min-width: 0; min-height: 48px; overflow-wrap: anywhere; padding: 4px 12px; border: 1px solid var(--gj-line); border-left: 5px solid var(--gj-fuji); border-radius: 4px; background: rgba(255, 255, 255, .65); text-align: left; line-height: 1.4; }
 .gj-nb-main b { font-weight: 600; }
 .gj-nb-main small { display: block; font-size: .74em; color: var(--gj-usuzumi); }
 .gj-nb-item.sel .gj-nb-main { border-color: var(--gj-murasaki); background: var(--gj-usuyo); box-shadow: 0 0 0 2px var(--gj-murasaki); }
@@ -160,9 +160,10 @@
 /* 遊びの窓：中身が窓より長いときも、「確かめる」「次へ」は窓の下の端にいつも見せる */
 .gj-panel.gj-p-game .gj-panel-body { padding-bottom: 0; }
 .gj-game > .gj-nav { position: sticky; bottom: 0; z-index: 2; margin-top: 6px; padding: 6px 0 10px; background: linear-gradient(180deg, rgba(248, 243, 231, 0), rgba(248, 243, 231, .96) 10px); }
+.gj-game > .gj-nav .gj-btn { flex-shrink: 0; }
 .gj-game .gj-nb-item { scroll-margin-bottom: 72px; }
 @media (max-width: 719px) { .gj-nb-item { grid-template-columns: 24px minmax(0, 1fr) 44px 44px; } .gj-nb-main { padding: 3px 8px; line-height: 1.3; } .gj-nb-main small { font-size: 12px; } .gj-game .gj-ask-q { line-height: 1.5; } }
-@media (min-width: 720px) { .gj-nb-main { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; } }
+@media (min-width: 720px) { .gj-nb-main small { display: inline; margin-inline-start: 12px; } }
 
 /* ---------- 結ぶ：組ごとに色と番号をそろえる（線は引かない） ---------- */
 .gj-ms-item { cursor: pointer; transition: border-color .15s, box-shadow .15s, background-color .15s; }

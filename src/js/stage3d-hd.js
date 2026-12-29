@@ -1007,9 +1007,11 @@
     M.surf(48, 4, function (u, v, o) {
       var th=u*2*PI, r=0.059-0.041*v;
       o[0]=Math.sin(th)*r;
-      o[1]=H+0.001+0.002*Math.sin(v*PI)-0.009*v*v-0.013*Math.max(0,Math.cos(th))*v;
+      var front = Math.cos(th);
+      var backRise = kd.kesa ? 0.025 * Math.max(0, -front) * Math.sin(v * PI / 2) : 0;
+      o[1]=H+0.001+0.002*Math.sin(v*PI)-0.009*v*v-0.013*Math.max(0,front)*v+backRise;
       o[2]=Math.cos(th)*r-0.009*(1-v);
-    }, lin(kd.kesa ? '#8d7963' : '#d9c8b5'), 3, 1, true, true);
+    }, lin(kd.kesa ? c[0] : '#eee6dc'), 3, 1, true, true);
     if (kd.kesa) this._kesa(M);
     if (kind === 'sokutai') {   /* 石帯 */
       M.surf(40, 2, function (u, v, o) { self._torsoPt(u * PI * 2, 0.08 + v * 0.06, 0.006, o); }, lin('#151316'), 8, 1, true);
@@ -1022,7 +1024,7 @@
   /* 女・僧・子：前で合わせる襟。外の衣ほど V が深く、内へ行くほど首に近い。襲の色が段に見える */
   HFig.prototype._vCollar = function (M) {
     var self = this, c = this.cols, n = this.fem ? this.nLay : 2, layers = [], i;
-    for (i = 0; i < n; i++) layers.push(c[i]);
+    for (i = 0; i < n; i++) layers.push(i === 3 && (this.id === 'otona' || this.id === 'nyobo') ? c[1] : c[i]);
     if (!this.fem || this.kind === 'ama') layers = [c[0], c[1] || c[0]];
     layers.push('#f6f2ea');                          /* いちばん内の白（単・小袖） */
     var L = layers.length, depth0 = this.child ? 0.7 : 0.66;
@@ -1121,7 +1123,7 @@
     var n = fem ? this.nLay : 2, i, reach = A.reach || 0, Lw = al.a + al.b, L;
     var layers = []; for (i = 0; i < n; i++) layers.push(fem ? c[i] : (i ? (this.kind === 'kariginu' ? c[1] : '#f4efe2') : c[0]));
     if (this.kind === 'sou' || this.kind === 'ama') layers = [c[0], '#f2eee6'];
-    var bag = (fem ? 0.2 : 0.15) * (this.child ? 0.8 : 1);
+    var bag = (this.kind === 'ama' ? 0.153 : fem ? 0.2 : 0.15) * (this.child ? 0.8 : 1);
     var hi = this.tier !== 'low' && !this.far, seed = this.seed, R0 = 0.07;
     /* 目標の姿勢での、肩の座標 → 上体 → pivot の行列と、肩の座標での重力の向き */
     var B = bendTable(al.a, R0, Lw + 0.12, A.fx, A.fz);
@@ -1165,6 +1167,13 @@
       M.surf(nu0, nv0, function (u, v, o) { pt(u * PI * 2, K.lerp(v0, 1, v), shrink, len, 0, o); }, col, 3, 2, true);
       LAY.push([k0, Sarr.length, li, nu0, nv0, v0]);
     });
+    /* 一番内側の袖を手首へ返し、口から筒の奥が見えないよう裏地を置く。 */
+    var last = layers.length - 1, fine = n > 4, liningLen = L + last * (fine ? 0.0085 : 0.014);
+    var liningShrink = last * (fine ? 0.0034 : 0.008), liningStart = Sarr.length;
+    var liningColor = lin(layers[0]).multiplyScalar(1.06), liningSides = hi ? 30 : 28;
+    M.surf(liningSides, 3, function (u, v, o) {
+      pt(u * 2 * PI, 1, liningShrink, liningLen, 0, o);
+    }, liningColor, 3, 1, true);
     /* 狩衣：袖口の袖括（そでぐくり）の紐を縁に通す */
     if (this.kind === 'kariginu') {
       var cord = lin(c[1] || '#d8cfb0'), k1 = Sarr.length;
@@ -1223,6 +1232,20 @@
         var di = (i - L0[0]) * 3; dQ[di] = pA.x - q0x; dQ[di + 1] = pA.y - q0y; dQ[di + 2] = pA.z - q0z;
       }
     });
+    // 衝突補正を済ませた袖口から裏地を張り、折り返しを布の内側に留める。
+    var opening = LAY[last][1] - liningSides, cx = 0, cy = 0, cz = 0;
+    for (i = opening; i < opening + liningSides; i++) {
+      cx += Qd[i * 3] / liningSides;
+      cy += Qd[i * 3 + 1] / liningSides;
+      cz += Qd[i * 3 + 2] / liningSides;
+    }
+    for (i = 0; i < 4 * liningSides; i++) {
+      var u = i % liningSides, v = Math.floor(i / liningSides) / 3;
+      var hem = (opening + u) * 3, dst = (liningStart + i) * 3;
+      Qd[dst] = K.lerp(Qd[hem], cx, v * 0.98);
+      Qd[dst + 1] = K.lerp(Qd[hem + 1], cy + 0.018, v);
+      Qd[dst + 2] = K.lerp(Qd[hem + 2], cz, v * 0.98);
+    }
     g.userData.bend = { S: S, Q: Qd, a: al.a, r: R0, L: Lw + 0.12, fx: null, fz: null };
     bendSleeve(g, A.fx, A.fz);
     return g;
@@ -1282,7 +1305,7 @@
     var key = stand ? 'st' : 'si'; if (this.lowers[key]) return this.lowers[key];
     var M = new Mesher(), self = this, c = this.cols, kd = this.kd, fem = this.fem, kind = this.kind, i;
     var foot = footFn(fem, stand, this.seed, this.trail, this.child ? 0.85 : 1), H = (stand ? this.wStand : this.wSit) + 0.03;
-    var topRx = stand ? 0.17 : 0.19, topRz = stand ? 0.14 : 0.16, p = stand ? 2.2 : (fem ? 1.6 : 1.3);
+    var topRx = stand ? 0.17 : 0.145, topRz = stand ? 0.14 : 0.115, p = stand ? 2.2 : (fem ? 1.6 : 1.3);
     var outer = lin(c[0]);
     var hak = fem ? (kind === 'ama' ? lin('#6d6863') : kind === 'shojo' || kind === 'warawa' || kind === 'chigo' ? null : lin(this.id === 'murasaki' ? '#5a2440' : '#a3202a')) : lin(kind === 'kariginu' ? (c[2] || c[1]) : (c[1] || c[0]));
     if (kind === 'sou') hak = null;
@@ -1293,6 +1316,7 @@
       var rr = K.lerp(Math.sqrt(1 / (Math.pow(Math.sin(th) / r0x, 2) + Math.pow(Math.cos(th) / r0z, 2))), R, t);
       /* ひだ：裾に近いほど深く */
       var fold = (0.016 * Math.sin(th * 11 + self.seed) + 0.009 * Math.sin(th * 23 + self.seed * 3)) * smooth(0.15, 1, v);
+      if (self.id === 'genji' && !stand) fold += 0.022 * Math.cos(th * 6 + v * 2) * Math.sin(PI * v);
       rr += fold + off;
       var y = H * Math.pow(1 - v, p) + 0.012 + Math.max(0, fold) * 0.4 * v;
       /* 座る男：膝のふくらみ（あぐら）を前に */
@@ -1372,12 +1396,12 @@
       });
       if (hs === 'mizura') [-1, 1].forEach(function (sd) {   /* 角髪：耳の横で輪に結う */
         // 耳の上から束を下ろし、耳たぶの下で小さく折り返した角髪。
-        var side = sd * (self.id === 'ichinomiya' ? 0.071 : 0.069);
+        var side = sd * (self.id === 'ichinomiya' ? 0.071 : 0.065);
         var curve = new T.CatmullRomCurve3([[sd*0.056,0.056,0.01],[side,0.029,0.01],
-          [side,0.005,0.009],[side,-0.019,0.014],[side,-0.034,-0.001],
-          [side,-0.023,-0.016],[side,0.006,-0.007],[sd*0.057,0.038,-0.021]]
+          [side,0.005,0.009],[side,-0.019,0.006],[side,-0.031,-0.001],
+          [side,-0.020,-0.009],[side,0.006,-0.007],[sd*0.057,0.038,-0.021]]
           .map(function (v) { return new T.Vector3(v[0],v[1],v[2]); }));
-        var loop = new T.TubeGeometry(curve, 42, 0.0078, 10, false);
+        var loop = new T.TubeGeometry(curve, 30, self.id === 'wakamiya' ? 0.0048 : 0.006, 8, false);
         addGeo(M, loop, black); loop.dispose();
       });
     }
@@ -1675,14 +1699,17 @@
       parent = this.foreR;
       m = new T.Mesh(fanGeo(this.fem), new T.MeshStandardMaterial({ map: fanTex(this.fem), roughness: 0.5, metalness: this.fem ? 0.15 : 0, side: T.DoubleSide }));
       m.material.map.encoding = T.sRGBEncoding; grp.add(m);
-      if (this.fem) {   /* 飾り糸（色糸を長く垂らす） */
+      if (this.kind === 'ama') m.scale.setScalar(0.76);
+      if (this.fem && this.kind !== 'ama') {   /* 飾り糸（色糸を長く垂らす） */
         var cm = new Mesher();
         ['#b5432e', '#e9c46a', '#7f9bd0', '#5f8f78', '#f3eadb', '#9a7fc0'].forEach(function (hx, i) {
           strip(cm, [[-0.004 + i * 0.002, 0.03, 0.006], [-0.03 + i * 0.004, -0.06, 0.02], [-0.04 + i * 0.006, -0.2, 0.02]], [0.006, 0.006, 0.006], 0.001, [0, 0, 1], 8, lin(hx));
         });
         grp.add(new T.Mesh(cm.build(), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T.DoubleSide })));
       }
-      grp.userData.hold = { side: -1, at: [0.081, -0.022, -0.021], rot: [-0.12, 0, 0], yawHead: 0.8 };
+      grp.userData.hold = this.kind === 'ama'
+        ? { side: -1, at: [0.052, -0.012, 0.005], rot: [-0.12, -0.43, 0.52] }
+        : { side: -1, at: [0.081, -0.022, -0.021], rot: [-0.12, 0, 0], yawHead: 0.8 };
     } else if (name === 'shaku') {
       /* 笏：右手で胸の前に立てて持つ */
       parent = this.foreR;
@@ -1708,12 +1735,18 @@
       M = new Mesher();
       c.slice(0, 3).forEach(function (hx, i) {
         var col = lin(hx);
-        M.surf(28, 10, function (u, v, o) {
-          var th = u * PI * 2, ph = v * PI * 0.5, rx = 0.44 + i * 0.05, rz = 0.86 + i * 0.05, ry = 0.22 - i * 0.03;
-          var fold = 0.012 * Math.sin(th * 9 + v * 4) * (1 - v);
-          o[0] = (rx + fold) * Math.sin(th) * Math.cos(ph); o[2] = 0.42 + (rz + fold) * Math.cos(th) * Math.cos(ph); /* 臥した腰は衾の内側に収め、足元へなだらかに下げる。 */
-          o[1] = 0.02 - i * 0.004 + (ry + 0.16 * (1 - smooth(0, 0.78, o[2]))) * Math.sin(ph);
-        }, col, 6, 2, true, true);
+        // 衾は肩で折り返し、体の左右と足元で床へ落とす。三枚の縁は少しずつずらす。
+        M.surf(36, 30, function (u, v, o) {
+          var x = u * 2 - 1, a = Math.abs(x), edge = smooth(.33, .99, a);
+          var z = -.315 + 1.55 * v + .035 * a * a - .012 * i * (1 - 2 * v);
+          var fold = .016 * Math.sin(21 * x + 3 * v) + .008 * Math.sin(35 * x - 7 * v);
+          var height = .405 - .18 * smooth(.15, .78, v) - .038 * i;
+          var turn = 1 - smooth(.035, .09, v);
+          o[0] = x * (.47 + .045 * i + .032 * Math.sin(v * 4) + .01 * Math.cos(13 * v));
+          o[1] = .025 - .007 * i + (height + fold + .025 * turn - .06 * (1 - smooth(0, .04, v))) *
+            (1 - edge) * (1 - smooth(.79, 1, v));
+          o[2] = z + .018 * Math.cos(x * 9) * turn;
+        }, function (u, v) { return v < .06 && i === 0 ? lin(c[2]) : col; }, 4, 6, false, false);
       });
       grp.add(new T.Mesh(M.build(), this.mat));
       var pil = new T.Mesh(new T.BoxGeometry(0.3, 0.1, 0.14), new T.MeshStandardMaterial({ color: lin('#3a2a44'), roughness: 0.5 })); pil.position.set(0, 0.05, -0.62); grp.add(pil);
@@ -1770,6 +1803,7 @@
       tgt[sd] = [t.x - back.x * 0.11, t.y + 0.035, t.z - back.z * 0.11, 'f']; tgt[sd === 'L' ? 'R' : 'L'] = 'sit';
       out.strokeSide = sd === 'L' ? 1 : -1;
     } else if (name === 'stroke') out.strokeSide = -1;
+    if (this.kind === 'ama' && name === 'fan') tgt.R = [-0.13, 0.18, 0.213, 'u'];
     if (this.kd.shaku && (name === 'sit' || name === 'stand')) tgt.R = [-0.004, 0.1, 0.2, 'u'];
     ['L', 'R'].forEach(function (k) {
       var side = k === 'L' ? 1 : -1, T0 = tgt[k];
@@ -1779,7 +1813,9 @@
       else if (fr === 'h') v.copy(self._headCenterU(P, [T0[0], T0[1], T0[2]]));
       var pl = hp['pole' + k] || hp.pole || [0.55, -0.6, -0.5], pole = new T.Vector3(pl[0] * side, pl[1], pl[2]).normalize();
       var S = self[side > 0 ? 'armL' : 'armR'].position, r = solveArm(S, v, self.armLen.a, self.armLen.b, pole);
-      r.reach = name === 'hold' && side < 0 ? (self.fem ? 0.017 : -0.011) : hp.reach || 0; out[k] = r;
+      r.reach = name === 'hold' && side < 0 ? (self.fem ? 0.017 : -0.011) : hp.reach || 0;
+      if (self.kind === 'ama' && name === 'fan' && side < 0) r.reach = 0.045;
+      out[k] = r;
     });
     var hands = man.hand || hp.hand || null;
     if (name === 'stroke') hands = out.strokeSide > 0 ? ['lap', null] : [null, 'lap'];

@@ -261,6 +261,17 @@
 .gj-hint b { font-size: .78em; color: #7a5a14; letter-spacing: .2em; }
 .gj-hint p { margin: 2px 0 0; line-height: 1.8; }
 .gj-fb { margin-top: 8px; padding: 8px 14px 10px; border-radius: 8px; border: 1px solid var(--gj-line2); background: rgba(255, 255, 255, .62); animation: gj-slide .35s ease both; }
+.gj-panel.gj-p-fb { --gj-fb-limit: 60vh; height: auto; max-height: var(--gj-fb-limit); }
+@media (min-width: 1200px) and (min-height: 900px) { .gj-panel.gj-p-fb { --gj-fb-limit: 66vh; } }
+@media (min-width: 720px) and (min-height: 521px) {
+  .gj-p-fb .gj-stem-float {
+    --gj-stem-space: calc(100vh - var(--gj-feedback-height, var(--gj-fb-limit)) - var(--gj-safe-t) - var(--gj-safe-b) - var(--gj-top-h) - var(--gj-tab-h) - 24px);
+    max-height: var(--gj-stem-space);
+  }
+  .gj-p-fb .gj-stem-float .gj-stem { min-height: 0; height: min(13em, calc(var(--gj-stem-space) - 38px)); }
+}
+.gj-p-fb .gj-wmain { flex: 1 1 auto; }
+.gj-p-fb .gj-panel-body { min-height: 0; }
 .gj-p-fb .gj-fb { margin-top: 0; }
 .gj-p-fb .gj-ask-q { font-size: .9em; color: var(--gj-usuzumi); margin-bottom: 8px; }
 .gj-p-fb .gj-stem-in { display: none; }
@@ -312,6 +323,7 @@
 }
 @media (max-width: 719px) {
   .gj-panel { bottom: calc(var(--gj-safe-b) + 6px); width: calc(100% - 12px); flex-direction: column; }
+  .gj-panel.gj-p-fb { max-height: 70vh; max-height: 70dvh; }
   .gj-panel.gj-p-game { max-height: 40vh; }
   @supports (height: 1dvh) { .gj-panel.gj-p-game { max-height: 40dvh; } }
   .gj-panel-body { padding: 10px 14px 6px; }
@@ -357,7 +369,7 @@
 /* 横向きのスマホ：文字の窓を右に寄せ、左に舞台を広く残す。高さが足りないので、名札・札・選択肢は窓の中に並べ、窓ごと送る */
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --gj-top-h: 44px; }
-  .gj-panel, .gj-panel.gj-p-gen, .gj-panel.gj-p-game { left: auto; right: max(8px, var(--gj-safe-r)); transform: none; width: min(56%, 600px); height: auto; max-height: calc(100% - var(--gj-top-h) - 16px); bottom: calc(var(--gj-safe-b) + 6px); animation: none;
+  .gj-panel, .gj-panel.gj-p-gen, .gj-panel.gj-p-game, .gj-panel.gj-p-fb { left: auto; right: max(8px, var(--gj-safe-r)); transform: none; width: min(56%, 600px); height: auto; max-height: calc(100% - var(--gj-top-h) - 16px); bottom: calc(var(--gj-safe-b) + 6px); animation: none;
     flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .gj-wbar { position: static; order: 0; padding: 0 6px; }
   .gj-wname { border: 0; background: transparent; padding: 4px 6px 0; }
@@ -365,6 +377,8 @@
   .gj-panel-body { overflow: visible; padding: 4px 12px 6px; -webkit-mask-image: none; mask-image: none; }
   .gj-float { position: static; order: 2; padding: 0 10px 8px; }
   .gj-wact { order: 3; }
+  .gj-p-fb .gj-panel-body { overflow-y: auto; }
+  .gj-p-fb .gj-wact { padding-bottom: 8px; }
   .gj-tools .wide { display: none; }
 }
 

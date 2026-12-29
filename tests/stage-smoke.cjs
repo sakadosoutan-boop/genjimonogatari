@@ -298,6 +298,12 @@ async function dist(browser) {
   try {
     await stages(browser);
     await heian(browser);
+    const wide = await open(browser, {width:1920,height:999}, 'stage=seiryoden&bare=1&q=low');
+    await hdReady(wide.p);
+    await require('./portrait-scenes.cjs')(wide.p);
+    assert.deepEqual(wide.errors, []);
+    await wide.p.close();
+    console.log('✔ 1920×999：場面切り替えと顔の遮蔽');
     await figures(browser, { width: 1280, height: 800 }, 'PC 1280×800');
     await figures(browser, { width: 390, height: 844 }, 'スマホ縦 390×844');
     await lite(browser);

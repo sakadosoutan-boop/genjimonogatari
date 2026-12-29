@@ -155,6 +155,12 @@
       var q = P.at(s), d = P.dir(s, 1.4), a = Math.atan2(d[0], d[1]) + yaw, cam = S.camera, eye = 1.36 + Math.sin(bob) * 0.025;
       cam.position.set(q.x, eye, q.z);
       cam.lookAt(q.x + Math.sin(a) * Math.cos(pitch), eye + Math.sin(pitch), q.z + Math.cos(a) * Math.cos(pitch));
+      // 最後の曲がり角からは軒先を見渡す。道の終点は殿舎内なので壁を通り抜けない。
+      if (!narrow && set.destination && s >= s1 - span * .10) {
+        var hall = set.destination;
+        cam.position.set(hall.x + 10, hall.height + 2, hall.eaves - 12);
+        cam.lookAt(hall.x, 2.5, hall.eaves + 3);
+      }
       S.cam.t.set(q.x, 1, q.z); S.cam.dist = 8;
       drawMap();
       if (busy || ended) return;

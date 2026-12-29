@@ -152,7 +152,8 @@ async function story(browser, name, viewport, view) {
     if (!(await p.isVisible('.gj-panel'))) return;
     const r = await rect(p, '.gj-panel');
     assert.ok(r.bottom <= viewport.height + 1 && r.left >= -1 && r.right <= viewport.width + 1, name + ': ' + label + ' 窓が画面内');
-    if (phone) assert.ok(r.h <= viewport.height * 0.4 + 2, name + ': ' + label + ' 窓は画面の 4 割以内（' + Math.round(r.h) + 'px）');
+    const feedback = await p.$('.gj-panel.gj-p-fb');
+    if (phone) assert.ok(r.h <= viewport.height * (feedback ? 0.7 : 0.4) + 2, name + ': ' + label + ' 窓の高さ（' + Math.round(r.h) + 'px）');
     const small = await p.$$eval('.gj-panel button', (bs) => bs.filter((b) => b.offsetParent && b.getBoundingClientRect().height < 43.5).map((b) => b.className + ':' + Math.round(b.getBoundingClientRect().height)));
     assert.deepEqual(small, [], name + ': ' + label + ' タップ領域は 44px 以上');
   };
@@ -312,10 +313,12 @@ async function layout(browser, name, viewport, view) {
       assert.ok(head.y > 0 && head.y < top - 8 && head.x > 0 && head.x < viewport.width, name + ': ' + key + ' ' + head.id + ' の顔が窓・選択肢に隠れない（顔 ' + Math.round(head.y) + 'px／窓 ' + Math.round(top) + 'px）');
     }
     if (key === 'k1#12') {
-      // 答えると選択肢は消え、窓の大きさのまま解説が出る。窓に収まらない分は「続き」で窓の中を送る（次の節へは進まない）
+      // 答えると解説に合わせて窓が広がり、解説の末尾まで読める。
       await p.evaluate(() => { const n = window.GENJI.Engine._cur(); document.querySelector('.gj-opt[data-i="' + n.o.findIndex((o) => o.ok) + '"]').click(); });
       assert.equal(await p.isVisible('.gj-float .gj-opt'), false, name + ': 答えたら選択肢は消える');
-      assert.ok(Math.abs((await rect(p, '.gj-panel')).h - hs[0]) <= 1, name + ': 解説でも窓の高さは同じ');
+      const body = await rect(p, '.gj-panel-body');
+      const feedback = await rect(p, '.gj-fb');
+      assert.ok(feedback.top >= body.top && feedback.bottom <= body.bottom + 1, name + ': 解説が窓に収まる');
       if (await p.evaluate(() => { const b = document.querySelector('.gj-panel-body'); return b.scrollHeight - b.clientHeight - b.scrollTop > 6; })) {
         assert.equal((await p.textContent('.gj-panel .gj-next')).trim(), '続き', name + ': 続きがあるときは「続き」');
         await p.click('.gj-panel .gj-next'); await p.waitForTimeout(600);
@@ -391,7 +394,8 @@ async function games(browser, name, viewport, big) {
     await p.waitForSelector('.gj-panel .gj-game');
     const m = await p.evaluate(() => {
       const R = (e) => e.getBoundingClientRect(), pn = document.querySelector('.gj-panel'), P = R(pn), c = document.querySelector('.gj-game [data-g="check"]'), C = R(c);
-      return { w: R(document.querySelector('.gj-game')).width, sw: pn.scrollWidth - pn.clientWidth,
+      const body = pn.querySelector('.gj-panel-body');
+      return { w: R(document.querySelector('.gj-game')).width, sw: Math.max(pn.scrollWidth - pn.clientWidth, body.scrollWidth - body.clientWidth),
         nb: [...document.querySelectorAll('.gj-nb-item')].map((li) => { const k = [...li.children].map(R); return { w: k[1].width, h: k[1].height, row: Math.max(...k.map((r) => r.top)) - Math.min(...k.map((r) => r.top)) }; }),
         ms: [...document.querySelectorAll('.gj-ms-item')].map((e) => ({ w: R(e).width })),
         check: C.top >= P.top && C.bottom <= Math.min(P.bottom, innerHeight) + 1 && C.width > 60 && (c.disabled || c.contains(document.elementFromPoint(C.left + C.width / 2, C.top + C.height / 2))) };

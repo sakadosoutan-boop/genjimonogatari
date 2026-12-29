@@ -1,5 +1,5 @@
 /* 3D 舞台の本体 —— window.GENJI.Stage3D（API は docs/CONTRACT.md「舞台 API」）。
- * 吹抜屋台の俯瞰を基本に、focus(人物) で低い視点へなめらかに寄る。
+ * 吹抜屋台の俯瞰を基本に、focus(人物) で構図を切り替え、姿勢に合わせて追尾する。
  * 文字の窓（画面の下 4 割）に隠れないよう、絵の中心を上 6 割の真ん中へずらして描く。
  * 依存: THREE r128, stage3d-kit.js, stage3d-figures.js, stage3d-sets.js, stage3d-activities.js */
 (function (root) {
@@ -171,7 +171,7 @@
       zoom = S.questionLeft / S.w;
       bottom = 0;
     }
-    S.camera.zoom = zoom;
+    S.camera.zoom = zoom * (S.act ? 1 : S.frameZoom || 1);
     S.camera.setViewOffset(S.w, S.h, x, S.h * (bottom - tf) / 2, S.w, S.h);
     S.camera.updateProjectionMatrix();
   }
@@ -188,6 +188,10 @@
     var k;
     for (k in S.figs) S.figs[k].forEach(function (f) { f.dispose(); });
     S.figs = {}; S.order = []; S.speaker = null;
+    // 同じ役が次の舞台にいても、前の舞台の追尾位置を引き継がない。
+    S.focusAt = S.focusFig = S.focusOff = S.explicitFig = S.wantSpeaker = null;
+    S.frameZoom = 1;
+    if (S.camera && S.h) viewOffset();
     if (S.set) K.dispose(S.set.g);
     if (S.scene) { S.scene.traverse(function (o) { if (o.geometry && !o.geometry._gjShared) o.geometry.dispose(); if (o.material && !o.material._gjShared && o.material.dispose) o.material.dispose(); if (o.shadow && o.shadow.map) o.shadow.map.dispose(); }); }
     S.set = null; S.scene = null; S.parts = null; S.rain = null; S.mistOn = 0; S.dimOn = 0;
@@ -230,6 +234,10 @@
     makeParticles();
     (node.cast || []).forEach(function (c) { addFig(typeof c === 'string' ? { id: c } : c); });
     applyTouches();
+    // 初回の寄りでも座位・臥位を反映した頭の位置を使う。
+    S.order.forEach(function (id) {
+      S.figs[id].forEach(function (f) { f.update(0, S.t); f.root.updateMatrixWorld(true); });
+    });
     if (!S.act) { var tf = S.topF; measureTop(); if (tf !== S.topF) resize(); }
     fitWide(true);
     /* 人物の用意より先に話し手が指定されていたら、用意ができたところで寄る */
@@ -264,7 +272,7 @@
       return n;
     });
     applyTouches();
-    if (S.focusAt) { var fa = S.focusAt; S.focusAt = null; focus(fa); }
+    if (S.focusAt) { var fa = S.focusAt; S.focusAt = null; focus(fa, S.faceFocus); }
   }
 
   /* ---------- 人物 ---------- */
@@ -290,6 +298,10 @@
       f.root.scale.multiplyScalar(fs);
       var off = (i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.95 : 0) + same * 1.15, ry = sl[2] || 0, back = i ? 0.45 : 0;
       f.root.position.set(sl[0] + (Math.cos(ry) * off - Math.sin(ry) * back) * fs, sl[3] || 0, sl[1] + (-Math.sin(ry) * off - Math.cos(ry) * back) * fs);
+      // 寝姿の枕が母屋と廂の境の柱に重ならないよう、畳の奥へ寄せる。
+      if (pose === 'lie' && at === 'naka' && set.x0 != null && !c.pos) {
+        f.root.position.x += 0.48; f.root.position.z -= 0.32;
+      }
       f.root.rotation.y = ry + (i ? (i % 2 ? -0.25 : 0.25) : 0);
       /* 同じ立ち位置の二人目以降（枕もと・連れ立つ人）は、その立ち位置の一人目の方へ半ば向き直る */
       if (same && !i) { var first = S.order.filter(function (k) { return S.figs[k][0].at === at && !S.figs[k][0].held; })[0], fh = first && headOf(first, new T.Vector3());
@@ -352,12 +364,12 @@
     Promise.resolve().then(function () { S.explicitFig = null; });
   }
   function speak(id) {
-    var prev = S.speaker; S.wantSpeaker = id || null;
+    S.wantSpeaker = id || null;
     S.speaker = id && S.figs[id] ? id : null;
     for (var k in S.figs) S.figs[k].forEach(function (f, i) { f.speak(k === S.speaker && i === 0); });
     /* 話し手の顔が読めるよう、その人に寄る。節が寄り（at）を指定した直後や遊びの最中は動かさない */
     /* （節が場所へ寄せた直後でも、話し手には寄る。別の人物へ寄せた直後だけは節の指定を優先） */
-    if (S.speaker && S.speaker !== prev && !S.act && S.set && S.focusFig !== S.speaker && !S.explicitFig) focus(S.speaker, true);
+    if (S.speaker && !S.act && S.set && (!S.explicitFig || S.explicitFig === S.speaker) && (S.focusFig !== S.speaker || !S.faceFocus)) focus(S.speaker, true);
   }
   var _v = T ? new T.Vector3() : null, _v2 = T ? new T.Vector3() : null, _v3 = T ? new T.Vector3() : null;
   function headOf(id, v) { var l = S.figs[id]; if (!l) return null; l[0].root.updateMatrixWorld(true); return l[0].headWorld(v || new T.Vector3()); }
@@ -387,8 +399,9 @@
   function focus(at, face) {
     if (!S.set || S.act) return;
     var c = S.set.cam, fs = S.set.figScale || 1, fd = S.set.focusDist || 5.2;
-    S.focusFig = null; S.faceFocus = !!face;
-    if (!at || at === 'wide') { S.focusAt = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); return; }
+    S.focusFig = S.focusOff = null; S.faceFocus = !!face;
+    S.frameZoom = 1; viewOffset();
+    if (!at || at === 'wide') { S.focusAt = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); snapCam(); return; }
     var narrow = S.camera.aspect < 0.8 ? 1.25 : 1;
     if (S.figs[at]) {
       var f = S.figs[at][0], h = headOf(at, _v), ry = f.root.rotation.y, d = ry - c.az, sc = f.root.scale.x;
@@ -398,6 +411,10 @@
       var pref = c.az + K.clamp(Math.abs(d) < 1.9 ? d * 0.75 : -Math.sign(d) * (PI - Math.abs(d)) * 0.4, -1.0, 1.0);
       if (face) pref = ry + K.clamp(-d * 0.25, -0.5, 0.5);   /* 話し手：顔の正面側（少し斜め）から */
       var grp = S.figs[at].length > 1, close = (fs < 1.6 || !!face) && !grp;   /* 遠景の舞台（後宮・北山）は全身の寄り。話し手へは胸から上。何人かの組（上達部など）は皆を収める */
+      // 垣の外で覗く源氏は、垣と同じ側から横顔を捉える。
+      var peeking = f.at === 'kaki' || f.at === 'kakiL';
+      if (peeking) pref = f.at === 'kaki' ? 1.55 : -1.55;
+      if (f.pose === 'lie' && S.set.x0 != null) pref = 1.7;
       if (grp) pref = ry + K.clamp(-d * 0.25, -0.5, 0.5);
       /* 寄り：顔が読める胸から上（スマホでも顔が小さくならないよう、以前より詰める） */
       var rv = close ? 0.31 * sc : 1.4 * sc, rh = rv * 1.15;
@@ -488,6 +505,7 @@
         for (j = 0; j < els.length && !best; j++) for (i = 0; i < offs.length; i++) {
           var az = pref + offs[i], el = els[j], ce = Math.cos(el), dd = dist * kd * narrow;
           var cx = h.x + dd * Math.sin(az) * ce, cy = ty + dd * Math.sin(el), cz = h.z + dd * Math.cos(az) * ce;
+          if (peeking && cz < f.root.position.z - 0.24) continue;
           if (courtPair && (kd < 1 || blocked(cx, cy, cz, mh.x, mh.y, mh.z))) continue;
           if (behindBlind && cx >= S.set.x0 - 0.06) continue;
           if (pass[2] && !clearOutline(cx, cy, cz)) continue;
@@ -498,6 +516,28 @@
       });
       if (!best) best = [pref, 0.75, dist * narrow];
       S.figOcc = null;
+      // 画面上で冠と髪の上端を確認。二人の高低差、手前に並んだ人の遠近差も含める。
+      var right = new T.Vector3(Math.cos(best[0]), 0, -Math.sin(best[0]));
+      var back = new T.Vector3(Math.sin(best[0]) * Math.cos(best[1]), Math.sin(best[1]), Math.cos(best[0]) * Math.cos(best[1]));
+      var up = new T.Vector3().crossVectors(back, right);
+      var centre = new T.Vector3(h.x, ty, h.z);
+      var height = Math.max(0.25, 1 - S.panel - (S.topF || 0));
+      function keepHead(o) {
+        o.root.updateMatrixWorld(true);
+        var p = o.headWorld(new T.Vector3()), unit = o.root.scale.x;
+        var top = p.y + 0.17 * unit;
+        if (o.headG) {
+          _hb.setFromObject(o.headG);
+          if (!_hb.isEmpty()) top = K.clamp(_hb.max.y, p.y + 0.1 * unit, p.y + 0.55 * unit);
+        }
+        p.y = top; p.sub(centre);
+        var span = Math.max(0.1, best[2] - p.dot(back) - 0.13 * unit) * tanF();
+        S.frameZoom = Math.min(S.frameZoom, span * height / Math.max(.01, p.dot(up) + .055 * unit),
+          span * S.camera.aspect / (Math.abs(p.dot(right)) + .19 * unit));
+      }
+      S.figs[at].forEach(keepHead);
+      if (mh) keepHead(S.figs[mate][0]);
+      viewOffset();
       S.goal.t.set(h.x, ty, h.z); S.goal.az = best[0]; S.goal.el = best[1]; S.goal.dist = best[2];
       var h0 = headOf(at, _v2); S.focusOff = new T.Vector3(h.x - h0.x, ty - h0.y, h.z - h0.z);   /* 頭から見た目標のずれ（二人を収めるときは二人のあいだ） */
     } else if (S.set.slots[at]) {
@@ -506,7 +546,9 @@
       if (who) { focus(who); return; }
       var s = S.set.slots[at]; S.focusAt = at;
       S.goal.t.set(s[0], (s[3] || 0) + 0.6 * fs, s[1]); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = fd * 1.5 * narrow;
-    }
+    } else { focus('wide'); return; }
+    // 節の切替で柱・簾を横切らず、新しい画角から姿勢の追尾を始める。
+    snapCam();
   }
   /* 冠・烏帽子・髪のいちばん上（世界の y） */
   var _hb = T ? new T.Box3() : null;
@@ -519,9 +561,9 @@
     var c = S.set.cam, cx = 0, cy = 0, cz = 0, r = 0, sc = 1, n = ids.length;
     ids.forEach(function (k) { var p = headOf(k, _v2); cx += p.x / n; cy += p.y / n; cz += p.z / n; sc = S.figs[k][0].root.scale.x || 1; });
     ids.forEach(function (k) { var p = headOf(k, _v2); r = Math.max(r, Math.sqrt((p.x - cx) * (p.x - cx) + (p.z - cz) * (p.z - cz))); });
-    S.focusAt = null; S.focusFig = null;
+    S.focusAt = null; S.focusFig = null; S.frameZoom = 1; viewOffset();
     /* 頭の上に、矢印の弧と凡例のための余白を残す（目標を上げ、縦にも広めに） */
-    S.goal.t.set(cx, cy + 0.12 * sc, cz); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = Math.max(3, fitDist(r + 0.6 * sc, 1.15 * sc + r * 0.4));
+    S.goal.t.set(cx, cy + 0.12 * sc, cz); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = Math.max(3, fitDist(r + 0.6 * sc, 1.15 * sc + r * 0.4)); snapCam();
   }
   function applyCam(dt) {
     var c = S.cam, g = S.goal, k = 1 - Math.exp(-dt * 3.2);
