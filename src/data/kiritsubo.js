@@ -1284,7 +1284,7 @@
       { t: 'set', quiet: true, fx: { kokochi: 1 } },
 
       { t: 'scene', stage: 'seiryoden', light: 'dusk', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'nyobo', at: 'shimoL', pose: 'sit' }, { id: 'mikado', at: 'kami', pose: 'sit' }], caption: '上局', fade: 'cross' },
-      { x: 'その夏。体が、起こせなくなった。いつもの病とはちがう。里へ下がらせていただきたいと、女房を通して申し上げる。', at: 'koui@yoko' },
+      { x: 'その夏。体が、起こせなくなった。いつもの病とはちがう。里へ下がらせていただきたいと、女房を通して申し上げる。', at: 'koui+mikado' },
       { w: 'kataribe', src: 'gen', x: 'その年の夏、{御息所|みやすどころ}、はかなき心地にわづらひて、まかでなむとしたまふを、{暇|いとま}さらに許させたまはず。' },
       { t: 'ask', k: 'read', w: 'kataribe', q: '「まかでなむとしたまふを」の「なむ」に気をつけて、正しい訳を選ぼう。', stem: '【まかでなむ】としたまふを、暇【さらに】許させたまは【ず】',
         o: [
@@ -1321,7 +1321,7 @@
         hint: '「まかでさせ」＝退出「させる」。させるのは母君、させられるのは？　謙譲語は動作の受け手を高める。',
         exp: '「させ」は使役。母君が、更衣を、退出させる。「たてまつり」は謙譲の補助動詞で、動作の受け手＝退出させられる更衣を高める。「たまふ」は尊敬で、主語＝退出させる母君を高める。母と娘のどちらが上かを言うのではない。語り手が、退出する更衣と、退出させる母君とを、それぞれ高めている。',
         arrows: [{ from: 'kataribe', to: 'koui', kind: 'kenjo' }, { from: 'kataribe', to: 'haha', kind: 'sonkei' }], bunpo: 'b-nihomen' },
-      { x: '若宮は、内裏に残していく。こんな時にも、道で「あるまじき恥」にあうかもしれない——その恥を、この子にまで見せたくはない。', at: 'koui@hiki' },
+      { x: '若宮は、内裏に残していく。こんな時にも、道で「あるまじき恥」にあうかもしれない——その恥を、この子にまで見せたくはない。', at: 'koui+mikado' },
       { t: 'gen', g: 'k11' },
 
       { t: 'scene', stage: 'seiryoden', light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }, { id: 'mikado', at: 'naka', pose: 'utsumuku' }, { id: 'nyobo', at: 'shimoR', pose: 'weep' }], caption: '上局・夜', fade: 'cross' },
