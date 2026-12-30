@@ -85,6 +85,25 @@ async function framing(browser, viewport, label) {
     r = await shot({ stage: st, light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }] }, [['focus', 'koui@yoko']]);
     inView(r, 'koui', st + ' 横顔'); assert.ok(r.occl < 0.5, label + ' ' + st + ': 臥す人の顔が柱に掛からない（' + r.occl + '）');
   }
+  /* 臥す人の髪：枕の箱を突き抜けない／肩で切れた髪が残らず、頭の髪と床の髪が枕の上でつながる／起きると元の髪に戻る */
+  await shot({ stage: 'sato', light: 'night', season: 'summer', cast: [{ id: 'koui', at: 'naka', pose: 'lie' }] }, [['focus', 'koui@yoko']]);
+  const hair = await p.evaluate(() => {
+    const T = window.THREE, S = window.GENJI.Stage3D._state, f = S.figs.koui[0];
+    f.root.updateMatrixWorld(true);
+    const inv = new T.Matrix4().copy(f.pivot.matrixWorld).invert();
+    const pts = (m) => { const M = new T.Matrix4().multiplyMatrices(inv, m.matrixWorld), a = m.geometry.attributes.position, r = []; for (let i = 0; i < a.count; i++) r.push(new T.Vector3().fromBufferAttribute(a, i).applyMatrix4(M)); return r; };
+    let pil = null; f.root.traverse((o) => { if (o.name === 'makura') pil = o; });
+    const b = new T.Box3().setFromPoints(pts(pil)), tail = pts(f.longHair), head = pts(f.head.coif[0]);
+    /* 角の丸みのぶんは見逃す（6mm より深く入っていれば突き抜け） */
+    const deep = tail.filter((q) => q.x > b.min.x + 0.006 && q.x < b.max.x - 0.006 && q.y > 0 && q.y < b.max.y - 0.006 && q.z > b.min.z + 0.006 && q.z < b.max.z - 0.006).length;
+    const up = f.head.coif[0].userData.up, r = { deep, tailFrom: Math.max(...tail.map((q) => q.z)), pil: [b.min.z, b.max.z], headTo: Math.min(...head.map((q) => q.z)), neck: Math.max(...head.map((q) => q.z)), jaw: f.headG.getWorldPosition(new T.Vector3()).applyMatrix4(inv).z };
+    f.setPose('sit', true); r.back = f.head.coif[0].geometry === up;
+    return r;
+  });
+  assert.equal(hair.deep, 0, label + ': 臥す人の長い髪が枕を突き抜けない');
+  assert.ok(hair.tailFrom > hair.pil[0] && hair.headTo < hair.pil[0], label + ': 頭の髪と床の髪が枕の上で重なる（' + JSON.stringify(hair) + '）');
+  assert.ok(hair.neck < hair.jaw - 0.03, label + ': 肩で切れた髪が残らない（' + JSON.stringify(hair) + '）');
+  assert.ok(hair.back, label + ': 起きると元の髪に戻る');
   /* 臥していた人が起きると、枕もとの人は間をあけて座り直す */
   r = await shot({ stage: 'sato', light: 'night', season: 'spring', cast: [{ id: 'genji', at: 'naka', pose: 'lie' }, { id: 'koremitsu', at: 'naka', pose: 'sit' }] }, [['pose', 'genji', 'sit'], ['focus', 'genji', true]]);
   inView(r, 'genji', '起き直った人');

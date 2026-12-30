@@ -885,7 +885,7 @@
       }
     };
     mat.customProgramCacheKey=function(){return source?'gu-portrait':'heian-portrait';};
-    var sway = null;
+    var sway = null, coif = null;
     if(!cache.hair) { cache.hair=new T.MeshStandardMaterial({map:silk(),roughness:.56,side:T.DoubleSide,emissive:0x010101});cache.hair._gjShared=true; }
     if(!cache.locks) {
       cache.locks=cache.hair.clone();cache.locks.roughness=.45;cache.locks._gjShared=true;
@@ -903,6 +903,7 @@
       }
       var cap=add(data[q].hair,data.hairMat);
       var fringe=add(data[q].locks,p.infant?cache.down:cache.locks);
+      coif=[cap,fringe];
       if(p.id==='murasaki') {
         // 頭頂は固定し、耳の下ほど扇状に広げる。共有の原形を変えず、影にも同じ形を使う。
         sway=[cap,fringe].map(function(mesh){
@@ -920,7 +921,7 @@
         });
       }
     }
-    return {g:group,skin:skin,sway:sway,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
+    return {g:group,skin:skin,sway:sway,coif:coif,mats:[mat],jaw:jaw,eyeAtlas:data.eyes,blink:blink,lids:[]};
   }
   G.buildPortrait=build;
 })(typeof window!=='undefined'?window:globalThis);

@@ -710,7 +710,7 @@
   var HAIRM = {};
   function hairMat(hex, gloss) {
     var k = hex + gloss; if (HAIRM[k]) return HAIRM[k];
-    var m = new T.MeshStandardMaterial({ color: lin(hex), roughness: gloss ? 0.4 : 0.5, metalness: 0.0, bumpMap: hairTex(), bumpScale: 0.0007, side: T.DoubleSide, map: hairTex(), vertexColors: true, transparent: true });
+    var m = new T.MeshStandardMaterial({ color: lin(hex), roughness: gloss === 'lie' ? 0.9 : gloss ? 0.4 : 0.5, metalness: 0.0, bumpMap: hairTex(), bumpScale: 0.0007, side: T.DoubleSide, map: hairTex(), vertexColors: true, transparent: true });
     m._gjShared = true;
     return (HAIRM[k] = m);
   }
@@ -972,7 +972,7 @@
   HFig.prototype._setHead = function (q) {
     if (this.headQ === q) return;
     var h = this.heads[q];
-    if (!h) { h = this.heads[q] = buildHead(this.headLook, q); this.headWrap.add(h.g); }
+    if (!h) { h = this.heads[q] = buildHead(this.headLook, q); this.headWrap.add(h.g); if (this.P) this._lieHair(this.P); }
     for (var k in this.heads) this.heads[k].g.visible = k === q;
     this.headQ = q; this.head = h;
   };
@@ -1537,6 +1537,69 @@
     return M.build();
   };
 
+  /* ---------- 臥す：枕と、枕もとの面の高さ（pivot の座標。枕の上 → 敷物 → 畳 → 板敷） ---------- */
+  var PILLOW = { w: 0.34, h: 0.125, d: 0.15, z: -0.475 };
+  function lieY(z) {
+    /* 段の角に沿わせると折れて見えるので、髪の厚みのぶん、角の上をなだらかに渡す */
+    var back = PILLOW.z - PILLOW.d / 2, floor = K.lerp(0.017, -0.046, smooth(-0.755, -0.93, z));
+    return K.lerp(PILLOW.h, floor, smooth(back + 0.004, back - 0.13, z));
+  }
+  /* 臥す人の頭の髪：起きているときの形のままだと、肩で切れた別の髪に見える。耳から下を、いったん枕へ落とし、
+   * 枕の上で頭頂の方へ流して、床に広げた長い髪につなぐ（形は人・細かさごとに 1 度だけ作る） */
+  HFig.prototype._lieHair = function (P) {
+    var self = this, k;
+    if (this.hairStyle !== 'long') return;
+    for (k in this.heads) (this.heads[k].coif || []).forEach(function (m) {
+      var u = m.userData; if (!u.up) u.up = m.geometry;
+      if (!u.upM) u.upM = m.material;
+      if (P.lie && !u.lieM) { u.lieM = u.upM.clone(); u.lieM._gjShared = false; u.lieM.roughness = 0.88; }   /* 上を向いた面が灯でてからないように */
+      m.geometry = P.lie ? (u.lie || (u.lie = self._lieGeo(m, P))) : u.up; m.material = P.lie ? u.lieM : u.upM;
+    });
+  };
+  HFig.prototype._lieGeo = function (m, P) {
+    var g = m.geometry.clone(), pos = g.attributes.position, one = new T.Vector3(1, 1, 1), X = new T.Vector3(1, 0, 0), M = new T.Matrix4(), i, s;
+    M.compose(new T.Vector3(0, 0.15, 0), new T.Quaternion().setFromAxisAngle(X, P.lean || 0), one);
+    M.multiply(new T.Matrix4().compose(this.headG.position, new T.Quaternion().setFromAxisAngle(X, P.hp || 0), one));
+    M.multiply(new T.Matrix4().compose(this.headWrap.position, new T.Quaternion(), this.headWrap.scale));
+    var inv = new T.Matrix4().copy(M).invert(), v = new T.Vector3(), STEP = 0.006;
+    for (i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i); var x0 = v.x, y0 = v.y, z0 = v.z, side = smooth(-0.035, 0.0, z0), Y0 = 0.02 - 0.05 * side, d = Math.max(0, Y0 - y0);   /* 横の髪は耳を覆ってから落とす */
+      if (d) v.y = Y0;
+      v.applyMatrix4(M);
+      var lift = 0.004 + 0.012 * (0.5 + 0.5 * Math.sin(x0 * 900 + z0 * 300)) * side, wide = 0.09 * this.headWrap.scale.x;
+      v.y = Math.max(v.y, lieY(v.z) + lift);
+      for (s = 0; s < d; s += STEP) {
+        var ds = Math.min(STEP, d - s), up = K.lerp(lift, -0.014, smooth(PILLOW.z - 0.05, PILLOW.z - 0.19, v.z)), h = lieY(v.z) + up, gap = v.y - h, fall = smooth(0, 0.045, gap), turn = smooth(0, 0.03, s);
+        /* はじめは首の方へ、すぐ真下へ。枕に近づくにつれ頭頂の方へ */
+        v.z += ds * (0.5 * (1 - turn) * fall - (1 - fall)); v.y -= ds * fall * (0.4 + 0.6 * turn);
+        v.y = Math.max(v.y, lieY(v.z) + up);   /* 毛先は長い髪の下へもぐらせ、切り口を見せない */
+        if (side) v.x += (x0 < 0 ? -1 : 1) * Math.max(0, wide - Math.abs(v.x)) * side * 0.25;
+      }
+      v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g._gjShared = false;
+    return g;
+  };
+
+  /* 臥す人の長い髪：頭の下（枕の上）から始め、枕の縁を越えて、敷物・畳・板敷の面をなぞる */
+  HFig.prototype._lieTail = function (M, r, N, col) {
+    var W = [0.2, 0.23, 0.25, 0.27, 0.29, 0.3, 0.31, 0.31, 0.29, 0.22];
+    var C = new T.CatmullRomCurve3([[0, -0.475], [0, -0.51], [0.004, -0.56], [0.015, -0.64], [0.04, -0.74], [0.09, -0.86], [0.17, -0.99], [0.28, -1.11], [0.42, -1.21], [0.58, -1.28]]
+      .map(function (q) { return new T.Vector3(q[0], 0, q[1]); }), false, 'centripetal');
+    function lay(f, w, len, up, wig, nu, tone) {
+      M.surf(nu, 64, function (u, v, o) {
+        var t = v * len, k = t * (W.length - 1), i = Math.min(W.length - 2, Math.floor(k)), wd = K.lerp(W[i], W[i + 1], k - i), c = C.getPoint(t), g = C.getTangent(t), a = u - 0.5;
+        var off = f * wd + a * w * wd + wig * Math.sin(t * 8 + f * 20);
+        o[0] = c.x - g.z * off; o[2] = c.z + g.x * off; o[1] = lieY(o[2]) + up + 0.006 * (1 - 4 * a * a) * (1 - 0.6 * t);
+      }, function (u, v) {   /* 房の背は明るく、合わせ目は暗く：つやを抑えても、髪の筋が見えるように */
+        var a = 2 * u - 1; return cc.copy(col).multiplyScalar(tone * (1.12 - 0.62 * a * a) * (1 + 0.12 * Math.sin(v * 17 + f * 40)));
+      }, 1, 1, false, false, function (u, v) { return (1 - smooth(0.8, 1, v)) * smooth(0, 0.04, v); });
+    }
+    var cc = new T.Color(), n = Math.round(N * 2.2), j;
+    lay(0, 0.92, 0.9, 0.002, 0, 6, 0.45);
+    for (j = 0; j < n; j++) lay((j + 0.5) / n - 0.5 + (r() - 0.5) * 0.02, (1.5 + r() * 1.1) / n, 0.86 + r() * 0.14, 0.004 + (j % 3) * 0.003 + r() * 0.002, (r() - 0.5) * 0.02, 4, 0.7 + r() * 1.1);
+  };
+
   /* ---------- 長い髪：背から裾の上へ流し、床に広がる（姿勢ごとに作り直す） ---------- */
   HFig.prototype._longHair = function (P) {
     if (this.hairStyle !== 'long') return;
@@ -1548,10 +1611,9 @@
     function fromHead(y, z) { var yy = ho.y + y * hs, zz = ho.z + z * hs, y2 = yy * ch - zz * sh, z2 = yy * sh + zz * ch; return fromUpper(Hn + y2, z2); }
     function fromUpper(y, z) { return [0, wy + y * ca - z * sa, y * sa + z * ca]; }
     var r = K.rng(this.seed * 31 | 0), N = this.tier === 'low' || this.far ? 6 : 10, white = lin('#ffffff'), j;
-    var spine = [], drape, rows = P.lie ? 36 : 72;
+    var spine = [], drape, rows = 72;
     if (P.lie) {
-      var h0 = fromHead(-0.05, -0.09);
-      spine = [h0, [0.05, 0.05, h0[2] - 0.2], [0.18, 0.03, h0[2] - 0.45], [0.36, 0.025, h0[2] - 0.68], [0.6, 0.02, h0[2] - 0.8]];
+      this._lieTail(M, r, N, white);
     } else {
       var sk = this._lower(!!P.st).userData.info, o = [0, 0, 0], k2;
       var skirtBack = [];
@@ -1587,20 +1649,21 @@
     }
     var hzL = isHeian(this.headLook.role);
     /* 新しい頭：肩で広がり、背の上の方でゆるく束ねて（元結）、そこから床へ広がる */
-    var widths = P.lie ? [0.14, 0.26, 0.32, 0.3, 0.12] : hzL ? [0.095, 0.17, 0.2, 0.115, 0.125, 0.17, 0.22, 0.26, 0.29, 0.31, 0.3] : [0.14, 0.18, 0.22, 0.25, 0.28, 0.3, 0.32, 0.34, 0.34, 0.3];
+    var widths = hzL ? [0.095, 0.17, 0.2, 0.115, 0.125, 0.17, 0.22, 0.26, 0.29, 0.31, 0.3] : [0.14, 0.18, 0.22, 0.25, 0.28, 0.3, 0.32, 0.34, 0.34, 0.3];
     function widthAt(t) {
       var index = t * (widths.length - 1), i = Math.min(widths.length - 2, Math.floor(index));
       return K.lerp(widths[i], widths[i + 1], index - i);
     }
     /* 下地の一枚（房のすき間から下の衣が透けないように） */
-    strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], rows, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4, drape);
-    for (j = 0; j < N; j++) {
+    if (!P.lie) strip(M, spine.map(function (q) { return [q[0], q[1] - 0.002, q[2] + 0.002]; }), widths.map(function (w) { return w * 0.92; }), 0.004, [0, 1, -0.4], rows, white, function (u, v) { return 1 - smooth(0.8, 0.97, v); }, 4, drape);
+    if (!P.lie) for (j = 0; j < N; j++) {
       var f = (j + 0.5) / N - 0.5, len = 0.93 + r() * 0.07, wig = (r() - 0.5) * 0.02, lay = (j % 2) * 0.004 + r() * 0.002;
       var pts = spine.map(function (q, k) { var t = k / (spine.length - 1), wd = widthAt(t); return [q[0] + f * wd + wig * Math.sin(t * 9 + j), q[1] + lay * (1 - t * 0.6), q[2] - lay]; });
       var cut = Math.max(2, Math.round(pts.length * len)); pts = pts.slice(0, cut);
       strip(M, pts, pts.map(function (q, k) { var t = k / (pts.length - 1); return (widthAt(t * (cut - 1) / (spine.length - 1)) / N) * 2.2; }), 0.004, [0, 1, -0.4], rows, white, function (u, v) { return 1 - smooth(0.86, 1, v); }, 3, drape);
     }
-    this.longHair = this._mesh(this.pivot, M.build(), this.hmat); this.longHair.renderOrder = 2;
+    /* 床に広げた髪は面が灯を向くので、つやを抑える（金色に光って見えないように） */
+    this.longHair = this._mesh(this.pivot, M.build(), P.lie ? hairMat('#2e2830', 'lie') : this.hmat); this.longHair.renderOrder = 2;
     if (this.motoyui) { this.motoyui.geometry.dispose(); this.pivot.remove(this.motoyui); this.motoyui = null; }
     if (hzL && !P.lie && spine.length > 4) {   /* 元結（もとゆい）：束ねたところに白い紙の紐 */
       var tt = 0.3 * (spine.length - 1), k0 = Math.floor(tt), fr = tt - k0, q0 = spine[k0], q1 = spine[Math.min(spine.length - 1, k0 + 1)];
@@ -1753,7 +1816,7 @@
         }, function (u, v) { return v < .06 && i === 0 ? lin(c[2]) : col; }, 4, 6, false, false);
       });
       grp.add(new T.Mesh(M.build(), this.mat));
-      var pil = new T.Mesh(new T.BoxGeometry(0.3, 0.1, 0.14), new T.MeshStandardMaterial({ color: lin('#3a2a44'), roughness: 0.5 })); pil.position.set(0, 0.05, -0.62); grp.add(pil);
+      var pil = new T.Mesh(new T.BoxGeometry(PILLOW.w, PILLOW.h, PILLOW.d), new T.MeshStandardMaterial({ color: lin('#3a2a44'), roughness: 0.5 })); pil.position.set(0, PILLOW.h / 2, PILLOW.z); pil.name = 'makura'; grp.add(pil);
     } else if (name === 'chigo') {
       /* 抱いた幼子：胸の高さで、左の肘の内に頭、右手で下から支える */
       parent = this.upper;
@@ -1871,7 +1934,7 @@
       this.sleeveL = this._mesh(this.armL, this._sleeve(1, P, A.L)); this.sleeveR = this._mesh(this.armR, this._sleeve(-1, P, A.R));
       this.bent = {};
     }
-    this._longHair(P); this._hangHair(P);
+    this._longHair(P); this._hangHair(P); this._lieHair(P);
     for (k in this.props) { this.props[k].visible = false; if (this.props[k].userData.extra) this.props[k].userData.extra.visible = false; }
     if (P.prop) { var pr = this._prop(P.prop); pr.visible = true; this._seat(pr, A, P); if (pr.userData.extra) { pr.userData.extra.visible = true; this._seat(pr.userData.extra, A, P); } }
     if (this.kd.shaku && (name === 'stand' || name === 'sit')) { var sh = this._prop('shaku'); sh.visible = true; this._seat(sh, A, P); }
@@ -1978,6 +2041,7 @@
   HFig.prototype.dispose = function () {
     this.root.traverse(function (o) {
       if (o.geometry && !o.geometry._gjShared) o.geometry.dispose();
+      if (o.userData.lie) { o.userData.lie.dispose(); o.userData.lieM.dispose(); }
       var m = o.material; if (m && !m._gjShared && m.dispose) { if (Array.isArray(m)) m.forEach(function (x) { if (!x._gjShared) x.dispose(); }); else m.dispose(); }
     });
     if (this.root.parent) this.root.parent.remove(this.root);
