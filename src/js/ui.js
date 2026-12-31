@@ -9,7 +9,7 @@
   var BUBBLE = { hush: 'ささやき', anger: '怒り', think: '心の内', waka: '和歌', cry: '涙' };
   var NUM = '一二三四五六七八九';
   // 文字送り：一字ずつの間（ミリ秒）と、約物のあとの「間」
-  var TYPE = { base: 34, pause: { '、': 150, '，': 150, '。': 300, '！': 300, '？': 300, '」': 140, '』': 140, '…': 90, '—': 60, '―': 60, '　': 90 } };
+  var TYPE = { base: 18, pause: { '、': 80, '，': 80, '。': 160, '！': 160, '？': 160, '」': 70, '』': 70, '…': 55, '—': 35, '―': 35, '　': 55 } };
 
   function esc(s) { return G.esc(s); }
   function rich(s) { return G.rich(s); }
@@ -53,10 +53,13 @@
       notes: ui.querySelector('.gj-notes'), card: ui.querySelector('.gj-card'), actend: ui.querySelector('.gj-actend'), panel: ui.querySelector('.gj-panel'), body: ui.querySelector('.gj-panel-body'), reveal: ui.querySelector('.gj-reveal'),
       wname: ui.querySelector('.gj-wname'), wtabs: ui.querySelector('.gj-wtabs'), float: ui.querySelector('.gj-float'), wact: ui.querySelector('.gj-wact'),
       screen: ui.querySelector('.gj-screen'), fade: ui.querySelector('.gj-fade'), modal: ui.querySelector('.gj-modal'), toast: ui.querySelector('.gj-toast'), sound: ui.querySelector('[data-gj="sound"]'), bgm: ui.querySelector('[data-gj="bgm"]') };
+    ui.addEventListener('click', protectAdvance, true);
     ui.addEventListener('click', onClick);
     ui.addEventListener('input', function (e) { var t = e.target; if (!t || !t.getAttribute) return;
       if (t.getAttribute('data-act') || t.getAttribute('data-note')) wrote(t); else if (t.getAttribute('data-st') && G.Study) G.Study.handle(t.getAttribute('data-st'), t); });
     document.addEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', expireToast);
+    root.addEventListener('pageshow', expireToast);
     href = root.location.href;
     root.addEventListener('popstate', onPop);
     root.addEventListener('hashchange', function () { href = root.location.href; });
@@ -76,6 +79,24 @@
     handler(id ? 'note' : 'memo', t);
     var p = t.parentNode.querySelector('.gj-ink'); if (p) p.textContent = t.value;
     if (m && !el.screen.hidden) (id ? m.furikaeri : m.memos).forEach(function (x) { if (x.id === (id || act)) x.x = t.value; });
+  }
+  // 送りボタンが消えた位置で続いている連打だけを無視する。
+  // 番号キー、支援技術のクリック、別の位置を選び直した操作は止めない。
+  var lastAdvance = null;
+  function protectAdvance(e) {
+    expireToast();
+    if (!e.detail && !e.pointerType) return;
+    var t = e.target, now = performance.now();
+    var same = lastAdvance && now - lastAdvance.time < 450 &&
+      Math.hypot(e.clientX - lastAdvance.x, e.clientY - lastAdvance.y) < 44;
+    var next = t.closest('[data-gj="next"], [data-gj="card"], [data-gj="advance"]') ||
+      (el.panel.contains(t) && el.body.querySelector('[data-tap]') && !t.closest('button,a,input,.gj-gen,.gj-float,.gj-wbar'));
+    if (next) lastAdvance = { x: e.clientX, y: e.clientY, time: now };
+    else if (same && el.panel.contains(t)) {
+      lastAdvance.time = now;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    } else lastAdvance = null;
   }
   function onClick(e) {
     var t = e.target, st = t.closest('[data-st]'), b = t.closest('[data-gj]');
@@ -151,7 +172,9 @@
   function checkMore() {
     var b = scroller(), v = el.body.querySelector('.gj-vt'), left = !!v && !el.panel.hidden && vtLeft(v) > 16;
     // 残りが下の余白だけなら、文字はもう全部見えている。「続き」にしない
-    var more = left || (!el.panel.hidden && b.scrollHeight - b.clientHeight - b.scrollTop > Math.max(6, css(b, 'paddingBottom') + 2));
+    // 原文末尾には図鑑ボタンがある。余白を引きすぎると下端が欠ける。
+    var margin = el.panel.classList.contains('gj-p-gen') ? 1 : Math.max(6, css(b, 'paddingBottom') + 2);
+    var more = left || (!el.panel.hidden && b.scrollHeight - b.clientHeight - b.scrollTop > margin);
     vtMarks();
     el.panel.classList.toggle('gj-has-more', more);
     el.wact.classList.toggle('gj-to-left', left);
@@ -169,11 +192,13 @@
     if (el.panel.hidden) return false;
     var b = scroller(), lh = 32, v = el.body.querySelector('.gj-vt');
     if (!checkMore()) { if (round && b.scrollTop > 0) { b.scrollTop = 0; b._pageTo = null; checkMore(); } return false; }
+    var original = el.panel.classList.contains('gj-p-gen');
     if (v && vtLeft(v) > 16) {
       // 縦書きの原文：まず左端まで送る（前の頁の最後の二行ほどを残す）。訳へはそのあとで
       if (v._pageTo != null && v._pageTo > Math.abs(v.scrollLeft) + 2) { v.scrollLeft = -v._pageTo; v._pageTo = null; checkMore(); return true; }
       b.scrollTop = 0; b._pageTo = null;
       v._pageTo = Math.min(v.scrollWidth - v.clientWidth, Math.abs(v.scrollLeft) + Math.max(60, v.clientWidth - css(v, 'lineHeight') * 1.8));
+      if (original) { v.scrollLeft = -v._pageTo; v._pageTo = null; checkMore(); return true; }
       if (v.scrollTo && !reduced()) v.scrollTo({ left: -v._pageTo, behavior: 'smooth' }); else v.scrollLeft = -v._pageTo;
       setTimeout(checkMore, reduced() ? 0 : 420);
       return true;
@@ -183,6 +208,8 @@
     // 前の頁送りがまだ動いている途中で押されたら、まずその頁まで送り切る（速く続けて押しても、遅い端末でも、必ず進む）
     if (b._pageTo != null && b._pageTo > b.scrollTop + 2) { b.scrollTop = b._pageTo; b._pageTo = null; checkMore(); return true; }
     var top = Math.min(b.scrollHeight - b.clientHeight, b.scrollTop + Math.max(lh * 1.5, b.clientHeight - foot - lh * 1.1));
+    if (original && b.scrollHeight - b.clientHeight - top < lh) top = b.scrollHeight - b.clientHeight;
+    if (original) { b.scrollTop = top; b._pageTo = null; checkMore(); return true; }
     b._pageTo = top;
     if (b.scrollTo && !reduced()) b.scrollTo({ top: top, behavior: 'smooth' }); else b.scrollTop = top;
     setTimeout(checkMore, reduced() ? 0 : 420);
@@ -261,7 +288,10 @@
     c.remove('gj-tight');
     var tight = h.clientHeight < Math.min(h.scrollHeight - 4, css(h, 'lineHeight') * 1.9) || el.body.scrollHeight > el.body.clientHeight + 2;
     c.toggle('gj-tight', tight);
-    if (tight && !was) { var rest = scroller(); rest.scrollTop = rest.scrollHeight; }
+    if (tight && !was) {
+      var rest = scroller();
+      rest.scrollTop = Math.min(rest.scrollHeight - rest.clientHeight, Math.max(0, h.getBoundingClientRect().top - rest.getBoundingClientRect().top));
+    }
   }
   function mq(q) { try { return !!(root.matchMedia && root.matchMedia(q).matches); } catch (e) { return false; } }
   /** ふだんの文字の窓の高さ（px）。 */
@@ -287,6 +317,11 @@
     d.toggle('gj-noruby', s.ruby === false);
     c.toggle('gj-classroom', s.classroom !== false);
     Sound.on = !!s.sound;
+    el.screen.querySelectorAll('.gj-sndchip').forEach(function (chip) {
+      var on = !!s[chip.getAttribute('data-gj')];
+      chip.setAttribute('aria-checked', String(on));
+      chip.querySelector('em').textContent = on ? '入' : '切';
+    });
     if (el.sound) { el.sound.setAttribute('aria-pressed', String(!!s.sound)); el.sound.title = s.sound ? '効果音：入（押すと切る）' : '効果音：切（押すと入れる）'; el.sound.setAttribute('aria-label', el.sound.title); }
     if (el.bgm) { el.bgm.setAttribute('aria-pressed', String(!!s.bgm)); el.bgm.title = s.bgm ? '音楽：入（押すと切る）' : '音楽：切（押すと入れる）'; el.bgm.setAttribute('aria-label', el.bgm.title); }
   }
@@ -401,12 +436,12 @@
         chapterArt(c.id) + '<span class="gj-chap-t">' + esc(c.title) + '</span>' +
         '<span class="gj-chap-no">第' + kanji(c.no || 1) + '帖' + (c.hasSave ? '<i class="gj-chip-s">途中</i>' : '') + (done ? '<i class="gj-chip-s done">読了</i>' : '') + '</span>' +
         '<span class="gj-chap-b"><b>' + esc(c.sub || '') + '</b><small>' + esc(c.povNote || '') + '</small>' +
-        '<span class="gj-chap-p">' + (c.total ? bar(c.cleared, c.total) + '<em>段 ' + c.cleared + '／' + c.total + '</em>' : '') + (c.rate != null ? '<em>累計読解率 ' + c.rate + '％</em>' : '') + (c.endings ? '<em>結末 ' + c.endings + '</em>' : '') + '</span></span></button>';
+        '<span class="gj-chap-p">' + (c.total ? bar(c.cleared, c.total) + '<em>段 ' + c.cleared + '／' + c.total + '</em>' : '') + (c.latest ? '<em>' + (c.latest.active ? '今回ここまで' : '前回の読了') + ' ' + (c.latest.q ? c.latest.ok + '／' + c.latest.q + ' 問' : '読解の回答なし') + '</em>' : '') + (c.rate != null ? '<em>累計読解率 ' + c.rate + '％</em>' : '') + (c.endings ? '<em>結末 ' + c.endings + '</em>' : '') + '</span></span></button>';
     }).join('') + '</div>';
-    if (m.chapters.some(function (c) { return c.rate != null; })) k += '<p class="gj-title-note">累計読解率は、各帖で結末まで読み終えた回の一度目の答えを通算した割合です。</p>';
+    if (m.chapters.some(function (c) { return c.rate != null; })) k += '<p class="gj-title-note">累計読解率は、各帖で結末まで読み終えた回の一度目の答えを通算した割合です。今回の答えは、しおりと学習記録で確認できます。</p>';
     k += '<div class="gj-title-foot"><button type="button" class="gj-btn" data-gj="zukan">図鑑</button><button type="button" class="gj-btn" data-gj="howto">遊び方</button><button type="button" class="gj-btn" data-gj="settings">設定</button></div>' +
       '<div class="gj-title-snd" role="group" aria-label="音">' + sndChip('bgm', '音楽', m.bgm) + sndChip('sound', '効果音', m.sound) + '</div>' +
-      '<p class="gj-title-note">' + (m.canSave === false ? '<b>この端末では記録を保存できません。</b>読むことはできますが、画面を閉じると続きから読めなくなります（結末の画面の「学習記録をコピー」で控えを残せます）。' : '記録はこの端末のブラウザにだけ保存されます。') + '原文の引用は紫の明朝、創作の地の文・台詞は墨色で区別しています。</p></div></div>';
+      '<p class="gj-title-note">' + (m.canSave === false ? '<b>この端末では記録を保存できません。</b>読むことはできますが、画面を閉じると続きから読めなくなります（結末の画面の「学習記録をコピー」で控えを残せます）。' : '記録はこの端末のブラウザにだけ保存されます。別のブラウザや端末で開くと、そのブラウザでの記録が表示されます。') + '原文の引用は紫の明朝、創作の地の文・台詞は墨色で区別しています。</p></div></div>';
     screen(k, 'gj-s-title');
     coverWire();
   }
@@ -423,8 +458,10 @@
     }
     return k + '</div>';
   }
-  function reviewButton(chId) {
-    return '<button type="button" class="gj-btn" data-gj="review" data-ch="' + esc(chId) + '">読み違えた問いを復習</button>';
+  function reviewButton(chId, count) {
+    var scoped = typeof count === 'number';
+    return '<button type="button" class="gj-btn" data-gj="review" data-ch="' + esc(chId) + '"' + (scoped ? ' data-scope="run"' : '') + (count === 0 ? ' disabled' : '') + '>' +
+      (scoped ? 'この回の復習（' + count + '問）' : 'これまでの読み違いを復習') + '</button>';
   }
   function chapter(m) {
     var c = m.ch, nAct = 0;
@@ -443,14 +480,14 @@
         return '<button type="button" class="gj-chip link" data-gj="copy-act" data-ch="' + esc(c.id) + '" data-act="' + esc(a.id) + '" aria-label="' + esc(G.plain(a.title)) + 'の記録をコピー">' + esc(G.plain(a.title).split(/[　\s]+/)[0]) + '</button>';
       }).join('') + '</div>' : '') : '') +
       '<h2 class="gj-h">目次<small>' + (m.classroom ? '授業モード：どの段からでも開けます' : '挑戦モード：前の段を読むと次が開きます') + '</small></h2>' +
-      (m.acts.some(function (a) { return a.q; }) ? '<p class="gj-title-note">各段の読解率は直近の回答分です。途中の段も含みます。</p>' : '') + '<ol class="gj-acts">' + m.acts.map(function (a) {
+      (m.acts.some(function (a) { return a.q; }) ? '<p class="gj-title-note">目次の読解率は各段で最後に回答したときの結果です。今回の段ごとの成績は学習記録で確認できます。</p>' : '') + '<ol class="gj-acts">' + m.acts.map(function (a) {
         var t = String(a.title || ''), sp = t.split(/[　\s]+/), head = sp.length > 1 ? sp[0] : '', name = sp.length > 1 ? sp.slice(1).join(' ') : t;
         if (head) nAct++;
         var st = a.here ? '<i class="gj-st here">しおり</i>' : a.cleared ? '<i class="gj-st done">読了</i>' : a.open ? '' : '<i class="gj-st lock">前の段を読むと開く</i>';
         return '<li><button type="button" class="gj-act' + (a.cleared ? ' done' : '') + (a.here ? ' here' : '') + '" data-gj="jump" data-ch="' + esc(c.id) + '" data-act="' + esc(a.id) + '"' + (a.open ? '' : ' disabled') + '>' +
           '<span class="gj-act-n">' + esc(head || '・') + '</span><b>' + esc(name) + '</b>' +
           '<span class="gj-act-m">' + (a.scope ? '<i class="gj-scope">' + esc(a.scope === '教科書' ? '教科書採録例' : a.scope) + '</i>' : '') + (a.minutes ? '<small>約' + a.minutes + '分</small>' : '') +
-          (a.q ? '<small class="gj-act-r">読解 ' + pct(a.ok, a.q) + '％</small>' : '') + st + '</span></button>' +
+          (a.q ? '<small class="gj-act-r">直近の読解 ' + pct(a.ok, a.q) + '％</small>' : '') + st + '</span></button>' +
           (m.classroom ? '<button type="button" class="gj-act-l" data-gj="copy-link" data-ch="' + esc(c.id) + '" data-act="' + esc(a.id) + '" aria-label="' + esc(G.plain(t)) + '　この段のリンクをコピー" title="この段のリンクをコピー"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0L5 13.300a4 4 0 0 0 5.700 5.700l1.200-1.200"/></svg><small>リンク</small></button>' : '') + '</li>';
       }).join('') + '</ol>' +
       '<div class="gj-title-foot"><button type="button" class="gj-btn" data-gj="book" data-ch="' + esc(c.id) + '">原文帳</button><button type="button" class="gj-btn" data-gj="chars" data-ch="' + esc(c.id) + '">人物</button><button type="button" class="gj-btn" data-gj="zukan">図鑑</button></div>' +
@@ -458,6 +495,15 @@
     screen(k, 'gj-s-chapter');
   }
   function dateOf(t) { var d = new Date(t); return isNaN(d) ? '' : d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日'; }
+  var OTHER_PATHS = {
+    'k-true': '序で入内を断り続けると「はじまらない物語」、里に戻った更衣が再出仕を断り続けると「里にこもる更衣」に分かれます。',
+    'w-true': '第三段で少女がこちらを向いた直後の決断で、気配が5以上になると、垣間見に気づかれて「下ろされた簾」に分かれます。序で大勢で出立し、第二段で供人をみな連れ、第三段で垣に身を乗り出すと届きます。第四段以降からは分岐しません。'
+  };
+  var IBUN_REASON = {
+    'k-ibun-hajimaranu': '入内を勧められても断り続けたため、この異聞に分かれました。',
+    'k-ibun-sato': '再出仕を勧められても里にとどまる決断を重ねたため、この異聞に分かれました。',
+    'w-ibun': '少女がこちらを向いた場面での決断後、気配が5以上だったため、この異聞に分かれました。'
+  };
   /* 答えの記号。履歴・段の終わり・結末・コピーで同じ意味に使う（答えた直後の札 .gj-fb も同じ） */
   var MARK = { ok: ['◎', '一度目で正解'], re: ['○', '読み直して正解'], ng: ['△', '読み違い'], judge: ['◇', '決断'] };
   function markOf(p) { return p.k === 'judge' ? 'judge' : p.ok ? 'ok' : p.re || (p.retry && ('／' + (p.right || '') + '／').indexOf('／' + p.retry + '／') >= 0) ? 're' : 'ng'; }
@@ -474,13 +520,15 @@
     var e = m.ending || {}, rate = pct(m.ok, m.q);
     var k = '<div class="gj-end"><p class="gj-sheet-h">' + esc('源氏物語「' + m.ch.title + '」　学習記録　' + dateOf(m.at)) + '<span>' + NAMES + '</span></p><div class="gj-end-head">' + kumo() + '<p class="gj-end-kind ' + esc(e.kind || 'true') + '">' + (m.now ? '読んでいる途中' : e.kind === 'ibun' ? '異聞の結末' : e.kind ? '物語の結末' : '読了') + '</p>' +
       '<h1>' + rich(e.title || m.ch.title) + '</h1><p class="gj-end-ch">' + esc(m.ch.title) + '　' + esc(m.ch.sub || '') + (m.kept ? '<span>' + (m.now ? 'ここまでの' : dateOf(m.at) + 'の') + '学習記録</span>' : '') + '</p></div>' + (e.x ? '<div class="gj-end-x">' + rich(e.x) + '</div>' : '') +
+      (OTHER_PATHS[m.endingId] ? '<details class="gj-title-note"><summary>別の結末を見るには（異聞の条件）</summary><p>' + esc(OTHER_PATHS[m.endingId]) + '</p></details>' : '') +
+      (IBUN_REASON[m.endingId] ? '<p class="gj-title-note">' + IBUN_REASON[m.endingId] + '</p>' : '') +
       (m.resume ? '<div class="gj-title-foot"><button type="button" class="gj-btn gold" data-gj="continue" data-ch="' + esc(m.ch.id) + '">本文の分岐に戻る</button></div><p class="gj-title-note">ここまでの記録を残し、物語の続きを読めます。</p>' : '') +
-      '<div class="gj-end-stats"><div class="main"><small>今回の読解率（一度目の答え）</small><b>' + (rate == null ? '—' : rate + '<s>％</s>') + '</b><span>' + (m.q ? m.ok + '／' + m.q + ' 問' : '設問なし') + '</span></div>' +
+      '<div class="gj-end-stats"><div class="main"><small>' + (m.kept && !m.now ? 'この回' : '今回') + 'の読解率（一度目の答え）</small><b>' + (rate == null ? '—' : rate + '<s>％</s>') + '</b><span>' + (m.q ? m.ok + '／' + m.q + ' 問' : '設問なし') + '</span></div>' +
       (m.totalQ ? '<div><small>累計読解率（読了した回）</small><b>' + pct(m.totalOk, m.totalQ) + '<s>％</s></b><span>' + m.totalOk + '／' + m.totalQ + ' 問</span></div>' : '') +
       '<div><small>綴じた原文</small><b>' + m.bound + '<s>／' + m.genTotal + '</s></b><span>編</span></div></div>' +
       (m.meters && m.meters.length ? '<dl class="gj-end-m">' + m.meters.map(function (x) { return '<div><dt>' + esc(x.name) + '</dt><dd>' + esc(x.x) + '</dd></div>'; }).join('') + '</dl>' : '');
-    k += '<div class="gj-end-go">' + reviewButton(m.ch.id) + '<button type="button" class="gj-btn" data-gj="copy">学習記録をコピー</button>' + nextHTML(m) + '</div>';
-    if (m.acts && m.acts.some(function (a) { return a.q; })) k += '<h2 class="gj-h">段ごとの読解<small>一度目の答えで数えます</small></h2><ul class="gj-end-acts">' + m.acts.filter(function (a) { return a.q; }).map(function (a) {
+    k += '<div class="gj-end-go">' + reviewButton(m.ch.id, m.reviewCount || 0) + '<button type="button" class="gj-btn" data-gj="copy">学習記録をコピー</button>' + nextHTML(m) + '</div>';
+    if (m.acts && m.acts.some(function (a) { return a.q; })) k += '<h2 class="gj-h">この回の段ごとの読解<small>一度目の答えで数えます</small></h2><ul class="gj-end-acts">' + m.acts.filter(function (a) { return a.q; }).map(function (a) {
       return '<li><span>' + esc(a.title) + '</span>' + bar(a.ok, a.q) + '<b>' + a.ok + '／' + a.q + '</b></li>';
     }).join('') + '</ul>';
     if (m.picks && m.picks.length) k += '<h2 class="gj-h">あなたの読みと決断<small>' + legendText() + '</small></h2>' + foldHTML(m.picks) + '<ol class="gj-picks" id="gj-picks">' + m.picks.map(function (p) {
@@ -646,8 +694,7 @@
       var u = units[t.at++];
       // 表示済みの文字やルビを残し、カーソルの前に今回の単位だけを入れる。
       caret.insertAdjacentHTML('beforebegin', G.Study.unitHTML(u));
-      // 窓は大きくならない。書き進めた行が見えるよう、窓の中を下へ送る
-      var bd = el.body; if (bd.scrollHeight > bd.clientHeight + 2) bd.scrollTop = bd.scrollHeight;
+      // 読み始めを固定し、長い文の下段は「続き」で表示する。
       if (t.at === units.length) { finishTyping(); return; }
       if (t.at % 12 === 0) checkMore();
       var wait = TYPE.base + (TYPE.pause[u.b] || 0) + (u.r ? 20 : 0);
@@ -735,7 +782,7 @@
       (n.hint ? '<div class="gj-hint" hidden><b>ヒント</b><p>' + rich(n.hint) + '</p></div>' : '') +
       '<p class="gj-askfoot">' + (n.k === 'judge' ? '<span class="gj-judge-p">あなたなら、どうする？</span>' : '') + '<span class="gj-keyhint">1〜' + m.order.length + ' キーでも選べます</span></p></div></div>';
     var float = (n.stem ? '<div class="gj-stem-wrap gj-stem-float" role="note" aria-label="問う原文">' + stem + '</div>' : '') +
-      '<div class="gj-float-opts"><div class="gj-choose"><span class="gj-choose-t">' + (n.stem ? '③' : '②') + (n.o.filter(function (o) { return o.ok; }).length > 1 ? ' 根拠のある読みを一つ選ぶ' : ' 答えを選ぶ') + '</span><button type="button" class="gj-choice-page" hidden></button></div><div class="gj-choice-list">' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
+      '<div class="gj-float-opts"><div class="gj-choose"><span class="gj-choose-t">' + (n.stem ? '③' : '②') + (n.o.filter(function (o) { return o.ok; }).length > 1 ? ' 正解は複数。選ぶのは一つ' : ' 答えを選ぶ') + '</span><button type="button" class="gj-choice-page" hidden></button></div><div class="gj-choice-list">' + (n.k === 'keigo' ? legendHTML() : '') + '<div class="gj-opts' + (n.k === 'subject' ? ' subject' : '') + (short ? ' short' : '') + '" role="group" aria-label="選択肢">' +
       m.order.map(function (i, kk) { return optHTML(n, n.o[i], i, kk); }).join('') + '</div></div></div>';
     var tabs = n.hint ? '<button type="button" class="gj-wtab gj-hint-b" data-gj="hint" aria-pressed="false" title="ヒントを見る"><i aria-hidden="true">？</i><span>ヒント</span></button>' : '';
     setBody({ who: n.w ? speakerHTML(n.w, m.pov, null, tag) : speakerHTML(null, null, null, tag), tabs: tabs, body: body, float: float }, 'gj-p-ask' + (n.stem ? ' gj-with-source' : '') + (n.k === 'judge' ? ' gj-p-judge' : ''));
@@ -812,12 +859,12 @@
   function reviewHTML(m) {
     if (!m.n) {
       var result = m.total ? m.total + '問中' + m.correct + '問正解。' +
-        (m.correct < m.total ? '読み違えた問いは次の復習に残ります。' : '今回の問いをすべて読み解きました。') : '復習する問いはありません。';
+        (m.correct < m.total ? (m.scoped ? 'この回の学習記録から、もう一度練習できます。' : '読み違えた問いは次の復習に残ります。') : '今回の問いをすべて読み解きました。') : '復習する問いはありません。';
       return '<p role="status">' + result + '</p><button type="button" class="gj-btn" data-gj="closemodal">復習を閉じる</button>';
     }
     var n = m.n, answered = m.choice !== null;
     var k = '<p class="gj-title-note">' + (m.at + 1) + '／' + m.total + '問　' + esc(m.act) + '</p>' +
-      '<div class="gj-ask">' + questionHTML(n, m.pov) + (n.o.filter(function (o) { return o.ok; }).length > 1 ? '<p class="gj-title-note">根拠のある読みを一つ選んでください。</p>' : '') + '<div class="gj-opts' + (answered ? ' answered' : '') + (n.k === 'subject' ? ' subject' : '') + '">' +
+      '<div class="gj-ask">' + questionHTML(n, m.pov) + (n.o.filter(function (o) { return o.ok; }).length > 1 ? '<p class="gj-title-note">正解は複数あります。根拠のある読みを一つ選んでください。</p>' : '') + '<div class="gj-opts' + (answered ? ' answered' : '') + (n.k === 'subject' ? ' subject' : '') + '">' +
       m.order.map(function (i, k) { return optHTML(n, n.o[i], i, k, m.choice); }).join('') + '</div>';
     if (answered) k += feedbackHTML(n, { ok: !!n.o[m.choice].ok }) +
       nav('review-next', m.at + 1 < m.total ? '次の問いへ' : '結果を見る', '<span></span>');
@@ -911,10 +958,21 @@
     el.fade.className = 'gj-fade on k-' + kind;
     setTimeout(function () { try { fn(); } finally { setTimeout(function () { el.fade.className = 'gj-fade'; }, 80); } }, 420);
   }
+  var toastUntil = 0;
+  function expireToast() {
+    if (!toastUntil || Date.now() < toastUntil) return;
+    toastUntil = 0;
+    el.toast.classList.remove('on');
+    el.toast.textContent = '';
+  }
   function toast(text, ms) {
     clearTimeout(timers.toast);
     el.toast.textContent = text; el.toast.classList.add('on');
-    timers.toast = setTimeout(function () { el.toast.classList.remove('on'); }, ms || 2600);
+    toastUntil = Date.now() + (ms || 2600);
+    timers.toast = setTimeout(function () {
+      toastUntil = 1;
+      expireToast();
+    }, ms || 2600);
   }
 
   /* ---------- モーダル（原文帳・図鑑・設定など）。push で重ね、閉じると一つ戻る ---------- */

@@ -184,7 +184,12 @@
 .gj-narabe.done .gj-nb-item { grid-template-columns: 24px minmax(0, 1fr); }
 .gj-narabe.done .gj-nb-mv, .gj-narabe.done .gj-nb-lead, .gj-narabe.done .gj-nb-end { display: none; }
 .gj-narabe.done .gj-nb-main, .gj-musubi.done .gj-ms-item { min-height: 0; padding-top: 1px; padding-bottom: 1px; line-height: 1.45; font-size: .92em; }
-.gj-musubi.done .gj-ms-col { gap: 3px; }
+.gj-game-answer { margin: 4px 0; font-size: .85em; color: var(--gj-usuzumi); }
+.gj-ms-answer { display: grid; gap: 4px; margin: 6px 0; }
+.gj-ms-answer-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.gj-ms-answer .gj-ms-item { cursor: default; margin: 0; padding-inline: 7px; }
+.gj-ms-answer .gj-ms-item.L { justify-content: flex-start; }
+.gj-ms-answer .gj-ms-item.R { justify-content: space-between; }
 .gj-game.done .gj-fb { margin-top: 6px; padding: 5px 12px 6px; }
 .gj-game.done .gj-exp { margin-top: 2px; line-height: 1.75; }
 @media (min-height: 521px) { .gj-panel.gj-p-game.gj-p-done { max-height: 70vh; } }   /* 問いの解説の窓と同じ上限 */

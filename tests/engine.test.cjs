@@ -187,6 +187,7 @@ test('挑戦モード：三つの異聞の結末に届き、表紙の記録に�
     const saved = JSON.parse(w.localStorage.getItem(KEY));
     assert.equal(saved.ch[ch].endings[eid], 1, eid + ' に届く');
     assert.match(w.document.querySelector('.gj-end').textContent, /異聞/);
+    assert.match(w.document.querySelector('.gj-end').textContent, eid === 'w-ibun' ? /気配が5以上/ : /ため、この異聞に分かれました/);
     w.close();
   }
 });
@@ -546,6 +547,40 @@ test('復習：保存した誤答だけを出し、正解した問いを外し�
   w2.close();
 });
 
+test('この回の復習は過去の読み違いと累計読解率を混ぜない', () => {
+  const w = boot(null, ['tests/fixtures/chapter.js']), E = w.GENJI.Engine, d = w.document;
+  const ix = E._index('tameshi'), end = ix.keys.find((key) => ix.map[key].n.e === 't-true');
+  const click = (action, selector = '') => d.querySelector('[data-gj="' + action + '"]' + selector).click();
+  function complete(questions) {
+    E.start('tameshi');
+    questions.forEach(([key, i]) => {
+      E._go(key);
+      E.pick(i);
+      if (i !== 0) E.pick(0);
+    });
+    E._go(end);
+  }
+  complete([['q-read', 1], ['q-subj', 0]]);
+  complete([['q-subj', 1]]);
+  assert.match(d.querySelector('.gj-end-stats').textContent, /今回の読解率.*0％.*累計読解率.*33％/);
+  assert.match(d.querySelector('[data-gj="review"]').textContent, /この回の復習（1問）/);
+  click('review', '[data-scope="run"]');
+  assert.match(d.querySelector('.gj-modal-body').textContent, /1／1問.*主語は誰か/);
+  click('review-pick', '[data-i="0"]');
+  click('review-next');
+  d.querySelector('.gj-modal-body [data-gj="closemodal"]').click();
+  E.chapter('tameshi');
+  click('review');
+  assert.match(d.querySelector('.gj-modal-body').textContent, /1／2問.*どういう意味か/);
+  d.querySelector('.gj-modal [data-gj="closemodal"]').click();
+  const records = d.querySelectorAll('[data-gj="record"]');
+  assert.equal(records.length, 2);
+  records[1].click();
+  click('review', '[data-scope="run"]');
+  assert.match(d.querySelector('.gj-modal-body').textContent, /1／1問.*どういう意味か/);
+  w.close();
+});
+
 test('壊れた遷移で読了・結末・読解率を更新せず、目次へ戻れる', () => {
   const cases = [
     { t: 'go', to: 'missing' },
@@ -609,10 +644,10 @@ test('文字送り：表示済みのルビとカーソルを残し、途中と�
   stepTimer(60);
   const firstRuby = text().querySelector('em ruby'), caret = text().querySelector('.gj-caret');
   assert.equal(firstRuby.querySelector('rt').textContent, 'おほんとき');
-  stepTimer(54);
+  stepTimer(38);
   assert.equal(text().querySelector('em ruby'), firstRuby);
   assert.equal(text().querySelector('.gj-caret'), caret);
-  stepTimer(184);
+  stepTimer(98);
   assert.ok(text().querySelector('br'));
   assert.equal(G.UI.finishTyping(), true);
   assert.equal(text().querySelector('em ruby'), firstRuby);
@@ -624,7 +659,7 @@ test('文字送り：表示済みのルビとカーソルを残し、途中と�
   assert.equal(G.UI.finishTyping(), true, '最初の一字が出る前でも全文を表示できる');
   assert.equal(text().innerHTML, expected);
   G.UI.say({ x });
-  [60, 54, 184, 34, 34, 34, 34].forEach(stepTimer);
+  [60, 38, 98, 18, 18, 18, 18].forEach(stepTimer);
   assert.equal(pending.size, 0);
   assert.equal(text().innerHTML, expected, '最後まで待っても同じ本文になる');
 
@@ -801,7 +836,7 @@ test('若紫の序は出典を明示し、同じ問いの選択肢番号をモ�
   const order = () => Array.from(d.querySelectorAll('.gj-opt[data-i]'), (b) => b.getAttribute('data-i'));
   E.start('wakamurasaki', kokoro.split('#')[0]);
   E._go(kokoro);
-  assert.match(d.querySelector('.gj-choose').textContent, /根拠のある読みを一つ選ぶ/);
+  assert.match(d.querySelector('.gj-choose').textContent, /正解は複数。選ぶのは一つ/);
   E.start('wakamurasaki');
   E._go(question);
   const classroomOrder = order();
@@ -810,6 +845,7 @@ test('若紫の序は出典を明示し、同じ問いの選択肢番号をモ�
   E._go(ending);
   assert.doesNotMatch(d.querySelector('.gj-picks').textContent, /別帖の記録/);
   assert.match(d.querySelector('.gj-picks').textContent, /十八の春.*桐壺からの引用/);
+  assert.match(d.querySelector('.gj-end details').textContent, /第三段.*気配が5以上.*下ろされた簾/);
   assert.match(w.GENJI.UI.summaryText(), /累計読解率.*100％/);
   E.title();
   d.querySelector('.gj-seg[data-v="0"]').click();

@@ -163,7 +163,7 @@
   }
   function resize() {
     if (!S.renderer) return;
-    var prevAspect = S.camera.aspect, r = S.wrap.getBoundingClientRect();
+    var r = S.wrap.getBoundingClientRect();
     S.w = Math.max(1, Math.round(r.width)); S.h = Math.max(1, Math.round(r.height));
     var dpr = root.devicePixelRatio || 1;
     S.renderer.setPixelRatio(S.q === 'high' ? Math.min(2, dpr) : Math.min(1.5, Math.max(1, dpr)));
@@ -177,7 +177,6 @@
     if (S.legend) S.legend.style.top = Math.round((S.topF || 0) * S.h + 6) + 'px';
     if (S.set) { if (S.focusReq && !S.act) focus(S.focusReq[0], S.focusReq[1]); else fitWide(); K.fitLabels(S.set.g, S.camera, S.h); labelDensity(); }
     if (S.act && S.act.resize) S.act.resize();
-    if (!S.act && S.set && S.focusFig && prevAspect !== S.camera.aspect) focus(S.focusFig, S.faceFocus);
   }
   /* 上の帯（.gj-top）の高さを測る。人物の冠・頭が帯の下に隠れないよう、その分も除いて構図を決める（遊びの間は除かない） */
   function measureTop() {
@@ -492,6 +491,10 @@
     if (!S.set || (S.focusAt && !instant)) return;
     var c = S.set.cam; S.focusAt = null; S.focusFig = null; S.focusReq = null; S.faded = null;
     S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv);
+    if (!S.act && (S.set.figScale || 1) < 1.6) {
+      var ids = S.order.filter(function (k) { var f = S.figs[k][0]; return !f.held && !/^(kaki|misu)/.test(f.at); });
+      fadePeople(candCam(S.goal.t, c.az, c.el, S.goal.dist).pos, ids);
+    }
     if (instant) snapCam();
   }
   function snapCam() { S.cam.t.copy(S.goal.t); S.cam.az = S.goal.az; S.cam.el = S.goal.el; S.cam.dist = S.goal.dist; }
@@ -582,13 +585,27 @@
     if (cam) for (i = 0; i < L.length; i++) {
       var o = L[i]; if (!o.fade || hide.indexOf(o.fade) >= 0 || o.fade.userData.down) continue;
       if (see && see.some(function (p) { return hitPost(cam.pos, p, o); })) { hide.push(o.fade); continue; }
-      for (j = 0; j <= 4; j++) {
+      for (j = 0; keep > 0 && j <= 4; j++) {
         var top = Math.min(o.top, 3), p = cam.at({ x: o.x, y: K.lerp(Math.max(o.bot, -0.1), top, j / 4), z: o.z });
         if (p[2] > 0 && p[2] < keep && Math.abs(p[0]) < 1.12 && Math.abs(p[1]) < 1.5) { hide.push(o.fade); break; }
       }
     }
     S.faded = hide;
   }
+  /* 頭の中心だけでなく、顔の両側と胸への視線も調べる。 */
+  function faceSight(pos, ids) {
+    var points = [];
+    ids.forEach(function (id) {
+      S.figs[id].forEach(function (f) {
+        if (!f.root.visible) return;
+        var p = f.headWorld(new T.Vector3()), sc = f.root.scale.x, dx = pos.x - p.x, dz = pos.z - p.z;
+        var side = new T.Vector3(dz, 0, -dx).normalize().multiplyScalar(0.16 * sc);
+        points.push(p, p.clone().add(side), p.clone().sub(side), p.clone().setY(p.y - 0.3 * sc));
+      });
+    });
+    return points;
+  }
+  function fadePeople(pos, ids) { fadeFront({ pos: pos }, 0, faceSight(pos, ids)); }
   function updateFades(dt) {
     var L = S.set.occ || [], seen = [];
     L.forEach(function (c) {
@@ -624,13 +641,9 @@
     S.focusFig = S.focusOff = null; S.focusReq = [req, face]; S.faded = null; S.faceFocus = !!(face || shot || q.mate);
     S.frameZoom = 1; viewOffset();
     if (S.set.mark) S.set.mark(at);   /* 後宮の俯瞰：話している殿舎を金の縁で示す（人は屋外に立たせない） */
-    if (!at || at === 'wide') { S.focusAt = null; S.focusReq = null; S.goal.t.set(c.t[0], c.t[1], c.t[2]); S.goal.az = c.az; S.goal.el = c.el; S.goal.dist = fitDist(c.rh, c.rv); snapCam();
-      if (fs < 1.6) {   /* 引きの絵でも、人の顔をふさぐ手前の柱・几帳・巻き上げた簾は透かす */
-        var hs = []; S.order.forEach(function (k) { var o = S.figs[k][0]; if (!o.held && !/^kaki|misu/.test(o.at)) S.figs[k].forEach(function (g) { hs.push(g.headWorld(new T.Vector3())); }); });
-        fadeFront(candCam(S.goal.t, S.goal.az, S.goal.el, S.goal.dist), 0, hs);
-      }
-      return; }
+    if (!at || at === 'wide') { fitWide(true); return; }
     var narrow = S.camera.aspect < 0.8 ? 1.25 : 1, view = S.set.views && S.set.views[at];
+    if (view && view.empty && !S.order.some(function (k) { return S.figs[k][0].at === at; })) view = view.empty;
     if (view) {   /* 見どころ（灯・月・垣など）：舞台が決めた構図 */
       S.focusAt = at; setGoal(_v.set(view.t[0], view.t[1], view.t[2]), view.az, view.el, fitDist(view.rh, view.rv));
       if (view.fade) fadeFront(candCam(S.goal.t, view.az, view.el, S.goal.dist), S.goal.dist * view.fade);
@@ -645,7 +658,7 @@
       /* 顔が見える側へ回り込む。地の文の寄りは斜め前から、話し手は正面に近く */
       var pref = face ? ry - K.clamp(d * 0.25, -0.5, 0.5) : Math.abs(d) < 1.9 ? c.az + K.clamp(d * 0.75, -1, 1) : ry - (d > 0 ? 1 : -1) * 0.8;
       if (shot === 'yoko') pref = near(ry + PI * 0.45, c.az) - c.az < c.az - near(ry - PI * 0.45, c.az) ? ry + PI * 0.45 : ry - PI * 0.45;
-      if (shot === 'ushiro') pref = ry + PI - 0.4;
+      if (shot === 'ushiro') pref = ry + PI - (S.set.stage === 'kitayama' ? 0.9 : 0.4);
       var grp = S.figs[at].length > 1, close = (fs < 1.6 || !!face) && !grp && shot !== 'hiki' && shot !== 'ushiro';   /* 遠景の舞台（後宮・北山）は全身の寄り。話し手へは胸から上。何人かの組（上達部など）は皆を収める */
       if (grp) pref = ry - K.clamp(d * 0.25, -0.5, 0.5);
       // 垣の外で覗く源氏は、垣と同じ側から横顔を捉える。
@@ -707,7 +720,7 @@
         offs: lie ? [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55].concat(mh ? [] : [0.85, -0.85]) : mh ? [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.75, -0.75] : [0, 0.18, -0.18, 0.36, -0.36, 0.55, -0.55, 0.8, -0.8, 1.05, -1.05] });
       setGoal(t, near(best[0], S.cam.az), best[1], best[2]);
       var cc = candCam(t, best[0], best[1], best[2]), keep = 1e9; see.forEach(function (p) { keep = Math.min(keep, cc.at(p)[2]); });
-      fadeFront(cc, keep + 0.12 * sc, see);
+      fadeFront(cc, keep + 0.12 * sc, see.concat(faceSight(cc.pos, ids)));
       S.focusOff = new T.Vector3(t.x - h0.x, t.y - h0.y, t.z - h0.z);   /* 頭から見た目標のずれ（二人を収めるときは二人のあいだ） */
       // 画面上で冠と髪の上端を確認。二人の高低差、手前に並んだ人の遠近差も含める。
       S.figs[at].forEach(function (o) { keepHead(o, t, best); });
@@ -738,6 +751,7 @@
     S.focusAt = null; S.focusFig = null; S.focusReq = null; S.faded = null; S.frameZoom = 1; viewOffset();
     /* 頭の上に、矢印の弧と凡例のための余白を残す（目標を上げ、縦にも広めに） */
     S.goal.t.set(cx, cy + 0.12 * sc, cz); S.goal.az = c.az; S.goal.el = 0.5; S.goal.dist = Math.max(3, fitDist(r + 0.6 * sc, 1.15 * sc + r * 0.4)); snapCam();
+    fadePeople(candCam(S.goal.t, S.goal.az, S.goal.el, S.goal.dist).pos, ids);
   }
   function applyCam(dt) {
     var c = S.cam, g = S.goal, k = 1 - Math.exp(-dt * 3.2);
@@ -959,7 +973,7 @@
     if (S.windT > 0) S.windT -= dt;
     S.wind += ((S.windT > 0 ? 1 : 0) - S.wind) * (1 - Math.exp(-dt * 2));
     for (k in S.figs) S.figs[k].forEach(function (f) { f.update(dt, t); if (f.lod) f.lod(S.camera.position); });
-    updateFades(dt); if (!S.act) updateMisu(dt);
+    if (!S.act) updateMisu(dt);
     var wa = 1 + S.wind * 9;
     (set.sway || []).forEach(function (s) {
       var wave = Math.sin(t * (0.8 + S.wind * 2.2) + s.ph);
@@ -970,6 +984,7 @@
     (set.drift || []).forEach(function (d) { d.o.position.x = d.x + Math.sin(t * d.sp * (set.outdoor ? 1.5 : 0.5) + d.x) * (set.outdoor ? 7 : 2.5); d.o.material.opacity = 0.8; });
     (set.lamps || []).forEach(function (l) { var fl = 0.9 + Math.sin(t * 11 + l.x) * 0.06 + Math.sin(t * 23) * 0.04; l.s.scale.set(0.7 * fl * (l.k || 1), 0.7 * fl * (l.k || 1), 1); if (l.light) l.light.intensity = S.L.lamp * fl; });
     if (S.act && S.act.frame) S.act.frame(dt, t, elapsed === undefined ? dt : elapsed); else applyCam(dt);
+    updateFades(dt);
     if (S.shake > 0) { S.shake -= dt; var a = S.shake * 0.16 * (set.figScale || 1); S.camera.position.x += Math.sin(t * 61) * a; S.camera.position.y += Math.cos(t * 53) * a * 0.7; }
     /* 話し手の光の輪 */
     var sp = S.speaker && S.figs[S.speaker] && S.figs[S.speaker][0], rm = S.ring.material;
@@ -1016,11 +1031,13 @@
   function lookAt3(id) {
     if (!id || !S.figs[id]) { S.faded = null; return null; }
     focus(id, true, true);
-    var g = S.goal, ce = Math.cos(g.el), d = g.dist * 1.35 / Math.min(1, S.frameZoom || 1); S.frameZoom = 1; viewOffset(); S.focusFig = S.focusAt = null;
-    return { t: g.t.clone(), p: new T.Vector3(g.t.x + d * Math.sin(g.az) * ce, g.t.y + d * Math.sin(g.el), g.t.z + d * Math.cos(g.az) * ce) };
+    var g = S.goal, d = g.dist * 1.35 / Math.min(1, S.frameZoom || 1); S.frameZoom = 1; viewOffset(); S.focusFig = S.focusAt = null;
+    var cam = candCam(g.t, g.az, g.el, d);
+    fadePeople(cam.pos, [id]);
+    return { id: id, t: g.t.clone(), p: cam.pos };
   }
   /* 遊びの部品に渡す手がかり */
-  var ctx = { S: S, load: load, addFig: addFig, resize: resize, div: div, scr: scr, headOf: headOf, lookAt3: lookAt3, LIGHTS: LIGHTS, fx: fx,
+  var ctx = { S: S, load: load, addFig: addFig, resize: resize, div: div, scr: scr, headOf: headOf, lookAt3: lookAt3, fadePeople: fadePeople, LIGHTS: LIGHTS, fx: fx,
     say: function (cb, m) { if (!m) return Promise.resolve(); try { return Promise.resolve(cb && cb.say ? cb.say(typeof m === 'string' ? { x: m } : m) : null); } catch (e) { return Promise.resolve(); } } };
 
   /* 確認用：1 コマ描いて、明るさのばらつきと描画時間を返す（tests/stage-smoke.cjs が使う） */

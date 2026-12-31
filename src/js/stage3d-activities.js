@@ -387,6 +387,8 @@
       if (shownK && act.shown) { cam.position.lerp(act.shown.p, shownK); look3.lerp(act.shown.t, shownK); }
       bok.style.opacity = vig.style.opacity = (1 - shownK * 0.92).toFixed(2);
       cam.lookAt(look3);
+      // 見回す間も、人物といまの視点との間に立つ柱や巻き簾を透かす。
+      ctx.fadePeople(cam.position, shown ? [shown.id] : targets.filter(avail).map(function (t) { return t.id; }));
       cam.updateMatrixWorld();
       S.cam.t.set(x, 1, 0); S.cam.dist = 7;
       pinUp();

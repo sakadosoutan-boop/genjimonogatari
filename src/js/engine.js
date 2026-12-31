@@ -633,17 +633,24 @@
     var r = review, e = r.items[r.at], n = e && e.n;
     var html = UI.reviewHTML({ act: e && e.act.title, n: n, at: r.at, total: r.items.length, correct: r.correct,
       order: n && G.Games.shuffle(n.o.map(function (o, i) { return i; }), r.ch + ':' + e.key),
-      choice: r.choice, hinted: r.hinted, pov: G.chapters[r.ch].pov });
-    if (opening) UI.modal({ id: 'review', title: G.chapters[r.ch].title + '　読み違えた問いの復習', html: html });
+      choice: r.choice, hinted: r.hinted, scoped: r.scoped, pov: G.chapters[r.ch].pov });
+    if (opening) UI.modal({ id: 'review', title: G.chapters[r.ch].title + (r.scoped ? '　この回の復習' : '　これまでの復習'), html: html });
     else UI.modalBody(html);
     UI.focusReview();
   }
-  function openReview(chId) {
+  function reviewItems(chId, picks) {
     var ix = index(chId), missed = chMeta(chId).missed;
-    review = { ch: chId, at: 0, correct: 0, choice: null, hinted: false,
-      items: ix.keys.map(function (key) { return ix.map[key]; }).filter(function (e) {
-        return missed[e.key] > 0 && e.n.t === 'ask' && SCORED[e.n.k];
-      }) };
+    if (!picks) return ix.keys.map(function (key) { return ix.map[key]; }).filter(function (e) {
+      return missed[e.key] > 0 && e.n.t === 'ask' && SCORED[e.n.k];
+    });
+    return picks.filter(function (p) { return !p.ok; }).map(function (p) { return pickItem(ix, p); }).filter(function (e, i, items) {
+      return e && SCORED[e.n.k] && items.indexOf(e) === i;
+    });
+  }
+  function openReview(chId, scoped) {
+    var picks = scoped && UI.ending.last && UI.ending.last.picks;
+    review = { ch: chId, at: 0, correct: 0, choice: null, hinted: false, scoped: scoped,
+      items: reviewItems(chId, scoped ? picks || [] : null) };
     drawReview(true);
   }
   function reviewPick(i) {
@@ -652,8 +659,10 @@
     r.choice = i;
     if (e.n.o[i].ok) {
       r.correct++;
-      delete chMeta(r.ch).missed[e.key]; delete chMeta(r.ch).fp[e.key];
-      saveMeta();
+      if (!r.scoped) {
+        delete chMeta(r.ch).missed[e.key]; delete chMeta(r.ch).fp[e.key];
+        saveMeta();
+      }
     }
     drawReview(false);
   }
@@ -786,8 +795,8 @@
   /** 学習記録 rec を、結末の画面・コピー・印刷が使う形にする。 */
   function recordView(chId, rec, at) {
     var ch = G.chapters[chId], cm = chMeta(chId), last = (ch.acts || []).filter(function (a) { return a.id === rec.act; })[0];
-    return { ch: ch, at: at, ending: ch.endings && ch.endings[rec.e] || {}, q: rec.q, ok: rec.ok, totalQ: cm.q || 0, totalOk: cm.ok || 0,
-      words: last ? actWords(chId, last) : [], picks: rec.picks,
+    return { ch: ch, at: at, endingId: rec.e, ending: ch.endings && ch.endings[rec.e] || {}, q: rec.q, ok: rec.ok, totalQ: cm.q || 0, totalOk: cm.ok || 0,
+      words: last ? actWords(chId, last) : [], picks: rec.picks, reviewCount: reviewItems(chId, rec.picks).length,
       memos: (ch.acts || []).filter(function (a) { return a.id === rec.act || rec.memo[a.id]; }).map(function (a) { return { id: a.id, title: a.title, x: rec.memo[a.id] || '' }; }),
       furikaeri: rec.fq.map(function (q) { var id = V.textMark(q); return { id: id, q: q, x: rec.note[id] || '' }; }),
       meters: (ch.meters || []).map(function (m) { return { name: m.name, x: meterWord(m, rec.m[m.id]) }; }).filter(function (m) { return m.x; }),
@@ -840,9 +849,10 @@
     UI.reading(false);
     var last = meta.last && G.chapters[meta.last] && hasSave(meta.last) ? { id: meta.last, title: G.chapters[meta.last].title, where: whereOf(meta.last) } : null;
     UI.title({ classroom: classroom(), last: last, canSave: canSave, sound: meta.settings.sound, bgm: meta.settings.bgm, chapters: (G.chapterOrder || []).map(function (id) {
-      var c = G.chapters[id], cm = chMeta(id), pc = G.chars && G.chars[c.pov];
+      var c = G.chapters[id], cm = chMeta(id), pc = G.chars && G.chars[c.pov], saved = hasSave(id),
+        latest = saved ? cm.save : cm.done[recordKeys(cm)[0]];
       return { id: id, no: c.no, title: c.title, sub: c.sub, povNote: c.povNote, total: (c.acts || []).length, color: pc && pc.look && pc.look.colors ? pc.look.colors[0] : null,
-        rate: cm.q ? Math.round((cm.ok || 0) / cm.q * 100) : null,
+        rate: cm.q ? Math.round((cm.ok || 0) / cm.q * 100) : null, latest: latest ? { q: latest.q, ok: latest.ok, active: saved } : null,
         cleared: (c.acts || []).filter(function (a) { return cm.cleared[a.id]; }).length, endings: Object.keys(cm.endings).length, hasSave: hasSave(id) };
     }) });
     bgm('title');
@@ -944,7 +954,7 @@
   }
   var ACT = {
     advance: function () { if (mode !== 'actend' || st.only !== st.act) advance(); }, next: advance, card: advance,   // 段リンクで来た段の終わりでは、Enter の勢いで次の段へ進まない
-    review: function (b) { openReview(b.getAttribute('data-ch')); },
+    review: function (b) { openReview(b.getAttribute('data-ch'), b.getAttribute('data-scope') === 'run'); },
     'review-pick': function (b) { if (UI.modalId() === 'review') reviewPick(+b.getAttribute('data-i')); },
     'review-hint': function () {
       if (UI.modalId() !== 'review' || review.choice !== null) return;

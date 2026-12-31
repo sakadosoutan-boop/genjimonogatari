@@ -16,8 +16,9 @@
     return a;
   }
   function same(a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); }
-  function resultHTML(ok, exp, note) {
-    return '<div class="gj-fb ' + (ok ? 'ok' : 'ng') + '" role="status"><div class="gj-fb-h">' + (ok ? '◎ そのとおり' : '△ ' + (note || '正しい形を確かめよう')) + '</div>' +
+  function resultHTML(final, exp, correction) {
+    var heading = final.ok ? (final.tries === 1 ? '◎ 一度で正解' : '◎ 選び直して正解') : '△ ' + correction;
+    return '<div class="gj-fb ' + (final.ok ? 'ok' : 'ng') + '" role="status"><div class="gj-fb-h" tabindex="-1">' + heading + '</div>' +
       (exp ? '<p class="gj-exp">' + rich(exp) + '</p>' : '') + '</div>' +
       '<div class="gj-nav"><span></span><button type="button" class="gj-btn gold gj-next" data-g="done" data-label="次へ"><span class="gj-next-l">次へ</span><i class="gj-next-a" aria-hidden="true"></i></button></div>';
   }
@@ -32,11 +33,28 @@
   }
   /** 解説がまだ下に残っているときの「次へ」は、先に窓の中を送る。 */
   function paged() { return !!(G.UI && G.UI.page && G.UI.page()); }
+  function focusResult(host) {
+    var heading = host.querySelector('.gj-fb-h');
+    if (heading) try { heading.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function gameButton(host) {
+    var lastConfirm = -Infinity;
+    return function (e) {
+      var button = e.target.closest ? e.target.closest('[data-g]') : null;
+      if (!button || !host.contains(button) || button.disabled) return null;
+      var action = button.getAttribute('data-g');
+      if (action === 'check' || action === 'done') {
+        if (e.detail > 1 || (e.detail === 1 && e.timeStamp - lastConfirm < 350)) return null;
+        if (e.detail === 1) lastConfirm = e.timeStamp;
+      }
+      return button;
+    };
+  }
 
   /* ---------- 並べ替え ---------- */
   function reducedMotion() { try { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
   function narabe(cfg, host, opts, resolve) {
-    var items = {}, tries = 0, sel = null, locked = false, moved = null, say = '';
+    var items = {}, tries = 0, sel = null, locked = false, moved = null, say = '', previous = null, firstOk = false;
     (cfg.items || []).forEach(function (it) { items[it.id] = it; });
     var right = (cfg.order || []).slice();
     var order = shuffle(right, 'n' + opts.seed);
@@ -51,18 +69,21 @@
       host.innerHTML = '<div class="gj-game gj-narabe' + (final ? ' done' : '') + (sel ? ' picking' : '') + '"><div class="gj-ask-h"><span class="gj-tag game">並べる</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
         (cfg.top || cfg.bottom ? '<p class="gj-nb-lead" aria-hidden="true">▲ 上ほど' + rich(cfg.top || '') + (cfg.bottom ? '　▼ 下ほど' + rich(cfg.bottom) : '') + '</p>' : '') +
         (cfg.top ? '<div class="gj-nb-end top">▲ ' + rich(cfg.top) + '</div>' : '') +
+        (final && !final.ok ? '<p class="gj-game-answer">正しい順番（位置が変わった札には元の番号を表示）</p>' : '') +
         '<ol class="gj-nb-list">' + order.map(function (id, i) {
           var it = items[id] || { x: id };
+          var prior = final && !final.ok ? previous.indexOf(id) : i;
+          var correction = prior !== i ? '<small>回答では ' + (prior + 1) + ' 番目</small>' : '';
           return '<li class="gj-nb-item' + (sel === id ? ' sel' : '') + (bad[id] ? ' ng' : '') + (final ? ' fix' : '') + (moved === id ? ' moved' : '') + '" data-id="' + G.esc(id) + '">' +
             '<span class="gj-nb-no" aria-hidden="true">' + (i + 1) + '</span>' +
-            '<button type="button" class="gj-nb-main" data-g="sel" data-id="' + G.esc(id) + '" aria-pressed="' + (sel === id) + '"' + (locked ? ' disabled' : '') + '><b>' + rich(it.x) + '</b>' + (it.sub ? '<small>' + rich(it.sub) + '</small>' : '') + '</button>' +
+            '<button type="button" class="gj-nb-main" data-g="sel" data-id="' + G.esc(id) + '" aria-pressed="' + (sel === id) + '"' + (locked ? ' disabled' : '') + '><b>' + rich(it.x) + '</b>' + (it.sub ? '<small>' + rich(it.sub) + '</small>' : '') + correction + '</button>' +
             '<button type="button" class="gj-nb-mv" data-g="up" data-id="' + G.esc(id) + '" aria-label="「' + G.esc(label(id)) + '」を一つ上へ"' + (locked || i === 0 ? ' disabled' : '') + '>▲</button>' +
             '<button type="button" class="gj-nb-mv" data-g="down" data-id="' + G.esc(id) + '" aria-label="「' + G.esc(label(id)) + '」を一つ下へ"' + (locked || i === order.length - 1 ? ' disabled' : '') + '>▼</button></li>';
         }).join('') + '</ol>' +
         (cfg.bottom ? '<div class="gj-nb-end bottom">▼ ' + rich(cfg.bottom) + '</div>' : '') +
         '<p class="gj-sr" role="status">' + G.esc(say) + '</p>' +
-        (final ? resultHTML(final.ok, cfg.exp, '正しい順に並べ直しました') :
-          (msg === 'retry' ? '<div class="gj-fb retry" role="status"><div class="gj-fb-h">もう一度、並べ直そう</div><p>赤い札の位置がちがいます。</p></div>' : '') +
+        (final ? resultHTML(final, cfg.exp, '正しい順に並べ直しました') :
+          (msg === 'retry' ? '<div class="gj-fb retry" role="status"><div class="gj-fb-h" tabindex="-1">もう一度、並べ直そう</div><p>赤い札の位置がちがいます。</p></div>' : '') +
           '<div class="gj-nav"><span class="gj-keyhint">' + (sel ? '入れ替える相手の札を押す（同じ札でやめる）' : '▲▼で一つずつ動かす／札を二枚押すと入れ替わる') + '</span><button type="button" class="gj-btn gold" data-g="check">確かめる</button></div>') + '</div>';
       say = '';
       if (!reducedMotion()) Array.prototype.forEach.call(host.querySelectorAll('.gj-nb-item'), function (li) {
@@ -82,10 +103,11 @@
       drawn(host, final);
     }
     function swap(i, j) { if (j < 0 || j >= order.length || i < 0) return false; var t = order[i]; order[i] = order[j]; order[j] = t; return true; }
+    var buttonFor = gameButton(host);
     host.onclick = function (e) {
-      var b = e.target.closest ? e.target.closest('[data-g]') : null; if (!b || b.disabled) return;
+      var b = buttonFor(e); if (!b) return;
       var a = b.getAttribute('data-g'), id = b.getAttribute('data-id');
-      if (a === 'done') { if (paged()) return; host.onclick = null; return resolve({ ok: tries === 1 && host._ok, tries: tries }); }
+      if (a === 'done') { if (paged()) return; host.onclick = null; return resolve({ ok: firstOk, tries: tries }); }
       if (locked) return;
       if (a === 'up' || a === 'down') {
         var i = order.indexOf(id);
@@ -96,15 +118,15 @@
         else sel = sel === id ? null : id;
         draw(null, null, ['sel', id]);
       } else if (a === 'check') {
+        previous = order.slice();
         tries++;
         var ok = same(order, right);
-        if (!ok && opts.classroom && tries < 2) return draw('retry');
-        host._ok = ok && tries === 1;
+        if (!ok && opts.classroom && tries < 2) { draw('retry'); return focusResult(host); }
+        firstOk = ok && tries === 1;
         locked = true; sel = null;
-        var was = ok;
         order = right.slice();
-        draw(null, { ok: was });
-        var d = host.querySelector('[data-g="done"]'); if (d) try { d.focus({ preventScroll: true }); } catch (e2) {}
+        draw(null, { ok: ok, tries: tries });
+        focusResult(host);
       }
     };
     draw();
@@ -129,6 +151,16 @@
       if (sel) return 'この札と組む札を、左から選んでください。';
       return n === left.length ? 'すべて組みました。「確かめる」を押すか、札を選び直して組み替えます。' : '左右どちらかの札を押し、つぎに組む札を押します。';
     }
+    function answerRows() {
+      var rightById = {};
+      rightItems.forEach(function (r) { rightById[r.id] = r; });
+      return '<dl class="gj-ms-answer" aria-label="正しい組み合わせ">' + left.map(function (l) {
+        var r = rightById[pairs[l.id]];
+        return '<div class="gj-ms-answer-row" style="--p:' + col(l.id) + '">' +
+          '<dt class="gj-ms-item L linked">' + badge(l.id) + '<span>' + rich(l.x) + '</span></dt>' +
+          '<dd class="gj-ms-item R linked"><span>' + rich(r && r.x) + '</span>' + badge(l.id) + '</dd></div>';
+      }).join('') + '</dl>';
+    }
     function draw(msg, final) {
       var active = host.ownerDocument.activeElement;
       var action = host.contains(active) ? active.getAttribute('data-g') : null, id = action && active.getAttribute('data-id');
@@ -138,7 +170,7 @@
       var selL = sel && sel.side === 'L' ? sel.id : null, selR = sel && sel.side === 'R' ? sel.id : null;
       host.innerHTML = '<div class="gj-game gj-musubi' + (final ? ' done' : '') + (sel ? ' picking-' + sel.side : '') + '"><div class="gj-ask-h"><span class="gj-tag game">結ぶ</span><span class="gj-ask-q">' + rich(cfg.q) + '</span></div>' +
         (!final ? '<p class="gj-ms-status" role="status">' + G.esc(status(n)) + '</p>' : '') +
-        '<div class="gj-ms-grid"><div class="gj-ms-col" role="group" aria-label="左の札">' + left.map(function (l) {
+        (final ? answerRows() : '<div class="gj-ms-grid"><div class="gj-ms-col" role="group" aria-label="左の札">' + left.map(function (l) {
           var on = link[l.id];
           return '<button type="button" class="gj-ms-item L' + (selL === l.id ? ' sel' : '') + (on ? ' linked' : '') + (bad[l.id] ? ' ng' : '') + (flash === l.id ? ' flash' : '') + '"' + (on ? ' style="--p:' + col(l.id) + '"' : '') +
             ' data-g="left" data-id="' + G.esc(l.id) + '" aria-pressed="' + (selL === l.id) + '"' + (locked ? ' disabled' : '') + '>' +
@@ -148,13 +180,13 @@
           return '<button type="button" class="gj-ms-item R' + (selR === r.id ? ' sel' : '') + (o ? ' linked' : '') + (o && bad[o] ? ' ng' : '') + (o && flash === o ? ' flash' : '') + '"' + (o ? ' style="--p:' + col(o) + '"' : '') +
             ' data-g="right" data-id="' + G.esc(r.id) + '" aria-pressed="' + (selR === r.id) + '"' + (locked ? ' disabled' : '') + '>' +
             badge(o, o && bad[o]) + '<span>' + rich(r.x) + '</span></button>';
-        }).join('') + '</div></div>' +
-        (final ? resultHTML(final.ok, cfg.exp, '正しく結び直しました') :
-          (msg === 'retry' ? '<div class="gj-fb retry" role="status"><div class="gj-fb-h">もう一度、結び直そう</div><p>×の付いた組を確かめてください。</p></div>' : '') +
+        }).join('') + '</div></div>') +
+        (final ? resultHTML(final, cfg.exp, '正しく結び直しました') :
+          (msg === 'retry' ? '<div class="gj-fb retry" role="status"><div class="gj-fb-h" tabindex="-1">もう一度、結び直そう</div><p>×の付いた組を確かめてください。</p></div>' : '') +
           '<div class="gj-nav"><span class="gj-ms-key">同じ番号・同じ色が一組　' + n + '／' + left.length + '</span><button type="button" class="gj-btn gold" data-g="check"' + (n < left.length ? ' disabled' : '') + '>確かめる</button></div>') + '</div>';
       flash = null;
-      if (action) {
-        var next = final ? host.querySelector('[data-g="done"]') : Array.prototype.filter.call(host.querySelectorAll('[data-g]'), function (b) {
+      if (action && !final) {
+        var next = Array.prototype.filter.call(host.querySelectorAll('[data-g]'), function (b) {
           return !b.disabled && b.getAttribute('data-g') === action && b.getAttribute('data-id') === id;
         })[0];
         if (next) try { next.focus({ preventScroll: true }); } catch (e) {}
@@ -168,8 +200,9 @@
       sel = null; flash = lid;
       if (G.UI && G.UI.sfx) G.UI.sfx('page');
     }
+    var buttonFor = gameButton(host);
     host.onclick = function (e) {
-      var b = e.target.closest ? e.target.closest('[data-g]') : null; if (!b || b.disabled) return;
+      var b = buttonFor(e); if (!b) return;
       var a = b.getAttribute('data-g'), id = b.getAttribute('data-id');
       if (a === 'done') { if (paged()) return; host.onclick = null; return resolve({ ok: firstOk, tries: tries }); }
       if (locked) return;
@@ -181,11 +214,11 @@
       } else if (a === 'check') {
         tries++;
         var ok = left.every(function (l) { return link[l.id] === pairs[l.id]; });
-        if (!ok && opts.classroom && tries < 2) return draw('retry');
+        if (!ok && opts.classroom && tries < 2) { draw('retry'); return focusResult(host); }
         firstOk = ok && tries === 1;
         locked = true; sel = null;
-        left.forEach(function (l) { link[l.id] = pairs[l.id]; });
-        draw(null, { ok: ok });
+        draw(null, { ok: ok, tries: tries });
+        focusResult(host);
       }
     };
     draw();

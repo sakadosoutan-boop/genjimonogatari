@@ -329,6 +329,11 @@ html.gj-big .gj-modal .gj-opts.subject .gj-opt { padding-top: 1.5em; }   /* 復�
 .gj-panel.gj-p-game { height: auto; max-height: 56vh; }
 .gj-panel.gj-p-gen { flex-direction: column; }
 .gj-p-gen .gj-wact { justify-content: flex-end; align-items: center; padding: 6px 14px 10px; }
+.gj-p-gen .gj-panel-body { overflow-anchor: none; scroll-behavior: auto; }
+.gj-p-gen .gj-gen-bunpo { padding-bottom: 6px; }
+@media (max-width: 719px) and (orientation: portrait) {
+  .gj-panel.gj-p-gen .gj-wact { padding-bottom: 12px; }
+}
 /* 広い画面（タブレット横・PC）：問う原文は窓の上、選択肢の右に縦書きの帯で浮かべる */
 @media (min-width: 720px) and (min-height: 521px) {
   .gj-stem-in { display: none; }

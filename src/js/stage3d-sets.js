@@ -550,7 +550,9 @@
     d.slots.sunoko = [1.6, d.fz + 0.65, 0, -0.1]; d.slots.niwa = [3.2, 4.6, PI, -FH]; d.slots.to = [4.2, 0.25, -0.65, 0];
     sl(d, 'jibutsu', jx + 1.7, jz + 0.1, -PI / 2, 0);
     sl(d, 'kaki', 0.5, FENCE_Z + 0.75, PI, -FH); sl(d, 'kakiL', -1.1, FENCE_Z + 0.8, PI - 0.2, -FH); sl(d, 'kakiR', 2.1, FENCE_Z + 0.8, PI + 0.2, -FH);
-    d.cam = { t: [-0.4, 0.3, 2.6], az: 0.36, el: 0.8, rh: 9.8, rv: 7.4 };
+    // 夜の導入は、遣水の篝火と座敷を一枚に収める。
+    d.cam = night(env) ? { t: [-0.6, 0.55, 2.55], az: 0.36, el: 0.59, rh: 7.6, rv: 4.7 }
+      : { t: [-0.4, 0.3, 2.6], az: 0.36, el: 0.8, rh: 9.8, rv: 7.4 };
     /* 垣の外、源氏の肩越しに、簾の上がった部屋をまん中に見る */
     d.views = { kaki: { t: [0.1, 0.55, 3.2], az: 0.17, el: 0.13, rh: 1.7, rv: 1.25 } };
     d.fence = { z: FENCE_Z, panels: FENCE, top: gy + 1.9, low: gy + 0.98, eye: gy + 1.5 };
@@ -848,7 +850,8 @@
     };
     var d = { g: g, slots: slots, cam: { t: [-1.5, 6.1, -3.8], az: 0.52, el: 0.65, rh: 22, rv: 15.5 }, figScale: 2.0, focusDist: 17, shadowR: 34, standing: 1, amb: { x: 0, z: 0, r: 24, y: 16 }, outdoor: 1 };
     /* 高みの二人の肩ごしに、下の僧坊まで見おろす */
-    d.views = { takami: { t: [slots.takami[0] - 0.6, slots.takami[3] + 2.2, slots.takami[1] - 1], az: 0.61, el: 0.42, rh: 3.4, rv: 3.3 } };
+    d.views = { takami: { t: [slots.takami[0] - 0.6, slots.takami[3] + 2.2, slots.takami[1] - 1], az: 0.61, el: 0.42, rh: 3.4, rv: 3.3,
+      empty: { t: [bx + 1.5, by + 1.05, bz + 0.35], az: 0.63, el: 0.49, rh: 8.2, rv: 4.8 } } };
     return finish(d, env);
   }
 

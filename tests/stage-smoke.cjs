@@ -123,6 +123,26 @@ async function framing(browser, viewport, label) {
   r = await shot({ stage: 'kokyu', light: 'day', season: 'summer', cast: [{ id: 'kata', at: 'michi2' }] }, [['focus', 'michi2']]);
   inView(r, 'kata', '後宮の三人組'); assert.equal(r.pos.kata.length, 3);
   r.pos.kata.forEach((q) => assert.ok(!r.solids.some((b) => q[0] > b[0] && q[0] < b[3] && q[2] > b[2] && q[2] < b[5]), label + ': 三人組が殿舎に埋まらない（' + q + '）'));
+  /* 横幅の変更後も、指定した二人と撮り方を保つ。 */
+  const pair = { stage: 'seiryoden', light: 'day', season: 'spring', cast: [{ id: 'mikado', at: 'kami', pose: 'sit' }, { id: 'wakamiya', at: 'naka', pose: 'sit' }] };
+  await shot(pair, [['focus', 'mikado+wakamiya']]);
+  await p.setViewportSize({ width: viewport.width + 24, height: viewport.height });
+  const resized = await p.evaluate(() => {
+    const St = window.GENJI.Stage3D, S = St._state;
+    St.resize(); St._settle();
+    const r = St._frame();
+    return { req: S.focusReq[0], safe: r.safe, occl: r.occl, heads: Object.fromEntries(r.figs.map((f) => [f.id, f.hp])) };
+  });
+  assert.equal(resized.req, 'mikado+wakamiya', label + ': 画面の幅が変わっても二人の寄りを保つ');
+  inView(resized, 'mikado', '帝と若宮'); inView(resized, 'wakamiya', '帝と若宮');
+  assert.equal(resized.occl, 0, label + ': 二人の寄りで帝が柱に隠れない');
+  const hill = { stage: 'kitayama', light: 'dawn', season: 'spring', cast: [{ id: 'genji', at: 'sakamichi', pose: 'stand' }] };
+  await shot(hill, [['focus', 'takami']]);
+  const lookout = await p.evaluate(() => {
+    const S = window.GENJI.Stage3D._state;
+    return [S.cam.t.x, S.set.slots.takami[0]];
+  });
+  assert.ok(lookout[0] < 0 && lookout[1] > 0, label + ': 若紫 終段は無人の高みから僧坊へ向ける');
   /* 月は画面に貼らず、空にある */
   r = await shot({ stage: 'sato', light: 'moon', season: 'autumn', cast: [] }, [['focus', 'tsuki']]);
   assert.ok(r.moon >= 1 && !r.dom, label + ': 月が空にある');
